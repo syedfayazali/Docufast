@@ -784,8 +784,8 @@ function renderKPIs(s) {
   document.getElementById('kpiJobs').textContent = s.todayJobs;
   document.getElementById('kpiPrinters').textContent = `${s.printersOnline} / ${s.printersTotal}`;
   document.getElementById('kpiPrinterSub').textContent = s.printersOnline < s.printersTotal
-    ? `${s.printersTotal - s.printersOnline} offline right now` : 'all online';
-  document.getElementById('kpiPrinterCard').className = 'kpi' + (s.printersOnline < s.printersTotal ? ' warn' : '');
+    ? `${s.printersTotal - s.printersOnline} offline right now` : (s.printersTroubled ? `${s.printersTroubled} online but cannot print (off, no paper or error)` : 'all online');
+  document.getElementById('kpiPrinterCard').className = 'kpi' + ((s.printersOnline < s.printersTotal || s.printersTroubled) ? ' warn' : '');
 }
 
 function renderShops(shops, printers) {

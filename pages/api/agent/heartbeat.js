@@ -43,13 +43,13 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: 'printer_limit', message: `Your ${shopPlan.name} plan covers ${shopPlan.maxPrinters} printer${shopPlan.maxPrinters > 1 ? 's' : ''}. Upgrade to add more.` });
     }
     const printer = await registerPrinter({ shopId, printerId, name: printerName });
-    await recordAgentInfo(printer.id, { push: req.headers['x-push-state'], version: req.headers['x-agent-version'], reason: req.headers['x-push-reason'] }).catch(() => {});
+    await recordAgentInfo(printer.id, { push: req.headers['x-push-state'], version: req.headers['x-agent-version'], reason: req.headers['x-push-reason'], printerState: req.headers['x-printer-state'] }).catch(() => {});
     return res.status(200).json({ ok: true, printerId: printer.id, shopId });
   }
 
   if (printerId) {
     await heartbeatPrinter(printerId).catch(() => {});
-    await recordAgentInfo(printerId, { push: req.headers['x-push-state'], version: req.headers['x-agent-version'], reason: req.headers['x-push-reason'] }).catch(() => {});
+    await recordAgentInfo(printerId, { push: req.headers['x-push-state'], version: req.headers['x-agent-version'], reason: req.headers['x-push-reason'], printerState: req.headers['x-printer-state'] }).catch(() => {});
   }
 
   return res.status(200).json({ ok: true, ts: Date.now() });
