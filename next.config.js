@@ -2,15 +2,28 @@
 const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(self)' },
 ];
+// Only the customer pages (order, track, receipt, privacy) may be shown inside the DocuFast India app,
+// so printing feels in-app. Every other page (shop dashboard, owner, rider, admin) stays unframeable.
+const APP_ORIGINS = ['https://app.docufastindia.com', 'https://docufast-app.vercel.app']
+  .concat((process.env.EMBED_EXTRA_ORIGINS || '').split(/[\s,]+/).filter(Boolean));
+const embeddable = [{ key: 'Content-Security-Policy', value: `frame-ancestors 'self' ${APP_ORIGINS.join(' ')}` }];
+const notEmbeddable = [
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+];
+const CUSTOMER_PAGES = ['/', '/index.html', '/status.html', '/receipt.html', '/privacy.html'];
 
 module.exports = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      { source: '/((?!index\\.html$|status\\.html$|receipt\\.html$|privacy\\.html$).+)', headers: notEmbeddable },
+      ...CUSTOMER_PAGES.map(source => ({ source, headers: embeddable })),
+    ];
   },
   async rewrites() {
     return {

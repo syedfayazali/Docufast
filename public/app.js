@@ -188,12 +188,14 @@ async function handleFile(file, { skipCompress = false } = {}) {
   state.blobUrl = null;
   if (!skipCompress && COMPRESSIBLE_TYPES.includes(file.type)) {
     filenameLabel.textContent = file.name;
+    next1.textContent = 'Preparing…'; dfFill(next1, 4);
     setStatus('Compressing image…');
     file = await compressImageIfNeeded(file);
   }
 
   if (file.size > MAX_UPLOAD_BYTES) {
     setStatus(`That file is too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Max size is ${MAX_UPLOAD_BYTES / 1024 / 1024}MB.`, 'err');
+    dfFill(next1, null);
     return;
   }
 
@@ -201,10 +203,11 @@ async function handleFile(file, { skipCompress = false } = {}) {
   filenameLabel.textContent = file.name;
   pagesField.style.display = 'none';
   next1.textContent = 'Uploading…';
+  dfFill(next1, 6);
   setStatus('Uploading file…');
 
   try {
-    const onUploadProgress = ({ percentage }) => { next1.textContent = `Uploading… ${Math.round(percentage)}%`; };
+    const onUploadProgress = ({ percentage }) => { next1.textContent = `Uploading… ${Math.round(percentage)}%`; dfFill(next1, 6 + percentage * 0.74); };
     if (!(await privateUploadsEnabled())) throw new Error('Secure upload is not available right now. Please try again shortly.');
     const { upload: uploadPrivate } = await import('https://esm.sh/@vercel/blob@2.8.2/client');
     const blob = await uploadPrivate(file.name, file, {
@@ -215,11 +218,13 @@ async function handleFile(file, { skipCompress = false } = {}) {
     state.blobUrl = blob.url;
   } catch (err) {
     setStatus('Upload failed: ' + err.message + ' — please try again.', 'err');
+    dfFill(next1, null);
     next1.textContent = 'Choose a file to continue';
     return;
   }
 
   next1.textContent = 'Detecting pages…';
+  dfCreep(next1, 80, 98);
   setStatus('Detecting page count…');
 
   // The server fetches the uploaded file itself to count pages (no request
@@ -236,6 +241,7 @@ async function handleFile(file, { skipCompress = false } = {}) {
       // Would fail at the printer after being paid for — stop here and say why.
       setStatus(data.problem, 'err');
       state.blobUrl = null;
+      dfFill(next1, null);
       next1.disabled = true;
       next1.textContent = 'Choose a different file';
       return;
@@ -257,6 +263,7 @@ async function handleFile(file, { skipCompress = false } = {}) {
   }
 
   document.getElementById('fileChip').textContent = `${file.name} · ${state.pages} page${state.pages > 1 ? 's' : ''}`;
+  dfFillDone(next1);
   next1.disabled = false;
   next1.textContent = 'Continue';
 }
@@ -446,8 +453,21 @@ function rememberOrder(job) {
   } catch { /* storage unavailable — history is a convenience only */ }
 }
 
+// One "printing soon" panel per ticket card (printer animation + countdown).
+let pwait = null, pwaitKey = null;
+function printWait(key, sheets) {
+  if (pwait && pwaitKey === key) return pwait;
+  if (pwait) pwait.stop();
+  let box = document.getElementById('printWait');
+  if (!box) { box = document.createElement('div'); box.id = 'printWait'; document.querySelector('#ticketCard .stub').insertAdjacentElement('afterend', box); }
+  pwaitKey = key; pwait = dfPrintWait(box, { key, pages: sheets });
+  return pwait;
+}
+window.dfTicketWait = printWait;
+
 function showTicket(job) {
   rememberOrder(job);
+  if (window.dfTellApp) window.dfTellApp({ type: 'order', code: job.code, status: job.status });
   document.getElementById('uploadCard').style.display = 'none';
   document.getElementById('ticketCard').style.display = 'block';
   document.getElementById('ticketCode').textContent = job.code;
@@ -459,15 +479,19 @@ function showTicket(job) {
   const pill = document.getElementById('statusPill');
   const note = document.getElementById('ticketNote');
 
-  if (job.status === 'printed') {
+  const wait = printWait(job.code, job.pages * job.copies);
+  if (job.status === 'printed' || job.status === 'collected') {
     pill.textContent = '✓ Printed'; pill.className = 'status-pill printed';
-    note.textContent = 'Your document is printing — collect it from the tray.';
+    note.textContent = 'Your document is printed — collect it from the counter.';
+    wait.set('done');
   } else if (job.status === 'paid' && job.printError) {
     pill.textContent = 'Payment received'; pill.className = 'status-pill error';
     note.textContent = `Payment went through, but printing failed (${job.printError}). Please show this code at the counter.`;
+    wait.set('error');
   } else {
     pill.textContent = 'Paid — printing soon'; pill.className = 'status-pill paid';
-    note.textContent = 'Payment confirmed. Sending to printer…';
+    note.textContent = 'Payment confirmed. Your file has gone to the shop\u2019s printer.';
+    wait.set(job.printAttempts > 0 ? 'printing' : 'waiting');
   }
   if (delivery) delivery.afterPaid();
   // After printing, ask for a review (it shows on the shop's page in the DocuFast app).
@@ -489,6 +513,7 @@ function pollUntilPrinted(code) {
       const data = await res.json();
       if (!res.ok) return;
       showTicket(data.job);
+      if (data.stage === 'waiting' && pwait) pwait.set('offline');
       if (!live && window.DFPush) live = window.DFPush.live(data.push, check, 5000, ['update']);
       if (data.job.status === 'printed' || (data.job.status === 'paid' && data.job.printError)) {
         if (live) live.close();
@@ -530,10 +555,10 @@ const tools = initTools({
     handleFile(file, { skipCompress: true });
   },
   onService: s => { state.service = s; updatePrice(); },
-  onError: msg => setStatus(msg, 'err'),
-  onBusy: msg => { if (msg) { next1.disabled = true; next1.textContent = msg; setStatus(msg); } },
+  onError: msg => { dfFill(next1, null); setStatus(msg, 'err'); },
+  onBusy: msg => { if (msg) { next1.disabled = true; next1.textContent = msg; dfFill(next1, 'indet'); setStatus(msg); } },
 });
-fetch('/api/services').then(r => r.json()).then(d => { tools.setServices(d.services || []); tools.setToolServices(d.tools); }).catch(() => {});
+fetch('/api/services').then(r => r.json()).then(d => { tools.setServices(d.services || []); tools.setToolServices(d.tools); }).catch(() => {}).finally(() => tools.loaded());
 
 
 // --- Coupons ---

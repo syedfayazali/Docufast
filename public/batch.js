@@ -64,7 +64,7 @@ export function initBatch(ctx) {
     const { upload } = await import('https://esm.sh/@vercel/blob@2.8.2/client');
     const blob = await upload(file.name, file, {
       access: 'private', handleUploadUrl: '/api/blob-upload-token?private=1',
-      onUploadProgress: ({ percentage }) => { it.pct = Math.round(percentage); renderRow(it); },
+      onUploadProgress: ({ percentage }) => { it.pct = Math.round(percentage); renderRow(it); fillBtn(); },
     });
     it.blobUrl = blob.url; it.name = file.name;
     const res = await fetch('/api/detect-pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: file.name, blobUrl: blob.url }) });
@@ -86,13 +86,21 @@ export function initBatch(ctx) {
     const el = document.querySelector(`#batchList [data-id="${it.id}"]`);
     if (el) el.innerHTML = rowHtml(it);
   }
+  // Fill the Continue button with the overall progress of all files.
+  function fillBtn() {
+    if (!busy()) return;
+    const t = b.items.length || 1;
+    const done = b.items.reduce((a, i) => a + (i.status === 'ready' || i.status === 'error' ? 100 : i.status === 'queued' ? 0 : (i.pct || 0) * 0.85), 0);
+    dfFill($('next1'), done / t);
+  }
   function render() {
     if (!b.active) return;
     const box = $('batchList');
     box.innerHTML = b.items.map(it => `<div class="b-row" data-id="${it.id}">${rowHtml(it)}</div>`).join('');
     const n = ready().length;
     const nxt = $('next1');
-    if (busy()) { nxt.disabled = true; nxt.textContent = 'Uploading…'; }
+    if (busy()) { nxt.disabled = true; nxt.textContent = `Uploading ${b.items.filter(i => i.status === 'ready' || i.status === 'error').length + 1} of ${b.items.length}…`; fillBtn(); }
+    else if (nxt.classList.contains('filling')) dfFillDone(nxt);
     else if (n === 0) { nxt.disabled = true; nxt.textContent = 'Add a file to continue'; }
     else { nxt.disabled = false; nxt.textContent = `Continue with ${plural(n, 'file')}`; }
     $('batchAdd').style.display = b.items.length >= MAX_FILES ? 'none' : '';
@@ -103,7 +111,7 @@ export function initBatch(ctx) {
     const rm = e.target.closest('[data-rm]');
     if (rm && b.active) {
       b.items = b.items.filter(i => String(i.id) !== rm.dataset.rm);
-      if (!b.items.length) { b.reset(); $('next1').disabled = true; $('next1').textContent = 'Choose a file to continue'; ctx.setStatus(''); return; }
+      if (!b.items.length) { b.reset(); dfFill($('next1'), null); $('next1').disabled = true; $('next1').textContent = 'Choose a file to continue'; ctx.setStatus(''); return; }
       render();
     }
   });
@@ -251,6 +259,12 @@ export function initBatch(ctx) {
         return `<a class="b-tix" href="/status.html?code=${encodeURIComponent(j.code)}"><div><b>${esc(j.filename)}</b><small>${plural(j.pages, 'page')} × ${plural(j.copies, 'copy').replace('copys', 'copies')}</small></div><div class="b-code">${esc(j.code)}</div><div class="b-state ${done ? 'ok' : bad ? 'bad' : ''}">${done ? '✓ Printed' : bad ? 'Problem — see counter' : 'Printing soon'}</div></a>`;
       }).join('');
       const all = jobs.every(j => (view[j.code] || j).status === 'printed');
+      if (window.dfTicketWait) {
+        const sheets = jobs.reduce((a, j) => a + (j.pages || 1) * (j.copies || 1), 0);
+        const w = window.dfTicketWait(jobs.map(j => j.code).join('-'), sheets);
+        const anyBad = jobs.some(j => { const v = view[j.code] || j; return v.status === 'paid' && v.printError; });
+        w.set(all ? 'done' : anyBad ? 'error' : jobs.some(j => (view[j.code] || j).status === 'printed' || (view[j.code] || j).printAttempts > 0) ? 'printing' : 'waiting');
+      }
       const pill = $('statusPill');
       pill.textContent = all ? '✓ All printed' : 'Paid — printing soon';
       pill.className = 'status-pill ' + (all ? 'printed' : 'paid');

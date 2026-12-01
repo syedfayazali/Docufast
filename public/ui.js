@@ -50,3 +50,135 @@
   else paint();
   new MutationObserver(function () { paint(); }).observe(document.documentElement, { childList: true, subtree: true });
 })();
+
+// ---- Button that fills while work is going on ----
+// dfFill(btn, 0..100) fills from the left; dfFill(btn, 'indet') shows moving
+// stripes when we cannot tell how far along we are; dfFill(btn, null) clears.
+(function () {
+  window.dfFill = function (btn, v) {
+    if (!btn) return;
+    if (btn._creep) { clearInterval(btn._creep); btn._creep = null; }
+    if (v == null) { btn.classList.remove('filling', 'indet'); btn.style.removeProperty('--fill'); return; }
+    btn.classList.add('filling');
+    if (v === 'indet') { btn.classList.add('indet'); btn.style.setProperty('--fill', '100%'); return; }
+    btn.classList.remove('indet');
+    btn.style.setProperty('--fill', Math.max(3, Math.min(100, v)) + '%');
+  };
+  // Creep slowly towards `to` (never reaching it) for steps of unknown length.
+  window.dfCreep = function (btn, from, to) {
+    window.dfFill(btn, from);
+    var cur = from;
+    btn._creep = setInterval(function () {
+      cur += (to - cur) * 0.08;
+      btn.style.setProperty('--fill', cur.toFixed(1) + '%');
+    }, 250);
+  };
+  // Finish: jump to 100%, then clear once the bar has visibly completed.
+  window.dfFillDone = function (btn) {
+    window.dfFill(btn, 100);
+    setTimeout(function () { if (btn.style.getPropertyValue('--fill') === '100%') window.dfFill(btn, null); }, 550);
+  };
+})();
+
+// ---- "Printing soon" panel: printer animation + countdown ----
+// dfPrintWait(box, {key, pages}).set('waiting'|'printing'|'done'|'error')
+(function () {
+  function fmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  window.dfPrintWait = function (box, o) {
+    o = o || {};
+    // Rough estimate: 25s to reach the printer + 3s a sheet, capped at 4 minutes.
+    var total = Math.min(300, 25 + 3 * Math.max(1, o.pages || 1) + 30 * (o.ahead || 0));
+    var sk = 'df_pw_' + (o.key || 'x'), start;
+    try { start = +sessionStorage.getItem(sk); if (!start) { start = Date.now(); sessionStorage.setItem(sk, start); } } catch (e) { start = Date.now(); }
+    box.className = 'pwait';
+    box.innerHTML =
+      '<div class="pw-art" aria-hidden="true"><svg viewBox="0 0 96 80">' +
+      '<rect class="pw-paper-in" x="30" y="6" width="36" height="22" rx="2"/>' +
+      '<rect class="pw-body" x="10" y="24" width="76" height="32" rx="7"/>' +
+      '<circle class="pw-led" cx="74" cy="34" r="3"/>' +
+      '<rect class="pw-slot" x="24" y="48" width="48" height="4" rx="2"/>' +
+      '<g class="pw-sheet"><rect x="28" y="50" width="40" height="26" rx="2"/><path d="M34 58h28M34 64h22M34 70h25"/></g>' +
+      '<path class="pw-tick" d="M36 64l8 8 16-17"/>' +
+      '</svg></div>' +
+      '<div class="pw-text"><b class="pw-title"></b><span class="pw-sub"></span>' +
+      '<div class="pw-bar" role="progressbar" aria-label="Time left"><i></i></div>' +
+      (o.steps === false ? '' : '<ol class="pw-steps"><li data-s="paid">Paid</li><li data-s="printing">Printing</li><li data-s="done">Ready</li></ol>') + '</div>';
+    var title = box.querySelector('.pw-title'), sub = box.querySelector('.pw-sub'), bar = box.querySelector('.pw-bar i');
+    var stage = 'waiting', timer = null;
+    function steps() {
+      var order = { waiting: 1, offline: 1, printing: 1, done: 3, error: 1 }[stage];
+      box.querySelectorAll('.pw-steps li').forEach(function (li, i) { li.className = i < order ? 'on' : (i === order ? 'now' : ''); });
+    }
+    function tick() {
+      if (stage === 'done' || stage === 'error') return;
+      if (stage === 'offline') {
+        title.textContent = 'Waiting for the shop';
+        sub.textContent = 'The shop\u2019s printer is offline right now. Your order is paid and safe; it prints as soon as it is back.';
+        box.classList.add('pw-late'); return;
+      }
+      var left = total - (Date.now() - start) / 1000;
+      bar.style.width = Math.max(0, left / total * 100) + '%';
+      if (left > 0) {
+        title.textContent = stage === 'printing' ? 'Printing now' : 'Printing soon';
+        sub.textContent = 'About ' + fmt(left) + ' left';
+      } else if (left > -90) {
+        title.textContent = 'Almost there';
+        sub.textContent = 'The printer is finishing up…';
+      } else {
+        title.textContent = 'Waiting for the printer';
+        sub.textContent = 'Taking longer than usual. Your order is paid and safe; it prints as soon as the shop’s printer is ready.';
+      }
+      box.classList.toggle('pw-late', left <= 0);
+    }
+    var api = {
+      set: function (s) {
+        if (s === stage && timer) return api;
+        stage = s;
+        box.classList.remove('pw-done', 'pw-error');
+        if (s === 'done') {
+          box.classList.add('pw-done'); clearInterval(timer); timer = null;
+          title.textContent = 'Printed'; sub.textContent = 'Collect it from the counter.'; bar.style.width = '0%';
+          try { sessionStorage.removeItem(sk); } catch (e) {}
+        } else if (s === 'error') {
+          box.classList.add('pw-error'); clearInterval(timer); timer = null;
+          title.textContent = 'Printing problem'; sub.textContent = 'Your payment is safe. Please show your code at the counter.';
+        } else if (!timer) { tick(); timer = setInterval(tick, 1000); }
+        steps(); tick();
+        return api;
+      },
+      stop: function () { clearInterval(timer); timer = null; },
+    };
+    return api;
+  };
+})();
+
+// ---- Shown inside the DocuFast India app ----
+// The app opens these pages in a frame with ?embed=1. We hide our own header (the app has one),
+// keep links inside the frame, and tell the app when an order is paid so it can refresh My Orders.
+(function () {
+  var embedded = false;
+  try {
+    if (/[?&]embed=1\b/.test(location.search)) sessionStorage.setItem('df_embed', '1');
+    embedded = sessionStorage.getItem('df_embed') === '1' && window.parent !== window;
+  } catch (e) {}
+  if (!embedded) { document.documentElement.classList.remove('df-embed'); return; }
+  document.documentElement.classList.add('df-embed');
+  window.dfEmbedded = true;
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a) return;
+    var u;
+    try { u = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+    if (u.origin !== location.origin) return;           // maps, WhatsApp etc. open outside as before
+    if (!u.searchParams.has('embed')) { u.searchParams.set('embed', '1'); a.setAttribute('href', u.pathname + u.search + u.hash); }
+    if (a.target === '_blank') a.removeAttribute('target');
+  }, true);
+  // Only ever talk to the DocuFast app, never to whoever else might frame the page.
+  var APP = ['https://app.docufastindia.com', 'https://docufast-app.vercel.app', 'http://localhost:5173'];
+  var parentOrigin = '';
+  try { parentOrigin = (location.ancestorOrigins && location.ancestorOrigins[0]) || new URL(document.referrer).origin; } catch (e) {}
+  window.dfTellApp = function (msg) {
+    if (APP.indexOf(parentOrigin) < 0) return;
+    try { window.parent.postMessage(Object.assign({ source: 'docufast-print' }, msg), parentOrigin); } catch (e) {}
+  };
+})();

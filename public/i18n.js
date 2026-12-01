@@ -7,6 +7,8 @@
   var LANGS = [['en', 'EN'], ['te', 'తెలుగు'], ['hi', 'हिन्दी']];
   var D = {
     te: {
+      'PDF, Word, photo': 'PDF, Word, ఫోటో', 'Join into one PDF': 'ఒకే PDF గా కలపండి', 'Many on one sheet': 'ఒకే షీట్‌పై చాలా ఫోటోలు', 'Cut-ready sheet': 'కత్తిరించడానికి సిద్ధమైన షీట్', 'Aadhaar, PAN, both sides': 'ఆధార్, పాన్, రెండు వైపులా', 'Front and back pages': 'ముందు, వెనుక పేజీలు', 'Shop service': 'షాప్ సేవ', 'Waiting for the shop': 'షాప్ కోసం వేచి ఉంది', 'The shop\u2019s printer is offline right now. Your order is paid and safe; it prints as soon as it is back.': 'షాప్ ప్రింటర్ ఇప్పుడు ఆఫ్‌లైన్‌లో ఉంది. మీ ఆర్డర్ చెల్లించబడింది, సురక్షితంగా ఉంది; అది తిరిగి రాగానే ప్రింట్ అవుతుంది.',
+      'Preparing…': 'సిద్ధం చేస్తున్నాం…', 'Printing soon': 'త్వరలో ప్రింట్ అవుతుంది', 'Printing now': 'ఇప్పుడు ప్రింట్ అవుతోంది', 'Almost there': 'దాదాపు అయిపోయింది', 'The printer is finishing up…': 'ప్రింటర్ పూర్తి చేస్తోంది…', 'Waiting for the printer': 'ప్రింటర్ కోసం వేచి ఉంది', 'Taking longer than usual. Your order is paid and safe; it prints as soon as the shop\u2019s printer is ready.': 'సాధారణం కంటే ఎక్కువ సమయం పడుతోంది. మీ ఆర్డర్ చెల్లించబడింది, సురక్షితంగా ఉంది; షాప్ ప్రింటర్ సిద్ధం కాగానే ప్రింట్ అవుతుంది.', 'Collect it from the counter.': 'కౌంటర్ వద్ద తీసుకోండి.', 'Printing problem': 'ప్రింటింగ్ సమస్య', 'Your payment is safe. Please show your code at the counter.': 'మీ చెల్లింపు సురక్షితం. కౌంటర్ వద్ద మీ కోడ్ చూపించండి.', 'Paid': 'చెల్లించారు', 'Printing': 'ప్రింటింగ్', 'Ready': 'సిద్ధం',
       "ID card copy": "ID కార్డు కాపీ",
       "Passport copy": "పాస్‌పోర్ట్ కాపీ",
       "Front": "ముందు వైపు",
@@ -67,6 +69,8 @@
       'Order created': 'ఆర్డర్ తయారైంది', 'Printed': 'ప్రింట్ అయింది', 'Print problem': 'ప్రింట్ సమస్య'
     },
     hi: {
+      'PDF, Word, photo': 'PDF, Word, फ़ोटो', 'Join into one PDF': 'एक PDF में जोड़ें', 'Many on one sheet': 'एक शीट पर कई फ़ोटो', 'Cut-ready sheet': 'काटने को तैयार शीट', 'Aadhaar, PAN, both sides': 'आधार, पैन, दोनों तरफ़', 'Front and back pages': 'आगे और पीछे के पेज', 'Shop service': 'दुकान की सेवा', 'Waiting for the shop': 'दुकान का इंतज़ार', 'The shop\u2019s printer is offline right now. Your order is paid and safe; it prints as soon as it is back.': 'दुकान का प्रिंटर अभी ऑफ़लाइन है। आपका ऑर्डर भुगतान हो चुका है और सुरक्षित है; वापस आते ही प्रिंट होगा।',
+      'Preparing…': 'तैयार कर रहे हैं…', 'Printing soon': 'जल्द प्रिंट होगा', 'Printing now': 'अभी प्रिंट हो रहा है', 'Almost there': 'बस हो गया', 'The printer is finishing up…': 'प्रिंटर पूरा कर रहा है…', 'Waiting for the printer': 'प्रिंटर का इंतज़ार', 'Taking longer than usual. Your order is paid and safe; it prints as soon as the shop\u2019s printer is ready.': 'सामान्य से ज़्यादा समय लग रहा है। आपका ऑर्डर भुगतान हो चुका है और सुरक्षित है; दुकान का प्रिंटर तैयार होते ही प्रिंट होगा।', 'Collect it from the counter.': 'काउंटर से ले लें।', 'Printing problem': 'प्रिंट में समस्या', 'Your payment is safe. Please show your code at the counter.': 'आपका भुगतान सुरक्षित है। काउंटर पर अपना कोड दिखाएँ।', 'Paid': 'भुगतान हुआ', 'Printing': 'प्रिंट हो रहा है', 'Ready': 'तैयार',
       "ID card copy": "ID कार्ड कॉपी",
       "Passport copy": "पासपोर्ट कॉपी",
       "Front": "आगे का हिस्सा",
@@ -129,6 +133,8 @@
   };
   // Strings with numbers/names. Each: [regex, {te: fn, hi: fn}].
   var P = [
+    [/^About (\d+:\d\d) left$/, { te: function (m) { return 'సుమారు ' + m[1] + ' మిగిలింది'; }, hi: function (m) { return 'लगभग ' + m[1] + ' बाकी'; } }],
+    [/^Uploading (\d+) of (\d+)…$/, { te: function (m) { return m[2] + ' లో ' + m[1] + ' అప్‌లోడ్ అవుతోంది…'; }, hi: function (m) { return m[2] + ' में से ' + m[1] + ' अपलोड हो रहा है…'; } }],
     [/^Printing at (.+)$/, { te: function (m) { return m[1] + ' లో ప్రింటింగ్'; }, hi: function (m) { return m[1] + ' में प्रिंटिंग'; } }],
     [/^(.+) per page$/, { te: function (m) { return 'పేజీకి ' + m[1]; }, hi: function (m) { return 'प्रति पेज ' + m[1]; } }],
     [/^✓ (.+) — (\d+) pages? detected$/, { te: function (m) { return '✓ ' + m[1] + ' — ' + m[2] + ' పేజీలు గుర్తించాము'; }, hi: function (m) { return '✓ ' + m[1] + ' — ' + m[2] + ' पेज मिले'; } }],

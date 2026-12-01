@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>try{if(/[?&]embed=1\b/.test(location.search)||sessionStorage.getItem("df_embed")==="1")document.documentElement.classList.add("df-embed")}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Order status — DocuFast India</title>
@@ -134,6 +135,14 @@ function render(data) {
   const rl = $('receiptLink');
   rl.style.display = stage === 'unpaid' || stage === 'expired' ? 'none' : 'block';
   rl.href = '/receipt.html?code=' + encodeURIComponent(job.code);
+
+  // Printer animation + countdown while the order is paid but not printed yet.
+  let pw = $('printWait');
+  if (stage === 'queued' || stage === 'waiting') {
+    if (!pw) { pw = document.createElement('div'); pw.id = 'printWait'; tl.insertAdjacentElement('beforebegin', pw); }
+    if (!pw._api) pw._api = dfPrintWait(pw, { key: job.code, pages: job.pages * job.copies, ahead: data.ahead || 0, steps: false });
+    pw._api.set(stage === 'waiting' ? 'offline' : (job.printAttempts > 0 ? 'printing' : 'waiting'));
+  } else if (pw) { if (pw._api) pw._api.stop(); pw.remove(); }
 
   if (stage === 'unpaid') {
     tl.append(step('now', '1', 'Waiting for payment', 'Your order is created but payment has not completed.'),

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>try{if(/[?&]embed=1\b/.test(location.search)||sessionStorage.getItem("df_embed")==="1")document.documentElement.classList.add("df-embed")}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DocuFast India — upload &amp; print</title>
@@ -48,13 +49,13 @@
 
     <!-- STEP 1 — upload -->
     <section class="step" id="step1">
-      <div class="modes" id="modes" role="tablist">
-        <button type="button" class="mode active" data-mode="file"><i class="ic" data-ic="file"></i> A file</button>
-        <button type="button" class="mode" data-mode="photos"><i class="ic" data-ic="image"></i> Photos to PDF</button>
-        <button type="button" class="mode" data-mode="collage" data-tool="tool-photo-collage"><i class="ic" data-ic="grid"></i> Photo collage</button>
-        <button type="button" class="mode" data-mode="passport" data-tool="tool-passport-photo"><i class="ic" data-ic="user"></i> Passport photos</button>
-        <button type="button" class="mode" data-mode="sheet" data-preset="idcard" data-tool="tool-idcard"><i class="ic" data-ic="idcard"></i> ID card copy</button>
-        <button type="button" class="mode" data-mode="sheet" data-preset="passport" data-tool="tool-passport-copy"><i class="ic" data-ic="book"></i> Passport copy</button>
+      <div class="modes tiles loading" id="modes" role="tablist">
+        <button type="button" class="mode t-file active" data-mode="file"><span class="tico"><i class="ic" data-ic="file"></i></span><span class="tname">A file</span><span class="tsub">PDF, Word, photo</span></button>
+        <button type="button" class="mode t-photos" data-mode="photos"><span class="tico"><i class="ic" data-ic="image"></i></span><span class="tname">Photos to PDF</span><span class="tsub">Join into one PDF</span></button>
+        <button type="button" class="mode t-collage" data-mode="collage" data-tool="tool-photo-collage"><span class="tico"><i class="ic" data-ic="grid"></i></span><span class="tname">Photo collage</span><span class="tsub">Many on one sheet</span></button>
+        <button type="button" class="mode t-passport" data-mode="passport" data-tool="tool-passport-photo"><span class="tico"><i class="ic" data-ic="user"></i></span><span class="tname">Passport photos</span><span class="tsub">Cut-ready sheet</span></button>
+        <button type="button" class="mode t-idcard" data-mode="sheet" data-preset="idcard" data-tool="tool-idcard"><span class="tico"><i class="ic" data-ic="idcard"></i></span><span class="tname">ID card copy</span><span class="tsub">Aadhaar, PAN, both sides</span></button>
+        <button type="button" class="mode t-pcopy" data-mode="sheet" data-preset="passport" data-tool="tool-passport-copy"><span class="tico"><i class="ic" data-ic="book"></i></span><span class="tname">Passport copy</span><span class="tsub">Front and back pages</span></button>
       </div>
 
       <div id="panelFile">

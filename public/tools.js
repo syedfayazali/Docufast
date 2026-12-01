@@ -556,11 +556,16 @@ export function initTools(opts) {
       toolSvc = Object.fromEntries(list.map(t => [t.id, t]));
       document.querySelectorAll('#modes .mode[data-tool]').forEach(b => { b.style.display = toolSvc[b.dataset.tool] ? '' : 'none'; });
     },
+    loaded() { $('modes').classList.remove('loading'); },
     setServices(services) {
       const bar = $('modes');
       bar.querySelectorAll('.mode[data-service]').forEach(b => b.remove());
       services.forEach(s => {
-        const b = el('button', 'mode', s.name); b.type = 'button'; b.dataset.mode = 'service'; b.dataset.service = s.id;
+        const b = el('button', 'mode t-svc'); b.type = 'button'; b.dataset.mode = 'service'; b.dataset.service = s.id;
+        const n = (s.slots || []).length;
+        b.innerHTML = '<span class="tico"><i class="ic" data-ic="briefcase"></i></span><span class="tname"></span><span class="tsub"></span>';
+        b.querySelector('.tname').textContent = s.name;
+        b.querySelector('.tsub').textContent = n ? `${n} document${n > 1 ? 's' : ''} in one go` : 'Shop service';
         b.addEventListener('click', () => {
           currentService = s; slotFiles = []; opts.onService(s); renderService(); show('service');
         });
