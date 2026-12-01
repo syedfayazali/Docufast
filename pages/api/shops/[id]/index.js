@@ -1,5 +1,5 @@
 import { isOwner, pinProblem } from '@/lib/auth';
-import { toggleShop, setShopVerified, resetShopMachine, rotateShopKey, setStaffPin, setShopPrices, setShopRetention, linkEmailToShop, normEmail, getShopById, deleteShop } from '@/lib/db';
+import { toggleShop, setShopVerified, setShopLocation, resetShopMachine, rotateShopKey, setStaffPin, setShopPrices, setShopRetention, linkEmailToShop, normEmail, getShopById, deleteShop } from '@/lib/db';
 import { validatePrices } from '@/lib/pricing';
 
 export default async function handler(req, res) {
@@ -16,12 +16,22 @@ export default async function handler(req, res) {
     try { await deleteShop(id); } catch (e) { console.error('delete shop failed:', e.message); return res.status(500).json({ error: 'Could not delete the shop.' }); }
     return res.status(200).json({ ok: true, deleted: shop.name });
   }
-  const { ownerEmail, active, verified, resetMachine, rotateKey, newStaffPin, staffPin, prices, retentionMinutes } = req.body || {};
+  const { ownerEmail, active, verified, location, resetMachine, rotateKey, newStaffPin, staffPin, prices, retentionMinutes } = req.body || {};
 
   if (verified !== undefined) {
     const r = await setShopVerified(id, !!verified);
     if (!r) return res.status(404).json({ error: 'Shop not found' });
     return res.status(200).json({ ok: true, verified: !!r.verified_at });
+  }
+
+  if (location !== undefined) {
+    const clear = location === null;
+    const lat = clear ? null : Number(location.lat), lng = clear ? null : Number(location.lng);
+    try {
+      const r = await setShopLocation(id, lat, lng, clear ? undefined : location.address);
+      if (!r) return res.status(404).json({ error: 'Shop not found' });
+      return res.status(200).json({ ok: true, lat: r.lat, lng: r.lng, address: r.address });
+    } catch (e) { return res.status(400).json({ error: e.message }); }
   }
 
   if (ownerEmail) {

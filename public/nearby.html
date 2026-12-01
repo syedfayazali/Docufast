@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Print near you · DocuFast India</title>
+<link rel="icon" type="image/png" href="/brand-icon.png">
+<link rel="stylesheet" href="/styles.css">
+<style>
+.nb-note{font-size:13px;color:#3C4658;margin:6px 0 14px}
+.nb-card{background:#fff;border:1px solid var(--rule);border-radius:14px;padding:14px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
+.nb-card.off{opacity:.65}
+.nb-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nb-name{font-size:16px;font-weight:700;color:var(--navy)}
+.nb-dist{font-size:13px;color:#3C4658;white-space:nowrap}
+.nb-addr{font-size:13px;color:#3C4658}
+.nb-chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:11px;line-height:16px;font-weight:700;padding:2px 8px;border-radius:99px}
+.chip.on{background:#DDF3E6;color:#14532D}.chip.ver{background:#E1EAFF;color:#0B2A5B}.chip.off{background:#FDE8E6;color:#8A1C12}
+.nb-btns{display:flex;gap:8px}
+.nb-btns a{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;border-radius:10px;font-size:14px;font-weight:600;text-decoration:none}
+.nb-btns .p{background:var(--navy);color:#fff}.nb-btns .s{border:1px solid var(--navy);color:var(--navy);background:#fff}
+.nb-btns .dis{background:#E5EAF4;color:#5B6577;pointer-events:none}
+.nb-empty{padding:24px;text-align:center;color:#3C4658}
+</style>
+</head>
+<body>
+<header class="brand-band"><div class="inner"><a href="/" aria-label="DocuFast India home"><img class="logo" src="/brand.png" alt="DocuFast India"></a></div></header>
+<div class="wrap">
+  <h1 style="font-size:22px;margin:6px 0">Print near you</h1>
+  <div class="nb-note" id="note">Finding DocuFast shops around you…</div>
+  <div id="list" aria-live="polite"></div>
+</div>
+<script>
+(function () {
+  var list = document.getElementById('list'), note = document.getElementById('note');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function render(data) {
+    var shops = data.shops || [];
+    if (!shops.length) { list.innerHTML = '<div class="nb-empty">No DocuFast shops are listed in your area yet.</div>'; return; }
+    note.textContent = data.located ? 'Shops that can print right now are first, then the nearest.' : 'Location is off, so shops are listed by name. Allow location to see the nearest first.';
+    list.innerHTML = shops.map(function (s) {
+      var dir = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(s.lat + ',' + s.lng);
+      var chips = (s.online ? '<span class="chip on">Online now</span>' : '<span class="chip off">Printer offline</span>') + (s.verified ? '<span class="chip ver">Verified</span>' : '');
+      var dist = s.distanceKm != null ? s.distanceKm + ' km' : '';
+      return '<div class="nb-card' + (s.online ? '' : ' off') + '"><div class="nb-top"><span class="nb-name">' + esc(s.name) + '</span><span class="nb-dist">' + dist + '</span></div>' +
+        '<div class="nb-addr">' + esc(s.address || s.city || '') + '</div><div class="nb-chips">' + chips + '</div>' +
+        '<div class="nb-btns">' + (s.online ? '<a class="p" href="/?shop=' + encodeURIComponent(s.slug) + '">Print here</a>' : '<a class="p dis" aria-disabled="true">Not taking orders</a>') +
+        '<a class="s" href="' + dir + '" target="_blank" rel="noopener">Directions</a></div></div>';
+    }).join('');
+  }
+  function load(lat, lng) {
+    var q = lat != null ? '?lat=' + lat + '&lng=' + lng : '';
+    fetch('/api/shops/nearby' + q).then(function (r) { return r.json(); }).then(render).catch(function () { note.textContent = ''; list.innerHTML = '<div class="nb-empty">Could not load shops. Check your internet and try again.</div>'; });
+  }
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(function (p) { load(p.coords.latitude.toFixed(5), p.coords.longitude.toFixed(5)); }, function () { load(); }, { timeout: 8000, maximumAge: 300000 });
+  else load();
+})();
+</script>
+</body>
+</html>

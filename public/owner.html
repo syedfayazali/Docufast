@@ -815,6 +815,7 @@ function renderShops(shops, printers) {
       <td><span class="pill ${s.active ? 'active' : 'offline'}">${s.active ? 'Active' : 'Paused'}</span></td>
       <td><button class="link-btn" onclick="event.stopPropagation();showQrPopover(event,'${escHtml(s.slug)}')">Link / QR</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();toggleVerified('${s.id}',${s.verified_at ? 'false' : 'true'})">${s.verified_at ? 'Remove verified' : 'Mark verified'}</button>
+        <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();setLocation('${s.id}',${s.lat == null ? 'null' : s.lat},${s.lng == null ? 'null' : s.lng})">${s.lat == null ? 'Set map pin' : 'Pin set'}</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();rotateKey('${s.id}')">New key</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();newStaffPin('${s.id}')">Set staff PIN</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();openPrices('${s.id}')">Prices</button>
@@ -823,6 +824,23 @@ function renderShops(shops, printers) {
     tr.dataset.shopName = s.name;
     body.appendChild(tr);
   });
+}
+
+// Paste "lat, lng" copied from Google Maps (right-click the shop, click the numbers). Empty clears the pin.
+async function setLocation(id, lat, lng) {
+  const cur = lat == null ? '' : lat + ', ' + lng;
+  const v = prompt('Shop map pin. In Google Maps, right-click the shop and click the numbers to copy them, then paste here. Leave empty to remove the pin.', cur);
+  if (v === null) return;
+  let body;
+  if (v.trim() === '') body = { location: null };
+  else {
+    const m = v.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (!m) { alert('Paste two numbers like 16.7488, 77.9886'); return; }
+    body = { location: { lat: Number(m[1]), lng: Number(m[2]) } };
+  }
+  const r = await fetch('/api/shops/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); alert(e.error || 'Could not save the pin.'); return; }
+  loadDashboard();
 }
 
 async function toggleVerified(id, on) {
