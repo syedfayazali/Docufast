@@ -302,6 +302,11 @@ function jobCard(job, kind) {
     const err = document.createElement('div'); err.className = 'jerr'; err.textContent = job.printError || 'Print failed';
     div.appendChild(err);
   }
+  if (kind === 'printed') {
+    const hv = document.createElement('div'); hv.className = 'jmeta';
+    if (job.collectedAt) { hv.style.cssText = 'font-weight:700;color:#2E6B4F;'; hv.textContent = '✓ Collected ' + new Date(job.collectedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); div.appendChild(hv); }
+    else if (!job.delivery) { const b = document.createElement('button'); b.className = 'retry-btn'; b.style.marginRight = '6px'; b.textContent = 'Collected'; b.addEventListener('click', () => { if (confirm('Hand over ' + job.code + '? Check the code on the customer\'s phone first.')) markCollected(job.code); }); div.appendChild(b); }
+  }
   if (kind === 'failed' || kind === 'printed') {
     const btn = document.createElement('button'); btn.className = 'retry-btn';
     btn.textContent = kind === 'failed' ? 'Retry print' : 'Reprint';
@@ -313,7 +318,7 @@ function jobCard(job, kind) {
 
 let boardSig = '';
 function renderBoard(jobs) {
-  const sig = JSON.stringify(jobs.map(j => [j.code, j.status, j.printError || '', j.printedAt || '', j.attempts || 0, j.delivery || '']));
+  const sig = JSON.stringify(jobs.map(j => [j.code, j.status, j.printError || '', j.printedAt || '', j.attempts || 0, j.delivery || '', j.collectedAt || '']));
   if (sig === boardSig) return;   // nothing changed: don't rebuild or flash the cards
   boardSig = sig;
   const cols = {
@@ -494,3 +499,25 @@ async function saveReply(id) {
   loadReviews();
 }
 window.saveReply = saveReply;
+
+
+// ---- Counter handover: the customer's code marks the order collected ----
+async function markCollected(code) {
+  const msg = document.getElementById('handMsg');
+  msg.style.color = 'var(--slate)'; msg.textContent = 'Checking…';
+  try {
+    const res = await fetch('/api/admin/collect', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { msg.style.color = '#B3261E'; msg.textContent = d.error || 'Could not update.'; return false; }
+    msg.style.color = '#2E6B4F';
+    msg.textContent = '✓ Handed over: ' + d.files.map(f => `${f.code} (${f.filename})`).join(', ');
+    if (typeof refresh === 'function') refresh();
+    return true;
+  } catch { msg.style.color = '#B3261E'; msg.textContent = 'Network problem. Try again.'; return false; }
+}
+window.markCollected = markCollected;
+document.getElementById('handForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const inp = document.getElementById('handCode');
+  if (await markCollected(inp.value)) inp.value = '';
+});

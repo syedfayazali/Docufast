@@ -61,6 +61,12 @@
       <div class="kpi"><div class="num" id="kpiPending">0</div><div class="lbl">Waiting to print</div></div>
     </div>
 
+    <form id="handForm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:#fff;">
+      <b style="font-size:13px;color:var(--navy-deep);">Customer collecting?</b>
+      <input id="handCode" class="sin" style="flex:1;min-width:140px;max-width:220px;margin:0;font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.06em;" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="Enter their code">
+      <button class="retry-btn" type="submit">Mark collected</button>
+      <span id="handMsg" style="font-size:12.5px;"></span>
+    </form>
     <div style="display:flex;justify-content:flex-end;margin-top:10px;">
       <button class="snd-btn" id="soundBtn" type="button"><i class="ic" data-ic="bell"></i> Sound on</button>
     </div>

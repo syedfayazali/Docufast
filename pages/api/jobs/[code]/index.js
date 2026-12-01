@@ -17,7 +17,7 @@ export default async function handler(req, res) {
 
   let stage;
   if (job.status === 'pending_payment') stage = 'unpaid';
-  else if (job.status === 'printed') stage = 'printed';
+  else if (job.status === 'printed') stage = job.collected_at ? 'collected' : 'printed';
   else if (job.status === 'expired') stage = 'expired';
   else if (job.status === 'refunded') stage = 'refunded';
   else if (job.status === 'paid' && job.print_error && (job.print_attempts || 0) >= 3) stage = 'problem';

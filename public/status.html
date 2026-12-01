@@ -146,6 +146,11 @@ function render(data) {
                    (data.ahead > 0 ? `${data.ahead} order${data.ahead > 1 ? 's' : ''} ahead of yours` : 'Sending to the printer now')),
               step('', '3', 'Ready to collect', ''));
     if (stage === 'waiting') note('warn', 'You can ask the shop to switch on the print computer. Your file is safe and your code stays valid.');
+  } else if (stage === 'collected') {
+    tl.append(step('done', '✓', 'Paid', ''),
+              step('done', '✓', 'Printed', job.printedAt ? 'at ' + fmtTime(job.printedAt) : ''),
+              step('done', '✓', 'Collected', job.collectedAt ? 'Handed over at ' + fmtTime(job.collectedAt) : 'Handed over at the shop'));
+    note('ok', 'Collected. Thank you for printing with DocuFast.');
   } else if (stage === 'printed') {
     tl.append(step('done', '✓', 'Paid', ''),
               step('done', '✓', 'Printed', job.printedAt ? 'at ' + fmtTime(job.printedAt) : ''),
@@ -165,10 +170,10 @@ function render(data) {
   renderHistory(data.history || []);
   renderDelete(data);
 
-  if (stage === 'printed' || stage === 'expired' || stage === 'refunded') { if (timer) clearInterval(timer); }
+  if (stage === 'collected' || stage === 'expired' || stage === 'refunded') { if (timer) clearInterval(timer); }
 }
 
-const HIST_LABEL = { pending_payment: 'Order created', paid: 'Payment received', printed: 'Printed', print_failed: 'Print problem', retry: 'Print retried', reprint: 'Sent to print again', refunded: 'Refunded', expired: 'Expired — file removed', file_deleted: 'File deleted at your request' };
+const HIST_LABEL = { pending_payment: 'Order created', paid: 'Payment received', printed: 'Printed', collected: 'Collected at the shop', print_failed: 'Print problem', retry: 'Print retried', reprint: 'Sent to print again', refunded: 'Refunded', expired: 'Expired — file removed', file_deleted: 'File deleted at your request' };
 function renderHistory(list) {
   $('histWrap').style.display = list.length ? 'block' : 'none';
   const ul = $('hist'); ul.innerHTML = '';
@@ -184,7 +189,7 @@ function renderHistory(list) {
 // is still waiting to print (the shop must cancel/refund that one first).
 function myToken() { try { return (JSON.parse(localStorage.getItem('df_del') || '{}'))[code] || ''; } catch { return ''; } }
 function renderDelete(data) {
-  const deletable = ['unpaid', 'printed', 'refunded', 'expired'].includes(data.stage) && !data.fileDeleted;
+  const deletable = ['unpaid', 'printed', 'collected', 'refunded', 'expired'].includes(data.stage) && !data.fileDeleted;
   $('delBox').style.display = deletable ? 'block' : 'none';
   if (data.fileDeleted) { $('delBox').style.display = 'block'; $('delBtn').style.display = 'none'; $('delNote').textContent = 'Your file has been deleted from our storage.'; }
 }
@@ -217,7 +222,7 @@ async function dlvApi(body) {
 }
 async function renderDelivery(data) {
   const box = $('dlvBox');
-  if (!data.job.shopId || !['queued', 'waiting', 'printed'].includes(data.stage)) { box.innerHTML = ''; return; }
+  if (!data.job.shopId || !['queued', 'waiting', 'printed', 'collected'].includes(data.stage)) { box.innerHTML = ''; return; }
   let info; try { info = await dlvApi({ action: 'get' }); } catch { return; }
   const d = info.delivery;
   if (!d) {
@@ -281,7 +286,7 @@ function openDeliveryForm() {
 let revDone = false, revStars = 0;
 async function renderReview(data) {
   const box = $('revBox');
-  if (data.stage !== 'printed' || !data.job.shopId || !myToken() || revDone || box.dataset.shown) return;
+  if (!['printed', 'collected'].includes(data.stage) || !data.job.shopId || !myToken() || revDone || box.dataset.shown) return;
   let r; try {
     const res = await fetch('/api/jobs/' + encodeURIComponent(code) + '/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...proof(), check: true }) });
     if (!res.ok) return; r = await res.json();
