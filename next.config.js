@@ -10,9 +10,11 @@ const securityHeaders = [
 const APP_ORIGINS = ['https://app.docufastindia.com', 'https://docufast-app.vercel.app']
   .concat((process.env.EMBED_EXTRA_ORIGINS || '').split(/[\s,]+/).filter(Boolean));
 const embeddable = [{ key: 'Content-Security-Policy', value: `frame-ancestors 'self' ${APP_ORIGINS.join(' ')}` }];
+// Exactly as before the app embedding: X-Frame-Options only. (Do NOT add a CSP frame-ancestors
+// here: the DocuFast desktop app shows /admin.html inside its own window and removes only
+// X-Frame-Options, so a CSP rule leaves its "Shop & earnings" tab blank.)
 const notEmbeddable = [
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
 ];
 const CUSTOMER_PAGES = ['/', '/index.html', '/status.html', '/receipt.html', '/privacy.html'];
 
