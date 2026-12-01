@@ -1,4 +1,5 @@
 import { getJob, markPaid, publicView } from '@/lib/db';
+import { markDeliveryPaidForJob } from '@/lib/local';
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (process.env.NODE_ENV === 'production' && process.env.ALLOW_MOCK_PAYMENTS !== '1') return res.status(403).json({ error: 'Test payments are disabled' });
@@ -7,6 +8,7 @@ export default async function handler(req, res) {
   if (job.payment_provider !== 'mock') return res.status(403).json({ error: 'Use Razorpay verify endpoint for real payments' });
   if (job.status !== 'pending_payment') return res.status(409).json({ error: `Job is already ${job.status}` });
   await markPaid(job.code, 'mock_payment');
+  await markDeliveryPaidForJob(job);
   const updated = await getJob(job.code);
   return res.status(200).json({ job: publicView(updated) });
 }

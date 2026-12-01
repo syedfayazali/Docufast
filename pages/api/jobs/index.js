@@ -7,6 +7,7 @@ import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 import { maskAadhaar } from '@/lib/mask';
+import { checkCheckoutDelivery, insertCheckoutDelivery } from '@/lib/local';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -33,7 +34,7 @@ export default async function handler(req, res) {
     }
 
     const appRef = /^[A-Za-z0-9_-]{24,80}$/.test(String((req.body || {}).appRef || '')) ? String(req.body.appRef) : null;
-    return createJobAndRespond({ res, appRef, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true });
+    return createJobAndRespond({ res, appRef, delivery: (req.body || {}).delivery || null, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true });
 
   } catch (err) {
     console.error('Unhandled error in /api/jobs:', err.message, err.stack);
@@ -41,7 +42,7 @@ export default async function handler(req, res) {
   }
 }
 
-async function createJobAndRespond({ res, appRef, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent }) {
+async function createJobAndRespond({ res, appRef, delivery, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent }) {
   // Auto-detect page count from file bytes server-side — this is the
   // authoritative count used for billing, regardless of what the client sent.
   const claimed = Math.min(100000, Math.max(1, parseInt(pages, 10) || 1));
@@ -78,6 +79,11 @@ async function createJobAndRespond({ res, appRef, filename, blobUrl, buffer, pag
   const shopId = q.shop ? q.shop.id : null;
   const service = q.service;
   const amount = q.total;
+  // Doorstep delivery chosen at checkout: priced here from the shop's and the customer's location.
+  const dl = checkCheckoutDelivery(q.shop, delivery);
+  if (!dl.ok) return res.status(400).json({ error: dl.error });
+  if (dl.quote && accountCode) return res.status(400).json({ error: 'Home delivery needs online payment. Remove the business account code or choose shop pickup.' });
+  const deliveryFee = dl.quote ? dl.quote.feePaise : 0;
 
   // Secret the customer's browser keeps so only they can delete this upload early.
   const deleteToken = newDeleteToken();
@@ -107,10 +113,11 @@ async function createJobAndRespond({ res, appRef, filename, blobUrl, buffer, pag
 
   if (isConfigured()) {
     try {
-      const { orderId } = await createOrder({ amountPaise: amount, receipt: code });
+      const { orderId } = await createOrder({ amountPaise: amount + deliveryFee, receipt: code });
       await createJob({ ...baseJob, paymentProvider: 'razorpay', razorpayOrderId: orderId });
+      if (dl.quote) await insertCheckoutDelivery({ orderRef: orderId, jobCode: code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: orderId });
       return res.status(201).json({
-        code, amount, deleteToken: deleteToken.token,
+        code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token,
         razorpayEnabled: true,
         razorpayOrderId: orderId,
         razorpayKeyId: process.env.RAZORPAY_KEY_ID,
@@ -127,5 +134,6 @@ async function createJobAndRespond({ res, appRef, filename, blobUrl, buffer, pag
     return res.status(503).json({ error: 'Online payment is not available right now. Please ask the shop.' });
   }
   await createJob({ ...baseJob, paymentProvider: 'mock' });
-  return res.status(201).json({ code, amount, deleteToken: deleteToken.token, razorpayEnabled: false });
+  if (dl.quote) await insertCheckoutDelivery({ orderRef: code, jobCode: code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
+  return res.status(201).json({ code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token, razorpayEnabled: false });
 }

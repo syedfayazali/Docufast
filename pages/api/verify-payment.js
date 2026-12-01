@@ -3,6 +3,7 @@
 // as paid. A frontend-only "payment succeeded" message is never trusted here.
 import { verifySignature } from '@/lib/razorpay';
 import { listJobsByRazorpayOrder, markPaid, getJob, publicView } from '@/lib/db';
+import { markDeliveryPaid } from '@/lib/local';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -24,6 +25,8 @@ export default async function handler(req, res) {
   if (!found.length) return res.status(404).json({ error: 'Job not found for this order' });
 
   for (const j of found) await markPaid(j.code, razorpay_payment_id);
+  // Home delivery chosen at checkout was paid in the same payment.
+  await markDeliveryPaid(razorpay_order_id, razorpay_payment_id).catch(e => console.warn('delivery mark failed:', e.message));
 
   // Return the jobs so the frontend can show the ticket immediately.
   const updated = [];

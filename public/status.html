@@ -221,7 +221,8 @@ async function renderDelivery(data) {
   let info; try { info = await dlvApi({ action: 'get' }); } catch { return; }
   const d = info.delivery;
   if (!d) {
-    if (dlvForm || !info.canBook) { if (!info.canBook) box.innerHTML = ''; return; }
+    // Delivery is chosen at checkout, before paying; this page only tracks it.
+    box.innerHTML = ''; return;
     box.innerHTML = `<div class="xcard"><h4>Want it delivered?</h4><div class="note" style="margin-top:2px;">A DocuFast delivery executive collects it from the shop and brings it to you. ${info.rules.town} town only. Fee by distance: ₹${info.rules.baseRupees} up to ${info.rules.baseKm} km, then ₹${info.rules.perKmRupees} per km.</div>
       <button class="ghost" id="dlvOpen" type="button">Deliver to my home</button></div>`;
     $('dlvOpen').onclick = openDeliveryForm;
@@ -292,6 +293,14 @@ async function renderReview(data) {
     <textarea class="xin" id="rBody" rows="2" maxlength="500" placeholder="What went well or not? (optional)"></textarea>
     <input class="xin" id="rName" maxlength="40" placeholder="Your first name (optional)">
     <button class="primary" id="rSend" type="button" disabled>Post review</button><div class="note" id="rMsg"></div></div>`;
+  // Ask once, right after printing (or when opened from "Rate this shop"): bring the card into view.
+  try {
+    const k = 'df_rev_ask_' + code;
+    if (location.hash === '#review' || !localStorage.getItem(k)) {
+      localStorage.setItem(k, '1');
+      setTimeout(() => { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); box.firstElementChild.style.boxShadow = '0 0 0 3px #F5C451'; }, 400);
+    }
+  } catch { /* storage off: no prompt */ }
   box.querySelectorAll('.stars button').forEach(b => b.onclick = () => { revStars = +b.dataset.n; box.querySelectorAll('.stars button').forEach(x => x.classList.toggle('on', +x.dataset.n <= revStars)); $('rSend').disabled = false; });
   $('rSend').onclick = async () => {
     $('rSend').disabled = true;

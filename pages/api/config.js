@@ -1,6 +1,7 @@
 import { privateEnabled } from '@/lib/privateBlob';
 import { resolveShop, getShopPublicStatus } from '@/lib/db';
 import { normalizePrices } from '@/lib/pricing';
+import { DELIVERY, TOWN } from '@/lib/nearby';
 
 // Public settings for the customer page. With ?shop=<slug> it also returns
 // that shop's price list so the page shows the same numbers the server bills.
@@ -14,6 +15,8 @@ export default async function handler(req, res) {
     out.shopName = shop?.name || null;
     const st = await getShopPublicStatus(shop);
     out.verified = st.verified;
+    // Doorstep delivery is offered when the shop has set its location.
+    out.delivery = shop && shop.lat != null && shop.lng != null ? { available: true, ...DELIVERY, town: TOWN.name } : { available: false };
     out.printerProblem = st.printerProblem;
   } catch {
     out.prices = normalizePrices(null);

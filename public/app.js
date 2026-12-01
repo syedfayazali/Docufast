@@ -6,6 +6,8 @@
 //   on success, POST /api/verify-payment → show ticket + poll until printed.
 import { initTools } from '/tools.js';
 import { initBatch } from '/batch.js';
+import { initDelivery } from '/delivery.js';
+let delivery = null; // set up below, once the page is ready
 
 // New uploads go to the PRIVATE store once the server says it is enabled
 // (/api/config -> privateUploads); until then the original public store is
@@ -97,7 +99,7 @@ async function compressImageIfNeeded(file) {
   return new File([compressedBlob], newName, { type: 'image/jpeg' });
 }
 
-function payLabel() { return state.account ? 'Bill to ' + state.account.name + ' & print' : 'Pay & print'; }
+function payLabel() { return state.account ? 'Bill to ' + state.account.name + ' & print' : (delivery && delivery.on() ? 'Pay & get it delivered' : 'Pay & print'); }
 const state = { exact: false, account: null, file: null, blobUrl: null, pages: 1, copies: 1, colorMode: 'bw', duplex: 'single', service: null, coupon: null };
 
 const dropzone = document.getElementById('dropzone');
@@ -287,10 +289,12 @@ function updatePrice() {
   const per = perPage(state.colorMode, state.duplex === 'double');
   const fee = state.service ? state.service.fee : 0;
   const discount = state.coupon ? state.coupon.discount : 0;
-  const total = per * state.pages * state.copies + fee - discount;
+  const printTotal = per * state.pages * state.copies + fee - discount;
+  const dFee = delivery ? delivery.fee() : 0;
+  const total = printTotal + dFee;
   amountLabel.textContent = '₹' + (total / 100).toFixed(2);
   document.getElementById('priceSub').textContent =
-    `${state.pages} page${state.pages > 1 ? 's' : ''} × ${state.copies} cop${state.copies > 1 ? 'ies' : 'y'} × ${rs(per)}` + (fee ? ` + ${rs(fee)} service` : '') + (discount ? ` − ${rs(discount)} coupon` : '');
+    `${state.pages} page${state.pages > 1 ? 's' : ''} × ${state.copies} cop${state.copies > 1 ? 'ies' : 'y'} × ${rs(per)}` + (fee ? ` + ${rs(fee)} service` : '') + (discount ? ` − ${rs(discount)} coupon` : '') + (dFee ? ` + ${rs(dFee)} delivery` : '');
   const sum = document.getElementById('summary');
   if (sum) {
     const rows = [
@@ -301,15 +305,19 @@ function updatePrice() {
       ...(state.service ? [['Service', state.service.name + (fee ? ' · ' + rs(fee) : '')]] : []),
       ['Rate', rs(per) + ' per page'],
       ...(discount ? [['Coupon ' + state.coupon.code, '− ' + rs(discount)]] : []),
-      ['Total', '₹' + (total / 100).toFixed(2)],
+      ...(delivery ? delivery.rows(printTotal) : []),
+      ['Total to pay', '₹' + (total / 100).toFixed(2)],
     ];
-    sum.innerHTML = rows.map(([k, v]) => `<div class="row"><span></span><span></span></div>`).join('');
+    sum.innerHTML = rows.map(() => `<div class="row"><span></span><span></span></div>`).join('');
     sum.querySelectorAll('.row').forEach((row, i) => {
       row.children[0].textContent = rows[i][0];
       row.children[1].textContent = rows[i][1];
+      if (i === rows.length - 1) row.classList.add('total');
     });
   }
-  payBtn.disabled = !state.blobUrl;
+  const dOk = !delivery || delivery.ready();
+  payBtn.disabled = !state.blobUrl || !dOk;
+  if (state.blobUrl && !dOk) payBtn.textContent = delivery.problem(); else if (!payBtn.textContent.includes('…')) payBtn.textContent = payLabel();
 }
 
 // --- Pay button ---
@@ -338,6 +346,7 @@ payBtn.addEventListener('click', async () => {
         accountCode: state.account ? state.account.code : undefined,
         exactSize: state.exact ? true : undefined,
         appRef,
+        delivery: delivery ? delivery.payload() : undefined,
       }),
     });
     createData = await res.json();
@@ -460,6 +469,15 @@ function showTicket(job) {
     pill.textContent = 'Paid — printing soon'; pill.className = 'status-pill paid';
     note.textContent = 'Payment confirmed. Sending to printer…';
   }
+  if (delivery) delivery.afterPaid();
+  // After printing, ask for a review (it shows on the shop's page in the DocuFast app).
+  if (job.status === 'printed' && !document.getElementById('rateLink')) {
+    const a = document.createElement('a');
+    a.id = 'rateLink'; a.className = 'ghost'; a.href = '/status.html?code=' + encodeURIComponent(job.code) + '#review';
+    a.style.cssText = 'display:block;text-align:center;text-decoration:none;border-color:#F5C451;background:#FFF8E6;';
+    a.textContent = '★ Rate this shop';
+    document.getElementById('trackLink').insertAdjacentElement('beforebegin', a);
+  }
 }
 
 // --- Follow the job until it is printed: live ping, polling only if push is down ---
@@ -482,10 +500,11 @@ function pollUntilPrinted(code) {
 
 
 // --- Several files in one order (see batch.js) ---
+delivery = initDelivery({ shopSlug, loadConfig, onChange: () => updatePrice(), rs });
 const batch = initBatch({
   state, shopSlug, consentChk, needConsent, setStatus, updatePrice, rs, perPage, payLabel,
   compress: compressImageIfNeeded, compressible: COMPRESSIBLE_TYPES, maxBytes: MAX_UPLOAD_BYTES,
-  privateUploads: privateUploadsEnabled, rememberDeleteToken, rememberOrder, appRef,
+  privateUploads: privateUploadsEnabled, rememberDeleteToken, rememberOrder, appRef, delivery,
 });
 function pickFiles(files) {
   files = Array.from(files || []);

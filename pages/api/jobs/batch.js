@@ -4,6 +4,7 @@ import { createJob, createAccountJob, newDeleteToken, lookupAccount, getJob, pub
 import { generateCode } from '@/lib/pricing';
 import { quoteBatch, MAX_BATCH_FILES } from '@/lib/quote';
 import { createOrder, isConfigured } from '@/lib/razorpay';
+import { checkCheckoutDelivery, insertCheckoutDelivery } from '@/lib/local';
 import { readBytes } from '@/lib/privateBlob';
 import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
@@ -46,6 +47,10 @@ export default async function handler(req, res) {
     const q = await quoteBatch({ shopSlug, items: prepared, couponCode });
     if (q.error) return res.status(400).json({ error: q.error });
     const shopId = q.shop ? q.shop.id : null;
+    const dl = checkCheckoutDelivery(q.shop, (req.body || {}).delivery || null);
+    if (!dl.ok) return res.status(400).json({ error: dl.error });
+    if (dl.quote && accountCode) return res.status(400).json({ error: 'Home delivery needs online payment. Remove the business account code or choose shop pickup.' });
+    const deliveryFee = dl.quote ? dl.quote.feePaise : 0;
     const tokens = {};
     const jobs = prepared.map((p, i) => {
       const l = q.lines[i];
@@ -78,9 +83,10 @@ export default async function handler(req, res) {
     if (isConfigured()) {
       try {
         if (q.total < 100) return res.status(400).json({ error: 'The minimum order is ₹1.' });
-        const { orderId } = await createOrder({ amountPaise: q.total, receipt: jobs[0].code });
+        const { orderId } = await createOrder({ amountPaise: q.total + deliveryFee, receipt: jobs[0].code });
         for (const j of jobs) await createJob({ ...j, paymentProvider: 'razorpay', razorpayOrderId: orderId });
-        return res.status(201).json({ batch: true, amount: q.total, tokens, jobs: summary(), razorpayEnabled: true, razorpayOrderId: orderId, razorpayKeyId: process.env.RAZORPAY_KEY_ID });
+        if (dl.quote) await insertCheckoutDelivery({ orderRef: orderId, jobCode: jobs[0].code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: orderId });
+        return res.status(201).json({ batch: true, amount: q.total + deliveryFee, printAmount: q.total, deliveryFee, tokens, jobs: summary(), razorpayEnabled: true, razorpayOrderId: orderId, razorpayKeyId: process.env.RAZORPAY_KEY_ID });
       } catch (err) {
         console.error('Razorpay/DB error (batch):', err.message);
         return res.status(502).json({ error: 'Payment setup failed. Please try again.' });
@@ -90,7 +96,8 @@ export default async function handler(req, res) {
       return res.status(503).json({ error: 'Online payment is not available right now. Please ask the shop.' });
     }
     for (const j of jobs) await createJob({ ...j, paymentProvider: 'mock' });
-    return res.status(201).json({ batch: true, amount: q.total, tokens, jobs: summary(), razorpayEnabled: false });
+    if (dl.quote) await insertCheckoutDelivery({ orderRef: jobs[0].code, jobCode: jobs[0].code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
+    return res.status(201).json({ batch: true, amount: q.total + deliveryFee, printAmount: q.total, deliveryFee, tokens, jobs: summary(), razorpayEnabled: false });
   } catch (err) {
     console.error('Unhandled error in /api/jobs/batch:', err.message, err.stack);
     return res.status(500).json({ error: 'Something went wrong. Please try again.' });

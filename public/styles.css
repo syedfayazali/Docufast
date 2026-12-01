@@ -219,3 +219,7 @@ input:focus,select:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 
 
 /* tool buttons side by side, equal width */
 #panelPassport .nav-row .ghost{flex:1 1 0;white-space:nowrap;}
+
+/* checkout: doorstep delivery details */
+.dl-in{width:100%;padding:11px 12px;border:1px solid var(--rule);border-radius:10px;font-size:14px;margin-top:8px;font-family:inherit;background:#fff;}
+.summary .row.total span{color:var(--navy-deep)!important;font-weight:700;}

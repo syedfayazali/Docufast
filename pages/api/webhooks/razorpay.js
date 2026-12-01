@@ -94,6 +94,7 @@ export default async function handler(req, res) {
         // webhook deliveries on non-2xx responses, so this must stay
         // idempotent regardless.
         for (const j of orderJobs) await markPaid(j.code, paymentId);
+        await markDeliveryPaid(orderId, paymentId); // a delivery chosen at checkout shares this payment
       } else if ((await markDeliveryPaid(orderId, paymentId)).found) {
         // A home-delivery fee for a print order: the delivery is now waiting for an executive.
       } else if ((await finalizePlanOrder(orderId, paymentId)).found) {

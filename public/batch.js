@@ -165,18 +165,22 @@ export function initBatch(ctx) {
   };
   b.paintPrice = function () {
     const t = b.totals();
-    $('amountLabel').textContent = '₹' + (t.total / 100).toFixed(2);
+    const dFee = ctx.delivery ? ctx.delivery.fee() : 0;
+    $('amountLabel').textContent = '₹' + ((t.total + dFee) / 100).toFixed(2);
     const pg = ready().reduce((a, i) => a + i.pages * i.copies, 0);
-    $('priceSub').textContent = `${plural(t.files, 'file')} · ${plural(pg, 'sheet side')}` + (t.discount ? ` − ${ctx.rs(t.discount)} coupon` : '');
+    $('priceSub').textContent = `${plural(t.files, 'file')} · ${plural(pg, 'sheet side')}` + (t.discount ? ` − ${ctx.rs(t.discount)} coupon` : '') + (dFee ? ` + ${ctx.rs(dFee)} delivery` : '');
     const sum = $('summary');
     if (sum) {
       const rows = ready().map(i => [i.name, `${i.pages}p × ${i.copies} · ${i.colorMode === 'color' ? 'Colour' : 'B&W'}${i.duplex ? ' · 2-sided' : ''} · ${ctx.rs(lineTotal(i))}`]);
       if (t.discount) rows.push(['Coupon ' + ctx.state.coupon.code, '− ' + ctx.rs(t.discount)]);
-      rows.push(['Total', '₹' + (t.total / 100).toFixed(2)]);
+      if (ctx.delivery) rows.push(...ctx.delivery.rows(t.total));
+      rows.push(['Total to pay', '₹' + ((t.total + dFee) / 100).toFixed(2)]);
       sum.innerHTML = rows.map(() => '<div class="row"><span></span><span></span></div>').join('');
-      sum.querySelectorAll('.row').forEach((row, i) => { row.children[0].textContent = rows[i][0]; row.children[1].textContent = rows[i][1]; });
+      sum.querySelectorAll('.row').forEach((row, i) => { row.children[0].textContent = rows[i][0]; row.children[1].textContent = rows[i][1]; if (i === rows.length - 1) row.classList.add('total'); });
     }
-    $('payBtn').disabled = !t.files || busy();
+    const dOk = !ctx.delivery || ctx.delivery.ready();
+    $('payBtn').disabled = !t.files || busy() || !dOk;
+    if (t.files && !dOk) $('payBtn').textContent = ctx.delivery.problem(); else if (!$('payBtn').textContent.includes('…')) $('payBtn').textContent = ctx.payLabel();
   };
 
   // ---- pay ----
@@ -190,6 +194,7 @@ export function initBatch(ctx) {
         couponCode: ctx.state.coupon ? ctx.state.coupon.code : undefined,
         accountCode: ctx.state.account ? ctx.state.account.code : undefined,
         appRef: ctx.appRef,
+        delivery: ctx.delivery ? ctx.delivery.payload() : undefined,
       }) });
       data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not create the order');
@@ -235,7 +240,8 @@ export function initBatch(ctx) {
     $('trackLink').style.display = 'none';
     const box = $('batchTickets'); box.style.display = 'block';
     const total = jobs.reduce((a, j) => a + (j.amount || 0), 0);
-    $('ticketNote').textContent = `${plural(jobs.length, 'file')} · ₹${(total / 100).toFixed(2)} paid. Each file has its own code — show a code at the counter if asked.`;
+    $('ticketNote').textContent = `${plural(jobs.length, 'file')} · ₹${(total / 100).toFixed(2)} printing paid. Each file has its own code — show a code at the counter if asked.`;
+    if (ctx.delivery && ctx.delivery.on()) $('ticketNote').textContent += ' Doorstep delivery is booked: open a code below to track it and see your 4-digit delivery code.';
     const view = {}; jobs.forEach(j => { view[j.code] = j; });
     const paint = () => {
       box.innerHTML = jobs.map(j => {
@@ -248,6 +254,13 @@ export function initBatch(ctx) {
       const pill = $('statusPill');
       pill.textContent = all ? '✓ All printed' : 'Paid — printing soon';
       pill.className = 'status-pill ' + (all ? 'printed' : 'paid');
+      if (all && !document.getElementById('rateLink')) {
+        const a = document.createElement('a');
+        a.id = 'rateLink'; a.className = 'ghost'; a.href = '/status.html?code=' + encodeURIComponent(jobs[0].code) + '#review';
+        a.style.cssText = 'display:block;text-align:center;text-decoration:none;border-color:#F5C451;background:#FFF8E6;';
+        a.textContent = '★ Rate this shop';
+        box.insertAdjacentElement('afterend', a);
+      }
       return all;
     };
     paint();
