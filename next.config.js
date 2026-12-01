@@ -25,6 +25,10 @@ module.exports = {
       { source: '/:path*', headers: securityHeaders },
       { source: '/((?!index\\.html$|status\\.html$|receipt\\.html$|privacy\\.html$).+)', headers: notEmbeddable },
       ...CUSTOMER_PAGES.map(source => ({ source, headers: embeddable })),
+      // The desktop app shows this page in its window: never keep an old copy (a cached copy kept
+      // the frame rule of an earlier version and left "Shop & earnings" blank).
+      { source: '/admin.html', headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }] },
+      { source: '/admin', headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }] },
     ];
   },
   async rewrites() {
