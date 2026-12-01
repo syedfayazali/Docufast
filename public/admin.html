@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- v2026-12-01b: changed so apps that cached the earlier version (with a frame rule that blanked the desktop app) download it fresh -->
+<!-- v2026-12-01c: payouts tab. v2026-12-01b: changed so apps that cached the earlier version (with a frame rule that blanked the desktop app) download it fresh -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DocuFast India — shop dashboard</title>
@@ -11,7 +11,8 @@
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <style>.sin{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;font-size:13px;box-sizing:border-box;}</style>
 <style>.ins-card{padding:14px 18px!important;margin-top:12px;overflow:visible!important}.ins-card h4{margin:0 0 12px;font-size:13px;font-weight:700;color:var(--navy-deep)}.ins-card h4 span{font-weight:500;color:var(--slate);margin-left:8px}.bars{display:flex;align-items:flex-end;gap:3px;height:130px}.bars .ibr{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}.bars .ibr i{display:block;width:100%;background:#C9D4E8;border-radius:4px 4px 0 0;min-height:2px}.bars .ibr.top i{background:var(--navy)}.bars .ibr em{font-style:normal;font-size:10px;color:var(--slate);margin-bottom:2px;font-variant-numeric:tabular-nums}.bars.wk .ibr span,.bars.day .ibr span{font-size:10.5px;color:var(--slate);margin-top:4px}.bars.wk{height:150px}.bar-axis{display:flex;gap:3px;margin-top:4px}.bar-axis span{flex:1 1 0;text-align:center;font-size:9.5px;color:var(--slate)}.mixrow{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px}.mixrow .lab{width:150px;flex:0 0 auto;color:var(--slate)}.mixrow .track{flex:1;height:10px;background:#E8EDF5;border-radius:99px;overflow:hidden}.mixrow .track i{display:block;height:100%;background:var(--navy);border-radius:99px}.mixrow .val{width:70px;text-align:right;font-weight:600;color:var(--navy-deep);font-variant-numeric:tabular-nums}.ins-note{font-size:12px;color:var(--slate);margin-top:8px}.up{color:#1F7A4D}.down{color:#B3261E}@media(max-width:560px){.mixrow .lab{width:100px}.bars{gap:2px}}</style>
-<style>.sin[type=date]{width:auto;display:inline-block}.planbar{display:none;margin-top:10px;padding:10px 14px;border-radius:10px;background:#FFF4D6;color:#6B4A00;font-size:13px;font-weight:600;cursor:pointer;flex:0 0 auto}.planbar.bad{background:#FDE8E4;color:#8A2A1B}.tabs{display:flex;gap:6px;margin-top:12px;flex:0 0 auto;}.tabs button{border:1px solid var(--rule);background:#fff;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;color:var(--slate);cursor:pointer;}.tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff;}</style>
+<style>.sin[type=date]{width:auto;display:inline-block}.planbar{display:none;margin-top:10px;padding:10px 14px;border-radius:10px;background:#FFF4D6;color:#6B4A00;font-size:13px;font-weight:600;cursor:pointer;flex:0 0 auto}.planbar.bad{background:#FDE8E4;color:#8A2A1B}.tabs{display:flex;gap:6px;margin-top:12px;flex:0 0 auto;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:0 0 auto;white-space:nowrap;border:1px solid var(--rule);background:#fff;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;color:var(--slate);cursor:pointer;}.tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff;}</style>
+<style>.po-card{padding:14px 18px!important;margin-top:12px}.po-card p{font-size:13px;color:var(--slate);margin:6px 0 0}.po-lbl{font-size:12px;color:var(--slate);font-weight:600}.po-big{font-size:32px;font-weight:800;color:var(--navy-deep);line-height:1.2}.po-sub{font-size:12.5px;color:var(--slate);margin-top:2px}.po-tbl{width:100%;max-width:460px;border-collapse:collapse;font-size:13px;margin:10px 0 6px}.po-tbl td{padding:4px 0;color:var(--slate)}.po-tbl td:last-child{text-align:right;color:var(--navy-deep)}.po-tbl tr.t td{border-top:1px solid var(--rule);font-weight:700;color:var(--navy-deep);padding-top:7px}.po-l{font-size:12px;color:var(--slate)}.po-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--rule);font-size:13px}.po-h:first-child{border-top:0}.po-h code{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--slate)}</style>
 </head>
 <body>
 
@@ -47,6 +48,7 @@
       <button type="button" class="on" data-view="orders">Orders</button>
       <button type="button" data-view="insights">Insights</button>
       <button type="button" data-view="reviews">Reviews</button>
+      <button type="button" data-view="payouts">Payouts</button>
       <button type="button" data-view="settings">Plan &amp; settings</button>
     </div>
 
@@ -88,6 +90,32 @@
       <p class="shop-note" style="margin-top:12px;">Reviews come only from customers who paid through DocuFast. You can reply; you cannot edit or remove a review.</p>
       <div id="revSummary" style="font-size:14px;font-weight:600;color:var(--navy-deep);margin-top:8px;"></div>
       <div id="revList"></div>
+    </div>
+
+    <div id="viewPayouts" style="display:none;">
+      <div class="card po-card" id="poOff" style="display:none;"><b>Payouts are not switched on for your shop.</b><p>Customers pay your shop directly. If you join DocuFast online payments, your weekly payouts and every UPI reference will show here.</p></div>
+      <div id="poOn" style="display:none;">
+        <div class="card po-card">
+          <div class="po-lbl">Next payout</div>
+          <div class="po-big" id="poDue">₹0</div>
+          <div class="po-sub" id="poWhen"></div>
+          <table class="po-tbl" id="poBreak"></table>
+          <div class="po-sub" id="poRates"></div>
+        </div>
+        <div class="card po-card">
+          <b>Where should we pay you?</b>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px;">
+            <label class="po-l">UPI ID<input id="poUpi" class="sin" autocapitalize="off" autocomplete="off" placeholder="9876543210@ybl"></label>
+            <label class="po-l">Name on the account<input id="poName" class="sin" placeholder="As shown in your UPI app"></label>
+          </div>
+          <button class="retry-btn" id="poSave" type="button" style="margin-top:10px;">Save UPI ID</button>
+          <span class="msg" id="poMsg" style="font-size:12px;margin-left:8px;"></span>
+        </div>
+        <div class="card po-card">
+          <b>Payments received</b>
+          <div id="poHist"></div>
+        </div>
+      </div>
     </div>
 
     <div id="viewInsights" style="display:none;">

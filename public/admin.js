@@ -407,6 +407,8 @@ document.getElementById('viewTabs').addEventListener('click', e => {
   document.getElementById('viewInsights').style.display = v === 'insights' ? 'block' : 'none';
   document.getElementById('viewSettings').style.display = v === 'settings' ? 'block' : 'none';
   document.getElementById('viewReviews').style.display = v === 'reviews' ? 'block' : 'none';
+  document.getElementById('viewPayouts').style.display = v === 'payouts' ? 'block' : 'none';
+  if (v === 'payouts') loadPayouts();
   if (v === 'insights') loadInsights();
   if (v === 'reviews') loadReviews();
   if (v === 'settings' && window.ShopPhotos) window.ShopPhotos.mount(document.getElementById('shopPhotosBox'), { headers: authHeaders });
@@ -521,4 +523,56 @@ document.getElementById('handForm').addEventListener('submit', async e => {
   e.preventDefault();
   const inp = document.getElementById('handCode');
   if (await markCollected(inp.value)) inp.value = '';
+});
+
+
+// ---- Payouts: what DocuFast owes this shop, where to pay it, and every payment with its UTR ----
+const rsPo = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const dPo = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+function nextSunday() { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return d; }
+function renderPayouts(s) {
+  document.getElementById('poOff').style.display = s && s.payoutsOn ? 'none' : 'block';
+  document.getElementById('poOn').style.display = s && s.payoutsOn ? 'block' : 'none';
+  if (!s || !s.payoutsOn) return;
+  document.getElementById('poDue').textContent = rsPo(Math.max(0, s.due));
+  document.getElementById('poWhen').textContent = s.due < 0
+    ? 'A refund was taken back after your last payout. ' + rsPo(-s.due) + ' will be adjusted from your next earnings.'
+    : s.due > 0 ? (s.upi ? 'We pay every Sunday by UPI. Expected on ' + dPo(nextSunday()) + '.' : 'Add your UPI ID below so we can pay you.')
+    : 'You are fully paid' + (s.lastPaidAt ? ' up to ' + dPo(s.lastPaidAt) : '') + '.';
+  const n = s.sinceLast;
+  document.getElementById('poBreak').innerHTML = n.orders ?
+    `<tr><td>${n.orders} online order${n.orders === 1 ? '' : 's'} since ${s.lastPaidAt ? 'last payout' : 'you joined'}</td><td>${rsPo(n.gross)}</td></tr>` +
+    `<tr><td>Payment gateway fee (${s.feePct}%)</td><td>− ${rsPo(n.fees)}</td></tr>` +
+    `<tr><td>DocuFast fee (${s.commPct}%, max ${rsPo(s.commCap)} per order)</td><td>− ${rsPo(n.comm)}</td></tr>` +
+    (s.due !== n.net ? `<tr><td>${s.due < n.net ? 'Extra paid earlier / refunds' : 'Unpaid from earlier'}</td><td>${s.due < n.net ? '− ' : '+ '}${rsPo(Math.abs(s.due - n.net))}</td></tr>` : '') +
+    `<tr class="t"><td>Next payout</td><td>${rsPo(s.due)}</td></tr>` : '';
+  document.getElementById('poRates').textContent = 'Only printed, online-paid orders count. A refunded order is taken off the next payout.';
+  const upi = document.getElementById('poUpi'), nm = document.getElementById('poName');
+  if (document.activeElement !== upi) upi.value = s.upi || '';
+  if (document.activeElement !== nm) nm.value = s.upiName || '';
+  const h = document.getElementById('poHist');
+  h.innerHTML = s.payouts.length ? '' : '<p>No payments yet. Your first payout will show here with its UPI reference number.</p>';
+  s.payouts.forEach(p => {
+    const r = document.createElement('div'); r.className = 'po-h';
+    const l = document.createElement('div'); l.innerHTML = '<b></b><br><code></code>';
+    l.querySelector('b').textContent = dPo(p.at); l.querySelector('code').textContent = 'UTR ' + (p.utr || '—') + (p.upi ? ' · to ' + p.upi : '');
+    const a = document.createElement('b'); a.textContent = rsPo(p.amount); a.style.color = 'var(--ok, #0F7A4A)';
+    r.append(l, a); h.appendChild(r);
+  });
+}
+async function loadPayouts() {
+  try {
+    const res = await fetch('/api/admin/payouts', { headers: authHeaders() }); if (!res.ok) return;
+    renderPayouts(await res.json());
+  } catch { /* offline — keep what is shown */ }
+}
+document.getElementById('poSave').addEventListener('click', async () => {
+  const msg = document.getElementById('poMsg'); msg.textContent = 'Saving…'; msg.style.color = '';
+  try {
+    const res = await fetch('/api/admin/payouts', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ upi: document.getElementById('poUpi').value, name: document.getElementById('poName').value }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { msg.textContent = d.error || 'Could not save'; msg.style.color = '#B42318'; return; }
+    renderPayouts(d); msg.textContent = 'Saved'; msg.style.color = '#0F7A4A';
+  } catch { msg.textContent = 'No internet. Try again.'; msg.style.color = '#B42318'; }
 });

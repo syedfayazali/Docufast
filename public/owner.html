@@ -7,6 +7,14 @@
 <link rel="icon" type="image/png" href="/brand-icon.png">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/console.css">
+<style>
+.po-totals{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}.po-totals div{flex:1;min-width:140px;background:#fff;border:1px solid var(--rule);border-radius:12px;padding:10px 14px}.po-totals b{display:block;font-size:20px;color:var(--navy-deep)}.po-totals span{font-size:12px;color:#5B6478}
+.po-due{font-size:26px;font-weight:700;color:var(--navy-deep);margin:2px 0}.po-due small{font-size:12px;font-weight:500;color:#5B6478;margin-left:6px}
+.po-upi{display:flex;align-items:center;gap:8px;background:#F5F7FB;border-radius:8px;padding:7px 10px;font-size:13px;margin:8px 0}.po-upi code{font-family:'JetBrains Mono',monospace;color:var(--navy-deep);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.po-alert{font-size:12px;background:#FFF4D6;color:#6B4A00;border-radius:8px;padding:6px 10px;margin:6px 0}.po-tbl{width:100%;font-size:12.5px;border-collapse:collapse;margin:6px 0}.po-tbl td{padding:3px 0;color:#5B6478}.po-tbl td:last-child{text-align:right;color:var(--navy-deep)}.po-tbl tr.t td{border-top:1px solid var(--rule);font-weight:600;color:var(--navy-deep);padding-top:6px}
+.po-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.po-pay{background:var(--navy-deep);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+.po-hist{margin-top:14px;background:#fff;border:1px solid var(--rule);border-radius:12px;padding:10px 16px}.po-hist summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--navy-deep)}.po-hist table{width:100%;font-size:12.5px;border-collapse:collapse;margin-top:8px}.po-hist td{padding:6px 4px;border-top:1px solid var(--rule)}
+</style>
 </head>
 <body>
 
@@ -97,10 +105,12 @@
     <div class="section-title" style="margin-top:24px;">Shop subscriptions &mdash; plans your shops pay you</div>
     <div id="subList" class="pilot-grid"></div>
 
-    <div class="section-title" style="margin-top:24px;">Partner shops &mdash; share &amp; payouts
+    <div class="section-title" style="margin-top:24px;">Shop payouts &mdash; pay every Sunday by UPI
       <a class="link-btn" href="/api/owner/partners?format=csv"><i class="ic" data-ic="download"></i> Download CSV</a>
     </div>
+    <div id="payTotals" class="po-totals"></div>
     <div id="partnerList" class="pilot-grid"></div>
+    <details class="po-hist" id="payHistBox"><summary>Payout history</summary><div id="payHist"></div></details>
 
     </section><section class="pane" data-pane="shops">
     <div class="section-title" style="margin-top:24px;">Pilot readiness — is a shop ready to go live?</div>
@@ -765,26 +775,81 @@ async function loadSubs() {
   } catch { /* optional section */ }
 }
 
+// ---- Shop payouts: who is owed what, pay by UPI, record the UTR ----
+const fmtD = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const upiLink = (s, paise) => 'upi://pay?' + new URLSearchParams({ pa: s.upi, pn: s.upiName || s.name, am: (paise / 100).toFixed(2), cu: 'INR', tn: 'DocuFast payout ' + new Date().toISOString().slice(0, 10) });
 async function loadPartners() {
   try {
     const res = await fetch('/api/owner/partners', { credentials: 'same-origin' }); if (!res.ok) return;
-    const { shops } = await res.json();
+    const { shops, payouts } = await res.json();
+    const on = shops.filter(s => s.payoutsOn);
+    const dueAll = on.reduce((a, s) => a + Math.max(0, s.due), 0);
+    const week = Date.now() - 7 * 864e5;
+    const paidWeek = payouts.filter(p => new Date(p.created_at) > week).reduce((a, p) => a + p.amount, 0);
+    const commAll = on.reduce((a, s) => a + s.total.comm, 0);
+    document.getElementById('payTotals').innerHTML =
+      `<div><b>${rs(dueAll)}</b><span>To pay now · ${on.filter(s => s.due > 0).length} shops</span></div>` +
+      `<div><b>${rs(paidWeek)}</b><span>Paid in last 7 days</span></div>` +
+      `<div><b>${rs(commAll)}</b><span>Your commission so far</span></div>`;
     const grid = document.getElementById('partnerList'); grid.innerHTML = '';
     shops.forEach(s => {
       const card = document.createElement('div'); card.className = 'pilot';
       const h = document.createElement('h5'); const nm = document.createElement('span'); nm.textContent = s.name; h.append(nm);
-      if (s.sharePct !== null) { const b = document.createElement('span'); b.className = 'go'; b.textContent = s.sharePct + '%'; h.append(b); }
-      const info = document.createElement('div'); info.style.cssText = 'font-size:13px;color:#5B6478;line-height:1.6;';
-      info.textContent = s.sharePct === null ? `Own shop · sales ${rs(s.sales)}` :
-        `${s.partnerName || 'Partner'} · sales ${rs(s.sales)} (this month ${rs(s.monthSales)}) · share ${rs(s.share)} · paid ${rs(s.paidOut)} · due ${rs(s.due)}`;
-      const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:12px;margin-top:10px;';
-      const mk = (t, fn) => { const x = document.createElement('button'); x.className = 'link-btn'; x.textContent = t; x.addEventListener('click', fn); row.appendChild(x); };
-      mk('Set share', () => askForm('Partner share — ' + s.name, [{ key: 'partnerName', label: 'Partner name', value: s.partnerName || '' }, { key: 'sharePct', label: 'Partner share of sales (%) — leave empty for own shop', value: s.sharePct ?? '', inputmode: 'decimal' }], 'Save', async v => {
-        const r = await jsonPost('/api/owner/partners', 'PATCH', { shopId: s.id, ...v }); if (!r.ok) return r.data.error; loadPartners(); return null; }));
-      if (s.sharePct !== null) mk('Record payout', () => askForm('Payout to ' + (s.partnerName || s.name), [{ key: 'amount', label: 'Amount paid (₹)', value: s.due > 0 ? s.due / 100 : '', inputmode: 'decimal' }, { key: 'note', label: 'Note (UPI ref…)' }], 'Save', async v => {
-        const r = await jsonPost('/api/owner/partners', 'POST', { shopId: s.id, ...v }); if (!r.ok) return r.data.error; loadPartners(); return null; }));
-      card.append(h, info, row); grid.appendChild(card);
+      const b = document.createElement('span'); b.className = s.payoutsOn ? (s.due > 0 ? 'no' : 'go') : 'go';
+      b.textContent = !s.payoutsOn ? 'Own shop' : s.due > 0 ? 'To pay' : 'Settled'; h.append(b);
+      card.append(h);
+      const row = document.createElement('div'); row.className = 'po-btns';
+      const mk = (t, fn, cls) => { const x = document.createElement('button'); x.className = cls || 'link-btn'; x.textContent = t; x.addEventListener('click', fn); row.appendChild(x); return x; };
+      if (!s.payoutsOn) {
+        const info = document.createElement('div'); info.style.cssText = 'font-size:13px;color:#5B6478;line-height:1.6;';
+        info.textContent = 'No payouts. Online money for this shop stays with you.';
+        card.append(info);
+        mk('Turn on payouts', () => { if (confirm('Start weekly payouts to ' + s.name + '? Orders from now on will be owed to the shop.')) jsonPost('/api/owner/partners', 'PATCH', { shopId: s.id, payoutsOn: true }).then(loadPartners); });
+        card.append(row); grid.appendChild(card); return;
+      }
+      const due = document.createElement('div'); due.className = 'po-due';
+      due.innerHTML = `${rs(Math.max(0, s.due))}<small>${s.due < 0 ? 'shop owes ' + rs(-s.due) + ' (refunds)' : s.lastPaidAt ? 'due · last paid ' + fmtD(s.lastPaidAt) : 'due · never paid yet'}</small>`;
+      card.append(due);
+      const u = document.createElement('div');
+      if (s.upi) {
+        u.className = 'po-upi'; u.innerHTML = `<span>Pay to</span><code></code>`; u.querySelector('code').textContent = s.upi + (s.upiName ? ' · ' + s.upiName : '');
+        const c = document.createElement('button'); c.className = 'link-btn'; c.textContent = 'Copy';
+        c.onclick = () => navigator.clipboard.writeText(s.upi).then(() => { c.textContent = 'Copied'; setTimeout(() => c.textContent = 'Copy', 1500); });
+        u.append(c);
+      } else { u.className = 'po-alert'; u.textContent = 'No UPI ID yet. Ask the shop to add it in the Payouts tab of its dashboard.'; }
+      card.append(u);
+      if (s.upi && s.upiChangedAt && Date.now() - new Date(s.upiChangedAt) < 14 * 864e5 && s.lastPaidAt) {
+        const a = document.createElement('div'); a.className = 'po-alert';
+        a.textContent = 'UPI ID changed on ' + fmtD(s.upiChangedAt) + '. Call the shop owner to confirm before paying.';
+        card.append(a);
+      }
+      const n = s.sinceLast;
+      const t = document.createElement('table'); t.className = 'po-tbl';
+      t.innerHTML = `<tr><td>${n.orders} online orders since ${s.lastPaidAt ? 'last payout' : 'start'}</td><td>${rs(n.gross)}</td></tr>` +
+        `<tr><td>Razorpay fee (${s.feePct}%)</td><td>− ${rs(n.fees)}</td></tr>` +
+        `<tr><td>Your commission (${s.commPct}%, max ${rs(s.commCap)}/order)</td><td>− ${rs(n.comm)}</td></tr>` +
+        (s.due !== n.net ? `<tr><td>Earlier balance / refunds</td><td>${s.due - n.net < 0 ? '− ' : '+ '}${rs(Math.abs(s.due - n.net))}</td></tr>` : '') +
+        `<tr class="t"><td>To pay now</td><td>${rs(s.due)}</td></tr>`;
+      card.append(t);
+      if (s.due > 0 && s.upi) { const a = document.createElement('a'); a.className = 'po-pay'; a.href = upiLink(s, s.due); a.textContent = 'Pay ' + rs(s.due) + ' in UPI app'; row.appendChild(a); }
+      if (s.due > 0) mk('Record payment', () => askForm('Record payment to ' + s.name, [
+        { key: 'amount', label: 'Amount you sent (₹)', value: (s.due / 100).toFixed(2), inputmode: 'decimal' },
+        { key: 'utr', label: 'UTR / UPI reference (12 digits, from your payment app)', inputmode: 'numeric' },
+        { key: 'note', label: 'Note (optional)' }], 'Save payment', async v => {
+          const r = await jsonPost('/api/owner/partners', 'POST', { shopId: s.id, ...v }); if (!r.ok) return r.data.error; loadPartners(); return null; },
+        'Send the money first, then save it here. The shop sees this payment and the UTR in its dashboard.'));
+      mk('Rates', () => askForm('Rates for ' + s.name, [
+        { key: 'commPct', label: 'Your commission (% of each order)', value: s.commPct, inputmode: 'decimal' },
+        { key: 'commCap', label: 'Commission cap per order (₹)', value: s.commCap / 100, inputmode: 'decimal' },
+        { key: 'feePct', label: 'Razorpay fee to pass on (%)', value: s.feePct, inputmode: 'decimal' }], 'Save', async v => {
+          const r = await jsonPost('/api/owner/partners', 'PATCH', { shopId: s.id, ...v }); if (!r.ok) return r.data.error; loadPartners(); return null; },
+        'Changes apply to every unpaid and future order. Founding partner? Set commission to 0.'));
+      mk('Turn off', () => { if (confirm('Stop payouts to ' + s.name + '? Nothing already recorded is deleted.')) jsonPost('/api/owner/partners', 'PATCH', { shopId: s.id, payoutsOn: false }).then(loadPartners); });
+      card.append(row); grid.appendChild(card);
     });
+    const hist = document.getElementById('payHist');
+    hist.innerHTML = payouts.length ? '<table>' + payouts.map(p => `<tr><td>${fmtD(p.created_at)}</td><td>${escHtml(p.shop_name)}</td><td><b>${rs(p.amount)}</b></td><td style="font-family:'JetBrains Mono',monospace">${escHtml(p.utr || '—')}</td><td style="color:#5B6478">${escHtml(p.upi || '')}</td></tr>`).join('') + '</table>'
+      : '<p style="font-size:13px;color:#5B6478">No payouts recorded yet.</p>';
   } catch { /* optional section */ }
 }
 
