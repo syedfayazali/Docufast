@@ -506,7 +506,7 @@ function showTicket(job) {
 
 // --- Follow the job until it is printed: live ping, polling only if push is down ---
 function pollUntilPrinted(code) {
-  let live = null;
+  let live = null, nudge = null;
   const check = async () => {
     try {
       const res = await fetch(`/api/jobs/${code}`);
@@ -515,8 +515,12 @@ function pollUntilPrinted(code) {
       showTicket(data.job);
       if (data.stage === 'waiting' && pwait) pwait.set('offline');
       if (!live && window.DFPush) live = window.DFPush.live(data.push, check, 5000, ['update']);
+      // While paid and not printed, also check every 15s even if the live connection is up:
+      // each check lets the server re-send the shop PC's "new order" ping if it was missed.
+      if (!nudge) nudge = setInterval(check, 15000);
       if (data.job.status === 'printed' || (data.job.status === 'paid' && data.job.printError)) {
         if (live) live.close();
+        clearInterval(nudge);
       }
     } catch { /* network hiccup — next ping or poll retries */ }
   };

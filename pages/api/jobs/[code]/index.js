@@ -2,9 +2,9 @@ import { browserPush, jobChannel } from '@/lib/wake';
 import { getJob, publicView, getJobStatusExtras, getJobHistory, rateLimit, rateLimitBlocked, clientIp, wakeShopForJob } from '@/lib/db';
 
 // While a customer watches a paid order that hasn't printed, re-send the shop's "new order"
-// ping about once a minute, in case the first one was missed. (Per server instance; harmless if repeated.)
+// ping every ~15s, in case the first one was missed. (Per server instance; harmless if repeated.)
 const lastNudge = new Map();
-const NUDGE_AFTER_MS = 45 * 1000, NUDGE_EVERY_MS = 60 * 1000;
+const NUDGE_AFTER_MS = 12 * 1000, NUDGE_EVERY_MS = 15 * 1000;
 
 // Customer-facing status. `stage` is the one word the UI keys off:
 //   unpaid | waiting (paid, shop's computer offline) | queued | printed | problem | expired

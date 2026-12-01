@@ -86,8 +86,8 @@
   function fmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   window.dfPrintWait = function (box, o) {
     o = o || {};
-    // Rough estimate: 25s to reach the printer + 3s a sheet, capped at 4 minutes.
-    var total = Math.min(300, 25 + 3 * Math.max(1, o.pages || 1) + 30 * (o.ahead || 0));
+    // Rough estimate: ~12s to reach the printer + 3s a sheet (+20s per order ahead), capped at 5 minutes.
+    var total = Math.min(300, 12 + 3 * Math.max(1, o.pages || 1) + 20 * (o.ahead || 0));
     var sk = 'df_pw_' + (o.key || 'x'), start;
     try { start = +sessionStorage.getItem(sk); if (!start) { start = Date.now(); sessionStorage.setItem(sk, start); } } catch (e) { start = Date.now(); }
     box.className = 'pwait';

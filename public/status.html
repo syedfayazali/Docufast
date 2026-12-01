@@ -85,7 +85,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const code = (new URLSearchParams(location.search).get('code') || '').trim().toUpperCase();
-let timer = null, lastPush = null;
+let timer = null, lastPush = null, lastStage = null;
 
 function recent() { try { return JSON.parse(localStorage.getItem('df_recent') || '[]'); } catch { return []; } }
 function showRecent() {
@@ -331,7 +331,7 @@ async function load() {
     if (res.status === 404) { $('statusCard').style.display = 'none'; $('lookupCard').style.display = 'block'; $('lookupErr').textContent = 'No order found with that code. Check it and try again.'; $('lookupErr').style.display = 'block'; if (timer) clearInterval(timer); return; }
     if (!res.ok) return;
     const data = await res.json();
-    lastPush = data.push || lastPush;
+    lastPush = data.push || lastPush; lastStage = data.stage;
     render(data);
     renderDelivery(data).catch(() => {});
     renderReview(data).catch(() => {});
@@ -344,7 +344,12 @@ $('shareBtn').addEventListener('click', async () => {
 });
 
 showRecent();
-if (code) { load().then(() => { window.DFPush.live(lastPush, load, 5000, ['update']); }); }
+if (code) {
+  load().then(() => { window.DFPush.live(lastPush, load, 5000, ['update']); });
+  // Paid but not printed yet: check every 15s too, so the server can re-send the shop PC's
+  // "new order" ping if the first one was missed.
+  const nudge = setInterval(() => { const pw = document.getElementById('printWait'); if (pw && document.visibilityState === 'visible') load(); else if (!pw && lastStage && !['queued', 'waiting', 'unpaid'].includes(lastStage)) clearInterval(nudge); }, 15000);
+}
 </script>
 <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
 <script src="/push.js"></script>

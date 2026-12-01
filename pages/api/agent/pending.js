@@ -15,19 +15,25 @@ import { getBaseUrl } from '@/lib/baseUrl';
 const lastReconcile = new Map();
 const RECONCILE_EVERY_MS = 45 * 1000;
 
+// Asks Razorpay about unfinished payments in parallel and gives up after 4s, so it can never
+// hold up a shop PC that is waiting for its orders. Returns how many it marked paid.
 async function reconcilePayments(shopId) {
-  if (!isConfigured()) return;
+  if (!isConfigured()) return 0;
   const now = Date.now();
-  if (now - (lastReconcile.get(shopId) || 0) < RECONCILE_EVERY_MS) return;
+  if (now - (lastReconcile.get(shopId) || 0) < RECONCILE_EVERY_MS) return 0;
   lastReconcile.set(shopId, now);
   try {
     const unpaid = await listRecentUnpaidRazorpayJobs(shopId, 60);
-    for (const j of unpaid) {
+    let marked = 0;
+    const work = Promise.all(unpaid.map(async j => {
       const paymentId = await findCapturedPayment(j.razorpay_order_id).catch(() => null);
-      if (paymentId) await markPaid(j.code, paymentId);
-    }
+      if (paymentId) { await markPaid(j.code, paymentId); marked++; }
+    }));
+    await Promise.race([work, new Promise(r => setTimeout(r, 4000))]);
+    return marked;
   } catch (err) {
     console.error('reconcilePayments failed:', err.message);
+    return 0;
   }
 }
 
@@ -72,16 +78,16 @@ export default async function handler(req, res) {
     // purge then run only from the cron job (/api/cron/cleanup). Leave it unset
     // until the cron runs often enough (see README note in .env.example), because
     // the daily cron alone leaves printed files up to a day.
-    if (process.env.LEAN_POLL !== '1') {
-      // Rescue payments that Razorpay captured but we never heard about.
-      await reconcilePayments(shopId);
-      // Remove printed files whose reprint window has passed (the daily cron
-      // alone would leave customer documents sitting for up to a day).
-      purgePrinted(shopId);
-    }
   }
 
-  const jobs = await listPendingPrintJobs(shopId);
+  // Orders first: a shop PC woken up for a new order gets it straight away.
+  let jobs = await listPendingPrintJobs(shopId);
+  if (shopId && process.env.LEAN_POLL !== '1') {
+    // Only when there is nothing to print: rescue payments Razorpay captured that we never
+    // heard about (they print on this same call), and remove expired printed files.
+    if (!jobs.length && (await reconcilePayments(shopId)) > 0) jobs = await listPendingPrintJobs(shopId);
+    purgePrinted(shopId);
+  }
 
   if (printerId) {
     await Promise.all(jobs.map(j => assignPrinter(j.code, printerId)));
