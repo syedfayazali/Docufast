@@ -8,7 +8,7 @@ import { isOwner, isLegacyAgentKey } from '@/lib/auth';
 // pending.js). The FIRST computer to call in with a given shop key claims
 // it; any OTHER computer using the same key gets rejected with 409 instead
 // of silently running alongside the original and racing it for jobs.
-import { getShopByApiKey, registerPrinter, heartbeatPrinter, checkAndBindMachine, recordAgentInfo, printerSlotFree } from '@/lib/db';
+import { getShopByApiKey, registerPrinter, heartbeatPrinter, checkAndBindMachine, recordAgentInfo, printerSlotFree, countWaitingJobs } from '@/lib/db';
 import { getPlan } from '@/lib/plans';
 
 export default async function handler(req, res) {
@@ -44,7 +44,8 @@ export default async function handler(req, res) {
     }
     const printer = await registerPrinter({ shopId, printerId, name: printerName });
     await recordAgentInfo(printer.id, { push: req.headers['x-push-state'], version: req.headers['x-agent-version'], reason: req.headers['x-push-reason'], printerState: req.headers['x-printer-state'] }).catch(() => {});
-    return res.status(200).json({ ok: true, printerId: printer.id, shopId });
+    const waiting = await countWaitingJobs(shopId).catch(() => 0);
+    return res.status(200).json({ ok: true, printerId: printer.id, shopId, waiting });
   }
 
   if (printerId) {
@@ -52,5 +53,6 @@ export default async function handler(req, res) {
     await recordAgentInfo(printerId, { push: req.headers['x-push-state'], version: req.headers['x-agent-version'], reason: req.headers['x-push-reason'], printerState: req.headers['x-printer-state'] }).catch(() => {});
   }
 
-  return res.status(200).json({ ok: true, ts: Date.now() });
+  const waiting = shopId ? await countWaitingJobs(shopId).catch(() => 0) : 0;
+  return res.status(200).json({ ok: true, ts: Date.now(), waiting });
 }

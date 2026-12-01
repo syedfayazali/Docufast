@@ -1,5 +1,10 @@
 import { browserPush, jobChannel } from '@/lib/wake';
-import { getJob, publicView, getJobStatusExtras, getJobHistory, rateLimit, rateLimitBlocked, clientIp } from '@/lib/db';
+import { getJob, publicView, getJobStatusExtras, getJobHistory, rateLimit, rateLimitBlocked, clientIp, wakeShopForJob } from '@/lib/db';
+
+// While a customer watches a paid order that hasn't printed, re-send the shop's "new order"
+// ping about once a minute, in case the first one was missed. (Per server instance; harmless if repeated.)
+const lastNudge = new Map();
+const NUDGE_AFTER_MS = 45 * 1000, NUDGE_EVERY_MS = 60 * 1000;
 
 // Customer-facing status. `stage` is the one word the UI keys off:
 //   unpaid | waiting (paid, shop's computer offline) | queued | printed | problem | expired
@@ -23,6 +28,15 @@ export default async function handler(req, res) {
   else if (job.status === 'paid' && job.print_error && (job.print_attempts || 0) >= 3) stage = 'problem';
   else if (job.status === 'paid' && extras.shopOnline === false) stage = 'waiting';
   else stage = 'queued';
+
+  if (stage === 'queued' && !job.print_error) {
+    const paidFor = Date.now() - new Date(job.created_at).getTime(), now = Date.now();
+    if (paidFor > NUDGE_AFTER_MS && now - (lastNudge.get(code) || 0) > NUDGE_EVERY_MS) {
+      lastNudge.set(code, now);
+      if (lastNudge.size > 500) lastNudge.delete(lastNudge.keys().next().value);
+      await wakeShopForJob(code);
+    }
+  }
 
   // Customer-safe history: status + time only (no actor names or notes).
   let history = [];
