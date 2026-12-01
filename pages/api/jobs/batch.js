@@ -27,6 +27,7 @@ export default async function handler(req, res) {
   try {
     if (!(await rateLimit('jobs:' + clientIp(req), 20, 600))) return res.status(429).json({ error: 'Too many orders from this connection. Please wait a few minutes.' });
     const { items, shopSlug, couponCode, consent, accountCode } = req.body || {};
+    const appRef = /^[A-Za-z0-9_-]{24,80}$/.test(String((req.body || {}).appRef || '')) ? String(req.body.appRef) : null;
     if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'Add at least one file.' });
     if (items.length > MAX_BATCH_FILES) return res.status(400).json({ error: `You can send up to ${MAX_BATCH_FILES} files in one order.` });
 
@@ -56,7 +57,7 @@ export default async function handler(req, res) {
         colorMode: l.mode, duplex: l.duplex, amount: l.total, status: 'pending_payment',
         // The coupon is recorded once, on the first file, so it is counted as used once.
         couponCode: i === 0 && q.coupon ? q.coupon.code : null, discount: l.discount || null,
-        consent: consent === true, deleteTokenHash: dt.hash,
+        consent: consent === true, deleteTokenHash: dt.hash, appRef,
       };
     });
     const summary = () => jobs.map(j => ({ code: j.code, filename: j.filename, pages: j.pages, copies: j.copies, colorMode: j.colorMode, duplex: j.duplex, amount: j.amount }));

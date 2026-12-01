@@ -189,6 +189,7 @@ export function initBatch(ctx) {
         items: b.payload(), shopSlug: ctx.shopSlug, consent: ctx.consentChk.checked,
         couponCode: ctx.state.coupon ? ctx.state.coupon.code : undefined,
         accountCode: ctx.state.account ? ctx.state.account.code : undefined,
+        appRef: ctx.appRef,
       }) });
       data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not create the order');

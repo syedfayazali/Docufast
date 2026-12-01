@@ -32,7 +32,8 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Uploaded file could not be verified' });
     }
 
-    return createJobAndRespond({ res, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true });
+    const appRef = /^[A-Za-z0-9_-]{24,80}$/.test(String((req.body || {}).appRef || '')) ? String(req.body.appRef) : null;
+    return createJobAndRespond({ res, appRef, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true });
 
   } catch (err) {
     console.error('Unhandled error in /api/jobs:', err.message, err.stack);
@@ -40,7 +41,7 @@ export default async function handler(req, res) {
   }
 }
 
-async function createJobAndRespond({ res, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent }) {
+async function createJobAndRespond({ res, appRef, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent }) {
   // Auto-detect page count from file bytes server-side — this is the
   // authoritative count used for billing, regardless of what the client sent.
   const claimed = Math.min(100000, Math.max(1, parseInt(pages, 10) || 1));
@@ -88,7 +89,7 @@ async function createJobAndRespond({ res, filename, blobUrl, buffer, pages, copi
     amount, status: 'pending_payment',
     serviceId: service?.id, serviceName: service?.name, serviceFee: service ? service.fee : null,
     couponCode: q.coupon ? q.coupon.code : null, discount: q.discount || null,
-    consent: !!consent, deleteTokenHash: deleteToken.hash, exactSize: !!exactSize,
+    consent: !!consent, deleteTokenHash: deleteToken.hash, exactSize: !!exactSize, appRef,
   };
 
   // Business account: bill to the account instead of taking payment now.

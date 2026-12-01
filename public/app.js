@@ -42,6 +42,15 @@ const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25MB
 // shop's URL). No slug in the URL just means "no specific shop assigned" —
 // only the legacy single-shop agent setup will pick those jobs up.
 const shopSlug = new URLSearchParams(window.location.search).get('shop');
+// Opened from the DocuFast India app: its private reference arrives in the #hash (never sent to servers in the URL)
+// and is kept for this tab, so the order also shows in the app under "My prints".
+const appRef = (() => {
+  try {
+    const m = /(?:^|[#&])ref=([A-Za-z0-9_-]{24,80})/.exec(location.hash);
+    if (m) { sessionStorage.setItem('df_app_ref', m[1]); history.replaceState(null, '', location.pathname + location.search); }
+    return sessionStorage.getItem('df_app_ref') || undefined;
+  } catch { return undefined; }
+})();
 
 // Compresses photo uploads client-side before they ever leave the browser.
 // A modern phone photo is routinely 8-15MB at 12+ megapixels — way more
@@ -328,6 +337,7 @@ payBtn.addEventListener('click', async () => {
         consent: consentChk.checked,
         accountCode: state.account ? state.account.code : undefined,
         exactSize: state.exact ? true : undefined,
+        appRef,
       }),
     });
     createData = await res.json();
@@ -475,7 +485,7 @@ function pollUntilPrinted(code) {
 const batch = initBatch({
   state, shopSlug, consentChk, needConsent, setStatus, updatePrice, rs, perPage, payLabel,
   compress: compressImageIfNeeded, compressible: COMPRESSIBLE_TYPES, maxBytes: MAX_UPLOAD_BYTES,
-  privateUploads: privateUploadsEnabled, rememberDeleteToken, rememberOrder,
+  privateUploads: privateUploadsEnabled, rememberDeleteToken, rememberOrder, appRef,
 });
 function pickFiles(files) {
   files = Array.from(files || []);

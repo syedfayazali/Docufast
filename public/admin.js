@@ -295,6 +295,7 @@ function jobCard(job, kind) {
   const meta = document.createElement('div'); meta.className = 'jmeta';
   meta.textContent = `${job.pages} pg × ${job.copies} · ${job.colorMode === 'color' ? 'Colour' : 'B&W'}${job.duplex ? ' · Double-sided' : ''} · ₹${(job.amount / 100).toFixed(2)}`;
   div.append(code);
+  if (job.delivery) { const dv = document.createElement('div'); dv.className = 'jmeta'; dv.style.cssText = 'font-weight:700;color:#7a5600;background:#FFF4D6;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0;'; dv.textContent = job.delivery === 'delivered' ? 'Delivered home' : job.delivery === 'picked_up' ? 'Collected by DocuFast executive' : 'HOME DELIVERY · keep aside for executive'; div.append(dv); }
   if (job.serviceName) { const sv = document.createElement('div'); sv.className = 'jmeta'; sv.style.fontWeight = '700'; sv.style.color = 'var(--navy)'; sv.textContent = job.serviceName; div.append(sv); }
   div.append(file, meta);
   if (kind === 'failed') {
@@ -312,7 +313,7 @@ function jobCard(job, kind) {
 
 let boardSig = '';
 function renderBoard(jobs) {
-  const sig = JSON.stringify(jobs.map(j => [j.code, j.status, j.printError || '', j.printedAt || '', j.attempts || 0]));
+  const sig = JSON.stringify(jobs.map(j => [j.code, j.status, j.printError || '', j.printedAt || '', j.attempts || 0, j.delivery || '']));
   if (sig === boardSig) return;   // nothing changed: don't rebuild or flash the cards
   boardSig = sig;
   const cols = {
