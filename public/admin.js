@@ -409,6 +409,7 @@ document.getElementById('viewTabs').addEventListener('click', e => {
   document.getElementById('viewReviews').style.display = v === 'reviews' ? 'block' : 'none';
   if (v === 'insights') loadInsights();
   if (v === 'reviews') loadReviews();
+  if (v === 'settings' && window.ShopPhotos) window.ShopPhotos.mount(document.getElementById('shopPhotosBox'), { headers: authHeaders });
 });
 document.getElementById('insDays').addEventListener('change', loadInsights);
 

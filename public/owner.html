@@ -182,6 +182,15 @@
   </div>
 </div>
 
+<!-- Shop photos modal -->
+<div class="modal-bg" id="phBg">
+  <div class="modal" style="max-width:560px;">
+    <h3 id="phTitle">Shop photos</h3>
+    <div id="phBox"></div>
+    <div class="modal-btns"><button class="btn-primary" onclick="document.getElementById('phBg').classList.remove('open');loadDashboard();">Done</button></div>
+  </div>
+</div>
+
 <!-- Generic form modal (accounts, payments, partners) -->
 <div class="modal-bg" id="fmBg">
   <div class="modal">
@@ -278,6 +287,7 @@
 </div>
 
 <script src="/push.js"></script>
+<script src="/shopphotos.js"></script>
 <script src="/ui.js"></script>
 <script>
 // ---- Sign-in ----
@@ -834,6 +844,7 @@ function renderShops(shops, printers) {
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();rotateKey('${s.id}')">New key</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();newStaffPin('${s.id}')">Set staff PIN</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();openPrices('${s.id}')">Prices</button>
+        <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();openPhotos('${s.id}')">Photos</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();openListing('${s.id}')">${s.listed ? 'Listed nearby ✓' : 'List nearby'}</button>
         <button class="link-btn" style="margin-left:8px;color:#B3261E;" onclick="event.stopPropagation();deleteShopUi('${s.id}','${escHtml(String(s.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')">Delete</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();setRetention('${s.id}',${s.retention_minutes == null ? 'null' : s.retention_minutes})">Keep files: ${s.retention_minutes == null ? '30m' : s.retention_minutes + 'm'}</button></td>`;
@@ -1087,6 +1098,12 @@ function openListing(id) {
     if (!r.ok) return r.data.error || 'Could not save.';
     loadDashboard();
   }, 'Only shops you list here appear in the app. Shops that can print right now are shown first, then the nearest. Nobody can pay to move up.');
+}
+
+function openPhotos(id) {
+  document.getElementById('phTitle').textContent = 'Shop photos — ' + (shopNames[id] || 'shop');
+  window.ShopPhotos.mount(document.getElementById('phBox'), { shopId: id });
+  document.getElementById('phBg').classList.add('open');
 }
 
 // ---- Home delivery ----
