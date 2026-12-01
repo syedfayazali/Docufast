@@ -45,6 +45,7 @@
     <div class="tabs" id="viewTabs">
       <button type="button" class="on" data-view="orders">Orders</button>
       <button type="button" data-view="insights">Insights</button>
+      <button type="button" data-view="reviews">Reviews</button>
       <button type="button" data-view="settings">Plan &amp; settings</button>
     </div>
 
@@ -74,6 +75,12 @@
       Updates live as orders arrive.
       <a class="nav-link" href="/" style="margin-left:8px;">Customer upload page</a>
     </p>
+    </div>
+
+    <div id="viewReviews" style="display:none;">
+      <p class="shop-note" style="margin-top:12px;">Reviews come only from customers who paid through DocuFast. You can reply; you cannot edit or remove a review.</p>
+      <div id="revSummary" style="font-size:14px;font-weight:600;color:var(--navy-deep);margin-top:8px;"></div>
+      <div id="revList"></div>
     </div>
 
     <div id="viewInsights" style="display:none;">

@@ -43,6 +43,7 @@
       <button data-pane="overview" class="on"><i class="ic" data-ic="chart"></i> Overview</button>
       <button data-pane="shops"><i class="ic" data-ic="store"></i> Shops &amp; printers</button>
       <button data-pane="orders"><i class="ic" data-ic="list"></i> Orders</button>
+      <button data-pane="delivery"><i class="ic" data-ic="store"></i> Delivery <b id="dlvBadge" class="lead-badge" style="display:none;"></b></button>
       <button data-pane="services"><i class="ic" data-ic="tag"></i> Services &amp; codes</button>
       <button data-pane="billing"><i class="ic" data-ic="briefcase"></i> Billing &amp; partners <b id="leadBadge" class="lead-badge" style="display:none;"></b></button>
     </nav>
@@ -137,6 +138,19 @@
       <div id="jobsBody"></div>
     </div>
 
+    </section><section class="pane" data-pane="delivery">
+    <div class="section-title" style="margin-top:24px;">Home deliveries
+      <span>Customers pay the delivery fee after paying for the print. Assign an executive; they collect after the shop prints and finish with the customer's 4-digit code. Mahabubnagar town only.</span>
+    </div>
+    <div class="table-wrap"><table class="shops-table">
+      <thead><tr><th>Order</th><th>Customer</th><th>From shop</th><th>Fee</th><th>Status</th><th>Executive</th></tr></thead>
+      <tbody id="dlvBody"><tr><td colspan="6" style="text-align:center;color:#8A91A3;padding:20px;">Loading…</td></tr></tbody>
+    </table></div>
+    <div class="section-title" style="margin-top:24px;">Delivery executives
+      <button class="add-shop-btn" onclick="addExecutiveUi()"><i class="ic" data-ic="plus"></i> Add executive</button>
+      <span>They sign in at <b>/rider</b> with their mobile number and a 6-digit PIN you choose.</span>
+    </div>
+    <div id="execList" class="pilot-grid"></div>
     </section></main>
   </div>
 </div>
@@ -395,6 +409,7 @@ async function loadDashboard(opts) {
       return;
     }
     const stats = await statsRes.json();
+    loadDelivery().catch(() => {});
     ownerPush = stats.push || ownerPush;
     startOwnerLive();
     const { jobs } = await jobsRes.json();
@@ -795,6 +810,7 @@ function renderShops(shops, printers) {
   shops.forEach(s => {
     shopNames[s.id] = s.name;
     shopPrices[s.id] = s.prices || {};
+    shopListing[s.id] = { area: s.area || '', lat: s.lat ?? '', lng: s.lng ?? '', open_time: s.open_time || '', close_time: s.close_time || '', phone: s.phone || '', listed: !!s.listed };
     const shopPrinters = (printers || []).filter(p => p.shop_id === s.id);
     const onlineCount = shopPrinters.filter(p => p.status === 'online').length;
     const total = shopPrinters.length;
@@ -818,6 +834,7 @@ function renderShops(shops, printers) {
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();rotateKey('${s.id}')">New key</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();newStaffPin('${s.id}')">Set staff PIN</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();openPrices('${s.id}')">Prices</button>
+        <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();openListing('${s.id}')">${s.listed ? 'Listed nearby ✓' : 'List nearby'}</button>
         <button class="link-btn" style="margin-left:8px;color:#B3261E;" onclick="event.stopPropagation();deleteShopUi('${s.id}','${escHtml(String(s.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')">Delete</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();setRetention('${s.id}',${s.retention_minutes == null ? 'null' : s.retention_minutes})">Keep files: ${s.retention_minutes == null ? '30m' : s.retention_minutes + 'm'}</button></td>`;
     tr.dataset.shopName = s.name;
@@ -1050,6 +1067,84 @@ function showPane(name) {
 }
 document.getElementById('sideNav').addEventListener('click', e => { const b = e.target.closest('button[data-pane]'); if (b) showPane(b.dataset.pane); });
 try { const sp = sessionStorage.getItem('df_owner_pane'); if (sp && document.querySelector('.pane[data-pane="' + sp + '"]')) showPane(sp); } catch {}
+
+
+// ---- "Print near you" listing ----
+const shopListing = {};
+function openListing(id) {
+  const L = shopListing[id] || {};
+  askForm('Print near you — ' + (shopNames[id] || 'shop'), [
+    { key: 'area', label: 'Area shown to customers (e.g. Main Road)', value: L.area },
+    { key: 'loc', label: 'Location: latitude, longitude (in Google Maps, long-press the shop and copy the numbers)', value: L.lat !== '' ? L.lat + ', ' + L.lng : '' },
+    { key: 'open_time', label: 'Opens at (24-hour, e.g. 09:00)', value: L.open_time },
+    { key: 'close_time', label: 'Closes at (e.g. 21:00)', value: L.close_time },
+    { key: 'phone', label: 'Shop phone for customers (optional)', value: L.phone, inputmode: 'numeric' },
+    { key: 'listed', label: 'Show in "Print near you"? Type yes or no', value: L.listed ? 'yes' : 'no' },
+  ], 'Save', async v => {
+    const [lat, lng] = String(v.loc || '').split(',').map(x => x.trim());
+    const listing = { area: v.area, lat: lat || '', lng: lng || '', open_time: v.open_time, close_time: v.close_time, phone: v.phone, listed: /^y/i.test(v.listed) };
+    const r = await jsonPost('/api/shops/' + encodeURIComponent(id), 'PATCH', { listing });
+    if (!r.ok) return r.data.error || 'Could not save.';
+    loadDashboard();
+  }, 'Only shops you list here appear in the app. Shops that can print right now are shown first, then the nearest. Nobody can pay to move up.');
+}
+
+// ---- Home delivery ----
+const DLV_LABEL = { requested: 'Needs an executive', assigned: 'Assigned', picked_up: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled' };
+let execs = [];
+async function loadDelivery() {
+  const r = await fetch('/api/owner/delivery', { credentials: 'same-origin' });
+  if (!r.ok) return;
+  const { deliveries, executives } = await r.json();
+  execs = executives;
+  const waiting = deliveries.filter(d => d.status === 'requested').length;
+  const badge = document.getElementById('dlvBadge'); badge.textContent = waiting; badge.style.display = waiting ? 'inline-block' : 'none';
+  const body = document.getElementById('dlvBody');
+  if (!deliveries.length) { body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#8A91A3;padding:20px;">No home deliveries yet.</td></tr>'; }
+  else body.innerHTML = deliveries.map(d => {
+    const open = ['requested', 'assigned'].includes(d.status);
+    const sel = open ? `<select onchange="assignExec('${d.id}',this.value)" style="padding:6px;border:1px solid #E2E6EE;border-radius:6px;"><option value="">${d.exec_name ? escHtml(d.exec_name) : 'Choose…'}</option>${execs.filter(e => e.active).map(e => `<option value="${e.id}">${escHtml(e.name)} (${e.open} open)</option>`).join('')}</select>` : escHtml(d.exec_name || '—');
+    const cancel = d.status !== 'delivered' && d.status !== 'cancelled' ? ` <button class="link-btn" style="color:#B3261E;" onclick="cancelDlv('${d.id}')">Cancel</button>` : '';
+    const map = `https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}`;
+    return `<tr><td><b style="font-family:monospace;">${escHtml(d.job_code)}</b><div class="shop-city">${new Date(d.paid_at || d.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</div></td>
+      <td>${escHtml(d.name)} · <a href="tel:${escHtml(d.phone)}">${escHtml(d.phone)}</a><div class="shop-city">${escHtml(d.address)} · <a href="${map}" target="_blank" rel="noopener">map</a></div></td>
+      <td>${escHtml(d.shop_name || '')}<div class="shop-city">Print: ${escHtml(d.print_status || '')}</div></td>
+      <td>${rs(d.fee)}<div class="shop-city">${d.km} km</div></td>
+      <td><span class="pill ${d.status === 'delivered' ? 'active' : d.status === 'cancelled' ? 'offline' : 'warn'}">${DLV_LABEL[d.status] || d.status}</span></td>
+      <td>${sel}${cancel}</td></tr>`;
+  }).join('');
+  document.getElementById('execList').innerHTML = executives.length ? executives.map(e => `<div class="pilot-card" style="border:1px solid #E2E6EE;border-radius:12px;padding:14px;background:#fff;">
+      <b>${escHtml(e.name)}</b> <span class="pill ${e.active ? 'active' : 'offline'}">${e.active ? 'Active' : 'Off'}</span>
+      <div class="shop-city">${escHtml(e.phone)} · ${e.open} open deliveries</div>
+      <div style="margin-top:8px;"><button class="link-btn" onclick="setExec('${e.id}',${!e.active})">${e.active ? 'Switch off' : 'Switch on'}</button>
+      <button class="link-btn" onclick="addExecutiveUi('${escHtml(e.name)}','${escHtml(e.phone)}')">New PIN</button></div></div>`).join('')
+    : '<div style="color:#8A91A3;font-size:13px;">No executives yet. Add one to start delivering.</div>';
+}
+function addExecutiveUi(name, phone) {
+  askForm(name ? 'New PIN for ' + name : 'Add delivery executive', [
+    { key: 'name', label: 'Name', value: name || '' },
+    { key: 'phone', label: 'Mobile number (they sign in with this)', value: phone || '', inputmode: 'numeric' },
+    { key: 'pin', label: 'Choose a 6-digit PIN for them', inputmode: 'numeric' },
+  ], 'Save', async v => {
+    const r = await jsonPost('/api/owner/delivery', 'POST', { action: 'addExecutive', ...v });
+    if (!r.ok) return r.data.error || 'Could not save.';
+    loadDelivery();
+  }, 'Give them the PIN in person. They open /rider on their phone.');
+}
+async function setExec(id, active) { await jsonPost('/api/owner/delivery', 'POST', { action: 'setExecutive', id, active }); loadDelivery(); }
+async function assignExec(id, executiveId) {
+  if (!executiveId) return;
+  const r = await jsonPost('/api/owner/delivery', 'POST', { action: 'assign', id, executiveId });
+  if (!r.ok) alert(r.data.error || 'Could not assign.');
+  loadDelivery();
+}
+async function cancelDlv(id) {
+  const note = prompt('Why is this delivery cancelled? The customer sees the order as not delivered.');
+  if (note === null) return;
+  const r = await jsonPost('/api/owner/delivery', 'POST', { action: 'cancel', id, note });
+  alert(r.ok ? 'Cancelled. If the customer paid, refund the delivery fee from your Razorpay dashboard.' : (r.data.error || 'Could not cancel.'));
+  loadDelivery();
+}
 
 checkSession();
 // Live: refresh when the server pings; poll (30 s) only while push is down.

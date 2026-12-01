@@ -1,6 +1,7 @@
 import { isOwner, pinProblem } from '@/lib/auth';
 import { toggleShop, setShopVerified, resetShopMachine, rotateShopKey, setStaffPin, setShopPrices, setShopRetention, linkEmailToShop, normEmail, getShopById, deleteShop } from '@/lib/db';
 import { validatePrices } from '@/lib/pricing';
+import { setShopListing } from '@/lib/local';
 
 export default async function handler(req, res) {
   if (req.method !== 'PATCH' && req.method !== 'DELETE') return res.status(405).json({ error: 'Method not allowed' });
@@ -16,7 +17,15 @@ export default async function handler(req, res) {
     try { await deleteShop(id); } catch (e) { console.error('delete shop failed:', e.message); return res.status(500).json({ error: 'Could not delete the shop.' }); }
     return res.status(200).json({ ok: true, deleted: shop.name });
   }
-  const { ownerEmail, active, verified, resetMachine, rotateKey, newStaffPin, staffPin, prices, retentionMinutes } = req.body || {};
+  const { listing, ownerEmail, active, verified, resetMachine, rotateKey, newStaffPin, staffPin, prices, retentionMinutes } = req.body || {};
+
+  if (listing) {
+    try {
+      const r = await setShopListing(id, listing);
+      if (!r) return res.status(404).json({ error: 'Shop not found' });
+      return res.status(200).json({ ok: true, listed: r.listed });
+    } catch (e) { return res.status(400).json({ error: e.message }); }
+  }
 
   if (verified !== undefined) {
     const r = await setShopVerified(id, !!verified);

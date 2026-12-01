@@ -34,6 +34,14 @@
 .recent a{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--rule);text-decoration:none;color:var(--navy-deep);font-size:14px;}
 .recent a b{font-family:'JetBrains Mono',monospace;color:var(--navy);}
 .recent a span{color:var(--slate);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.xcard{margin-top:18px;padding:16px;border:1px solid var(--rule);border-radius:12px;background:#fff;}
+.xcard h4{margin:0 0 4px;font-size:15px;color:var(--navy-deep);}
+.xin{width:100%;padding:11px 12px;border:1px solid var(--rule);border-radius:10px;font-size:14px;margin-top:8px;font-family:inherit;}
+.otp{font-family:'JetBrains Mono',monospace;font-size:34px;font-weight:700;letter-spacing:.3em;text-align:center;color:var(--navy);background:var(--gold-tint);border-radius:10px;padding:10px;margin-top:10px;}
+.stars{display:flex;gap:6px;margin-top:8px;}
+.stars button{flex:1;padding:10px 0;border:1px solid var(--rule);border-radius:10px;background:#fff;font-size:20px;cursor:pointer;color:#C9CEDB;}
+.stars button.on{color:#F5A400;border-color:#F5C451;background:#FFF8E6;}
+.qline{display:flex;justify-content:space-between;font-size:14px;margin-top:10px;}
 </style>
 </head>
 <body>
@@ -61,6 +69,8 @@
     <div class="sub-center" id="fileLine"></div>
     <div id="banner"></div>
     <ul class="timeline" id="timeline"></ul>
+    <div id="dlvBox"></div>
+    <div id="revBox"></div>
     <details id="histWrap" style="display:none;margin-top:6px;"><summary style="font-size:13px;color:var(--slate);cursor:pointer;">Order history</summary><ul class="hist" id="hist"></ul></details>
     <a class="ghost" id="receiptLink" href="#" style="display:none;text-align:center;text-decoration:none;">View payment receipt</a>
     <button class="ghost" id="shareBtn" type="button">Copy link to this order</button>
@@ -195,6 +205,103 @@ $('delBtn').addEventListener('click', async () => {
   } catch { $('delNote').textContent = 'Network problem. Please try again.'; $('delBtn').disabled = false; }
 });
 
+
+// ---------------- Home delivery ----------------
+const inr = p => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const DSTEP = ['requested', 'assigned', 'picked_up', 'delivered'];
+let dlvForm = false, dlvPoint = null, dlvQuote = null, dlvSig = '';
+function proof() { return { token: myToken() }; }
+async function dlvApi(body) {
+  const r = await fetch('/api/jobs/' + encodeURIComponent(code) + '/delivery', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...proof(), ...body }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Something went wrong'); return j;
+}
+async function renderDelivery(data) {
+  const box = $('dlvBox');
+  if (!data.job.shopId || !['queued', 'waiting', 'printed'].includes(data.stage)) { box.innerHTML = ''; return; }
+  let info; try { info = await dlvApi({ action: 'get' }); } catch { return; }
+  const d = info.delivery;
+  if (!d) {
+    if (dlvForm || !info.canBook) { if (!info.canBook) box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="xcard"><h4>Want it delivered?</h4><div class="note" style="margin-top:2px;">A DocuFast delivery executive collects it from the shop and brings it to you. ${info.rules.town} town only. Fee by distance: ₹${info.rules.baseRupees} up to ${info.rules.baseKm} km, then ₹${info.rules.perKmRupees} per km.</div>
+      <button class="ghost" id="dlvOpen" type="button">Deliver to my home</button></div>`;
+    $('dlvOpen').onclick = openDeliveryForm;
+    return;
+  }
+  const sig = JSON.stringify(d); if (sig === dlvSig) return; dlvSig = sig; dlvForm = false;
+  const idx = DSTEP.indexOf(d.status);
+  const li = (i, t, desc) => `<li class="${d.status === 'cancelled' ? '' : i < idx || d.status === 'delivered' ? 'done' : i === idx ? 'now' : ''}"><div class="dot">${i < idx || d.status === 'delivered' ? '✓' : i + 1}</div><div><div class="t">${t}</div><div class="d">${desc || ''}</div></div></li>`;
+  const ex = d.executive ? esc(d.executive.name) + (d.executive.phone ? ` · <a href="tel:${esc(d.executive.phone)}">${esc(d.executive.phone)}</a>` : '') : '';
+  box.innerHTML = `<div class="xcard"><h4>Home delivery · ${inr(d.fee)} paid</h4><div class="note" style="margin-top:2px;">${d.address ? `To ${esc(d.name)}, ${esc(d.address)} · ` : ''}about ${d.km} km</div>
+    ${d.status === 'cancelled' ? '<div class="banner err">This delivery was cancelled. Please collect from the shop. If you paid for delivery, the fee will be refunded.</div>' : `
+    <ul class="timeline">${li(0, 'Delivery booked', 'We are finding a delivery executive')}${li(1, 'Executive assigned', ex)}${li(2, 'Out for delivery', 'Picked up from the shop')}${li(3, 'Delivered', d.deliveredAt ? new Date(d.deliveredAt).toLocaleString('en-IN', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) : '')}</ul>
+    ${d.otp ? `<div class="note" style="margin-top:0;">Delivery code — tell it to the executive only when you receive your documents:</div><div class="otp">${esc(d.otp)}</div>` : ''}`}</div>`;
+}
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function openDeliveryForm() {
+  dlvForm = true;
+  $('dlvBox').innerHTML = `<div class="xcard"><h4>Deliver to my home</h4>
+    <input class="xin" id="dName" placeholder="Your name" autocomplete="name">
+    <input class="xin" id="dPhone" placeholder="Mobile number" inputmode="numeric" autocomplete="tel">
+    <textarea class="xin" id="dAddr" rows="2" placeholder="House no., street, area, landmark"></textarea>
+    <button class="ghost" id="dLoc" type="button">📍 Use my current location</button>
+    <div class="note" id="dMsg"></div>
+    <div id="dQuote"></div>
+    <button class="primary" id="dPay" type="button" disabled>Pay delivery fee</button></div>`;
+  $('dLoc').onclick = () => {
+    $('dMsg').textContent = 'Finding you…';
+    if (!navigator.geolocation) { $('dMsg').textContent = 'Location is not available on this phone.'; return; }
+    navigator.geolocation.getCurrentPosition(async pos => {
+      dlvPoint = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      try {
+        dlvQuote = await dlvApi({ action: 'quote', ...dlvPoint });
+        $('dMsg').textContent = 'Location set.';
+        $('dQuote').innerHTML = `<div class="qline"><span>Delivery (${dlvQuote.km} km)</span><b>${inr(dlvQuote.fee)}</b></div>`;
+        $('dPay').disabled = false; $('dPay').textContent = 'Pay ' + inr(dlvQuote.fee);
+      } catch (e) { dlvQuote = null; $('dPay').disabled = true; $('dQuote').innerHTML = ''; $('dMsg').textContent = e.message; }
+    }, () => { $('dMsg').textContent = 'Please allow location so we can work out the distance.'; }, { enableHighAccuracy: true, timeout: 15000 });
+  };
+  $('dPay').onclick = async () => {
+    const body = { action: 'book', name: $('dName').value, phone: $('dPhone').value, address: $('dAddr').value, ...dlvPoint };
+    $('dPay').disabled = true; $('dMsg').textContent = 'Opening payment…';
+    try {
+      const o = await dlvApi(body);
+      if (o.mock) { dlvForm = false; load(); return; }
+      new Razorpay({
+        key: o.razorpayKeyId, order_id: o.razorpayOrderId, amount: o.amount, currency: 'INR', name: 'DocuFast India', description: 'Home delivery for ' + code,
+        prefill: { name: body.name, contact: body.phone }, theme: { color: '#0B1B3F' },
+        handler: async r => { $('dMsg').textContent = 'Confirming…'; try { await dlvApi({ action: 'verify', ...r }); } catch (e) { $('dMsg').textContent = e.message; } dlvForm = false; load(); },
+        modal: { ondismiss: () => { $('dPay').disabled = false; $('dMsg').textContent = 'Payment not completed.'; } },
+      }).open();
+    } catch (e) { $('dMsg').textContent = e.message; $('dPay').disabled = false; }
+  };
+}
+
+// ---------------- Review (paid, printed orders only) ----------------
+let revDone = false, revStars = 0;
+async function renderReview(data) {
+  const box = $('revBox');
+  if (data.stage !== 'printed' || !data.job.shopId || !myToken() || revDone || box.dataset.shown) return;
+  let r; try {
+    const res = await fetch('/api/jobs/' + encodeURIComponent(code) + '/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...proof(), check: true }) });
+    if (!res.ok) return; r = await res.json();
+  } catch { return; }
+  box.dataset.shown = '1';
+  if (r.review) { box.innerHTML = `<div class="xcard"><h4>Thanks for your review</h4><div class="note" style="margin-top:2px;">${'★'.repeat(r.review.rating)}${'☆'.repeat(5 - r.review.rating)} ${esc(r.review.body || '')}</div></div>`; return; }
+  box.innerHTML = `<div class="xcard"><h4>How was ${esc(data.shopName || 'the shop')}?</h4><div class="note" style="margin-top:2px;">Only customers who paid can review. The shop can reply but cannot remove it.</div>
+    <div class="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-n="${n}" aria-label="${n} star">★</button>`).join('')}</div>
+    <textarea class="xin" id="rBody" rows="2" maxlength="500" placeholder="What went well or not? (optional)"></textarea>
+    <input class="xin" id="rName" maxlength="40" placeholder="Your first name (optional)">
+    <button class="primary" id="rSend" type="button" disabled>Post review</button><div class="note" id="rMsg"></div></div>`;
+  box.querySelectorAll('.stars button').forEach(b => b.onclick = () => { revStars = +b.dataset.n; box.querySelectorAll('.stars button').forEach(x => x.classList.toggle('on', +x.dataset.n <= revStars)); $('rSend').disabled = false; });
+  $('rSend').onclick = async () => {
+    $('rSend').disabled = true;
+    const res = await fetch('/api/jobs/' + encodeURIComponent(code) + '/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...proof(), rating: revStars, body: $('rBody').value, name: $('rName').value }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { $('rMsg').textContent = j.error || 'Could not post.'; $('rSend').disabled = false; return; }
+    revDone = true; box.innerHTML = '<div class="xcard"><h4>Thanks for your review</h4><div class="note" style="margin-top:2px;">It now shows on the shop page.</div></div>';
+  };
+}
+
 async function load() {
   try {
     const res = await fetch('/api/jobs/' + encodeURIComponent(code));
@@ -203,6 +310,8 @@ async function load() {
     const data = await res.json();
     lastPush = data.push || lastPush;
     render(data);
+    renderDelivery(data).catch(() => {});
+    renderReview(data).catch(() => {});
   } catch { /* offline blip — next tick retries */ }
 }
 
@@ -214,6 +323,7 @@ $('shareBtn').addEventListener('click', async () => {
 showRecent();
 if (code) { load().then(() => { window.DFPush.live(lastPush, load, 5000, ['update']); }); }
 </script>
+<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
 <script src="/push.js"></script>
 <script src="/ui.js"></script>
 <script src="/i18n.js"></script>

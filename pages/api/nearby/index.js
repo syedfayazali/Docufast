@@ -1,0 +1,17 @@
+import { listNearbyShops } from '@/lib/local';
+import { publicCors } from '@/lib/cors';
+
+// Public: shops listed in "Print near you". Location (if given) only sorts the list; it is not stored.
+export default async function handler(req, res) {
+  if (publicCors(req, res)) return;
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  const from = req.query.lat && req.query.lng ? { lat: req.query.lat, lng: req.query.lng } : null;
+  try {
+    const shops = await listNearbyShops(from);
+    res.setHeader('Cache-Control', 'public, max-age=20');
+    return res.status(200).json({ shops, base: 'https://print.docufastindia.com' });
+  } catch (e) {
+    console.error('nearby failed:', e.message);
+    return res.status(500).json({ error: 'Could not load shops right now.' });
+  }
+}

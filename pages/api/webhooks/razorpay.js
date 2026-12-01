@@ -23,6 +23,7 @@ export const config = { api: { bodyParser: false } };
 
 import { verifyWebhookSignature } from '@/lib/razorpay';
 import { listJobsByRazorpayOrder, markPaid, finalizePlanOrder, completeSignup, applySubscriptionCharge, setSubscriptionStatus } from '@/lib/db';
+import { markDeliveryPaid } from '@/lib/local';
 
 function readRawBody(req) {
   return new Promise((resolve, reject) => {
@@ -93,6 +94,8 @@ export default async function handler(req, res) {
         // webhook deliveries on non-2xx responses, so this must stay
         // idempotent regardless.
         for (const j of orderJobs) await markPaid(j.code, paymentId);
+      } else if ((await markDeliveryPaid(orderId, paymentId)).found) {
+        // A home-delivery fee for a print order: the delivery is now waiting for an executive.
       } else if ((await finalizePlanOrder(orderId, paymentId)).found) {
         // A shop's plan payment: the shop's end date has been moved forward.
       } else if ((await completeSignup(orderId, paymentId)).found) {

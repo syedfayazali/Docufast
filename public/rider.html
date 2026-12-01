@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deliveries — DocuFast India</title>
+<link rel="icon" type="image/png" href="/brand-icon.png">
+<link rel="stylesheet" href="/styles.css">
+<style>
+.xin{width:100%;padding:12px;border:1px solid var(--rule);border-radius:10px;font-size:16px;margin-top:10px;font-family:inherit;}
+.job{border:1px solid var(--rule);border-radius:14px;padding:16px;margin-top:14px;background:#fff;box-shadow:var(--shadow);}
+.job .top{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.job .code{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--navy);font-size:18px;}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;background:var(--gold-tint);color:#7a5600;white-space:nowrap;}
+.pill.ok{background:#E6F4EC;color:#2E6B4F;}
+.leg{margin-top:12px;font-size:14px;line-height:1.45;}
+.leg b{display:block;font-size:12px;color:var(--slate);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;}
+.row{display:flex;gap:8px;margin-top:10px;}
+.row a{flex:1;text-align:center;padding:10px;border:1px solid var(--rule);border-radius:10px;text-decoration:none;color:var(--navy);font-weight:600;font-size:14px;}
+.otpin{font-family:'JetBrains Mono',monospace;font-size:26px;letter-spacing:.4em;text-align:center;}
+.msg{font-size:13px;margin-top:8px;color:var(--error);}
+</style>
+</head>
+<body>
+<header class="brand-band">
+  <div class="inner">
+    <img class="logo" src="/brand.png" alt="DocuFast India">
+    <button class="nav-link" id="outBtn" style="display:none;background:none;border:0;cursor:pointer;">Sign out</button>
+  </div>
+</header>
+<div class="wrap">
+  <form class="card" id="loginCard" style="display:none;">
+    <h3 style="font-size:18px;">Delivery executive sign-in</h3>
+    <input class="xin" id="phone" inputmode="numeric" autocomplete="tel" placeholder="Mobile number">
+    <input class="xin" id="pin" inputmode="numeric" type="password" maxlength="6" placeholder="6-digit PIN">
+    <div class="msg" id="loginMsg"></div>
+    <button class="primary" type="submit">Sign in</button>
+  </form>
+  <div id="board" style="display:none;">
+    <h3 style="margin-top:20px;font-size:18px;" id="hello"></h3>
+    <div class="note" style="margin-top:4px;">Collect only after the shop has printed. Hand over only when the customer tells you their 4-digit code.</div>
+    <div id="jobs"></div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const api = async (method, body) => {
+  const r = await fetch('/api/rider', { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+};
+const map = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+const LABEL = { assigned: 'To collect', picked_up: 'Out for delivery', delivered: 'Delivered' };
+
+function card(j) {
+  const printed = j.print_status === 'printed';
+  let action = '';
+  if (j.status === 'assigned') action = printed
+    ? `<button class="primary" onclick="pickup('${j.id}')">I have collected it</button>`
+    : `<div class="note">Waiting for the shop to print. Refresh in a minute.</div>`;
+  if (j.status === 'picked_up') action = `<input class="xin otpin" id="otp-${j.id}" inputmode="numeric" maxlength="4" placeholder="0000"><button class="primary" onclick="deliver('${j.id}')">Delivered — check code</button><div class="msg" id="m-${j.id}"></div>`;
+  return `<div class="job"><div class="top"><span class="code">${esc(j.job_code)}</span><span class="pill ${j.status === 'delivered' ? 'ok' : ''}">${LABEL[j.status] || j.status}</span></div>
+    <div class="leg"><b>Collect from</b>${esc(j.shop_name)}${j.shop_area ? ', ' + esc(j.shop_area) : ''}<br>${esc(j.shop_address || '')}</div>
+    ${j.status !== 'delivered' ? `<div class="row"><a href="${map(j.shop_lat, j.shop_lng)}" target="_blank" rel="noopener">Shop on map</a>${j.shop_phone ? `<a href="tel:${esc(j.shop_phone)}">Call shop</a>` : ''}</div>` : ''}
+    <div class="leg"><b>Deliver to</b>${esc(j.name)} · ${j.km} km<br>${esc(j.address)}</div>
+    ${j.status !== 'delivered' ? `<div class="row"><a href="${map(j.lat, j.lng)}" target="_blank" rel="noopener">Customer on map</a><a href="tel:${esc(j.phone)}">Call customer</a></div>` : ''}
+    ${action}</div>`;
+}
+async function load() {
+  const r = await api('GET');
+  if (r.status === 401) { $('loginCard').style.display = 'block'; $('board').style.display = 'none'; $('outBtn').style.display = 'none'; return; }
+  if (!r.ok) return;
+  $('loginCard').style.display = 'none'; $('board').style.display = 'block'; $('outBtn').style.display = 'inline';
+  $('hello').textContent = 'Hi ' + r.data.me.name;
+  const open = document.activeElement && document.activeElement.classList.contains('otpin');
+  if (open) return; // don't wipe a code being typed
+  $('jobs').innerHTML = r.data.jobs.length ? r.data.jobs.map(card).join('') : '<div class="card"><b>No deliveries right now.</b><div class="note">New ones appear here when the office assigns them.</div></div>';
+}
+async function pickup(id) { const r = await api('POST', { action: 'pickup', id }); if (!r.ok) alert(r.data.error || 'Could not update.'); load(); }
+async function deliver(id) {
+  const otp = $('otp-' + id).value.trim();
+  const r = await api('POST', { action: 'deliver', id, otp });
+  if (!r.ok) { $('m-' + id).textContent = r.data.error || 'Could not finish.'; return; }
+  load();
+}
+$('loginCard').addEventListener('submit', async e => {
+  e.preventDefault();
+  const r = await api('POST', { action: 'login', phone: $('phone').value, pin: $('pin').value });
+  if (!r.ok) { $('loginMsg').textContent = r.data.error || 'Could not sign in.'; return; }
+  $('pin').value = ''; load();
+});
+$('outBtn').addEventListener('click', async () => { await api('POST', { action: 'logout' }); load(); });
+load();
+setInterval(() => { if (document.visibilityState === 'visible') load(); }, 20000);
+</script>
+</body>
+</html>

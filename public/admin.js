@@ -400,7 +400,9 @@ document.getElementById('viewTabs').addEventListener('click', e => {
   document.getElementById('viewOrders').style.display = v === 'orders' ? 'flex' : 'none';
   document.getElementById('viewInsights').style.display = v === 'insights' ? 'block' : 'none';
   document.getElementById('viewSettings').style.display = v === 'settings' ? 'block' : 'none';
+  document.getElementById('viewReviews').style.display = v === 'reviews' ? 'block' : 'none';
   if (v === 'insights') loadInsights();
+  if (v === 'reviews') loadReviews();
 });
 document.getElementById('insDays').addEventListener('change', loadInsights);
 
@@ -469,3 +471,25 @@ async function loadInsights() {
 }
 
 if (IN_APP) loadDashboard();
+
+
+// ---- Reviews: read and reply (the shop can never edit or delete one) ----
+const escR = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function loadReviews() {
+  const res = await fetch('/api/admin/reviews', { headers: authHeaders() });
+  if (!res.ok) return;
+  const { reviews } = await res.json();
+  const avg = reviews.length ? (reviews.reduce((a, r) => a + r.rating, 0) / reviews.length).toFixed(1) : null;
+  document.getElementById('revSummary').textContent = avg ? `${avg} ★ from ${reviews.length} review${reviews.length > 1 ? 's' : ''}` : 'No reviews yet.';
+  document.getElementById('revList').innerHTML = reviews.map(r => `<div class="card" style="padding:14px 18px;margin-top:10px;">
+    <div style="display:flex;justify-content:space-between;gap:8px;"><b style="color:#F5A400;">${'★'.repeat(r.rating)}<span style="color:#C9CEDB;">${'★'.repeat(5 - r.rating)}</span></b><span style="font-size:12px;color:var(--slate);">${escR(r.name || 'Customer')} · ${new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span></div>
+    ${r.body ? `<div style="font-size:14px;margin-top:6px;">${escR(r.body)}</div>` : ''}
+    <div style="display:flex;gap:8px;margin-top:10px;"><input class="sin" id="rep-${r.id}" maxlength="500" style="flex:1;margin:0;" placeholder="Reply as the shop" value="${escR(r.reply || '')}"><button class="retry-btn" type="button" onclick="saveReply(${r.id})">${r.reply ? 'Update reply' : 'Reply'}</button></div></div>`).join('');
+}
+async function saveReply(id) {
+  const reply = document.getElementById('rep-' + id).value;
+  const res = await fetch('/api/admin/reviews', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ id, reply }) });
+  if (!res.ok) { alert('Could not save the reply.'); return; }
+  loadReviews();
+}
+window.saveReply = saveReply;
