@@ -1,5 +1,5 @@
 import { isOwner, pinProblem } from '@/lib/auth';
-import { toggleShop, resetShopMachine, rotateShopKey, setStaffPin, setShopPrices, setShopRetention, linkEmailToShop, normEmail, getShopById, deleteShop } from '@/lib/db';
+import { toggleShop, setShopVerified, resetShopMachine, rotateShopKey, setStaffPin, setShopPrices, setShopRetention, linkEmailToShop, normEmail, getShopById, deleteShop } from '@/lib/db';
 import { validatePrices } from '@/lib/pricing';
 
 export default async function handler(req, res) {
@@ -16,7 +16,13 @@ export default async function handler(req, res) {
     try { await deleteShop(id); } catch (e) { console.error('delete shop failed:', e.message); return res.status(500).json({ error: 'Could not delete the shop.' }); }
     return res.status(200).json({ ok: true, deleted: shop.name });
   }
-  const { ownerEmail, active, resetMachine, rotateKey, newStaffPin, staffPin, prices, retentionMinutes } = req.body || {};
+  const { ownerEmail, active, verified, resetMachine, rotateKey, newStaffPin, staffPin, prices, retentionMinutes } = req.body || {};
+
+  if (verified !== undefined) {
+    const r = await setShopVerified(id, !!verified);
+    if (!r) return res.status(404).json({ error: 'Shop not found' });
+    return res.status(200).json({ ok: true, verified: !!r.verified_at });
+  }
 
   if (ownerEmail) {
     const e = normEmail(ownerEmail);

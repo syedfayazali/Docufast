@@ -392,13 +392,80 @@ function clearError() {
 
 
 
-// Orders / Plan & settings tabs
+// Orders / Insights / Plan & settings tabs
 document.getElementById('viewTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-view]'); if (!b) return;
   document.querySelectorAll('#viewTabs button').forEach(x => x.classList.toggle('on', x === b));
-  const settings = b.dataset.view === 'settings';
-  document.getElementById('viewOrders').style.display = settings ? 'none' : 'flex';
-  document.getElementById('viewSettings').style.display = settings ? 'block' : 'none';
+  const v = b.dataset.view;
+  document.getElementById('viewOrders').style.display = v === 'orders' ? 'flex' : 'none';
+  document.getElementById('viewInsights').style.display = v === 'insights' ? 'block' : 'none';
+  document.getElementById('viewSettings').style.display = v === 'settings' ? 'block' : 'none';
+  if (v === 'insights') loadInsights();
 });
+document.getElementById('insDays').addEventListener('change', loadInsights);
+
+// ---- Insights: peak hours, busy days, orders and revenue ----
+const rsIns = paise => '\u20B9' + Math.round(paise / 100).toLocaleString('en-IN');
+const hourLabel = h => { const x = h % 12 || 12; return x + (h < 12 ? 'am' : 'pm'); };
+const hourRange = h => hourLabel(h) + ' to ' + hourLabel((h + 1) % 24);
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function insBars(host, values, labels, opts) {
+  host.textContent = '';
+  const max = Math.max(1, ...values);
+  const topIdx = values.some(v => v > 0) ? values.indexOf(Math.max(...values)) : -1;
+  values.forEach((v, i) => {
+    const b = document.createElement('div'); b.className = 'ibr' + (i === topIdx ? ' top' : '');
+    b.title = (labels && labels[i] ? labels[i] + ': ' : '') + v + ' orders';
+    if (opts && opts.numbers && v > 0) { const em = document.createElement('em'); em.textContent = v; b.append(em); }
+    const bar = document.createElement('i'); bar.style.height = Math.max(v ? 4 : 2, Math.round(v / max * 100)) + '%'; b.append(bar);
+    if (opts && opts.under) { const sp = document.createElement('span'); sp.textContent = opts.under[i]; b.append(sp); }
+    host.append(b);
+  });
+}
+function delta(now, before) {
+  if (!before) return now ? '<span class="up">new</span>' : '';
+  const pct = Math.round((now - before) / before * 100);
+  return `<span class="${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '+' : ''}${pct}% vs the period before</span>`;
+}
+async function loadInsights() {
+  const days = document.getElementById('insDays').value;
+  const res = await fetch('/api/admin/analytics?days=' + encodeURIComponent(days), { headers: authHeaders() });
+  if (!res.ok) return;
+  const a = await res.json();
+  const empty = !a.orders;
+  document.getElementById('insEmpty').style.display = empty ? 'block' : 'none';
+  const k = document.getElementById('insKpis');
+  k.innerHTML = `
+    <div class="kpi"><div class="lbl">Orders</div><div class="num">${a.orders}</div><div class="sub">${delta(a.orders, a.previous.orders)}</div></div>
+    <div class="kpi"><div class="lbl">Collected</div><div class="num">${rsIns(a.revenue)}</div><div class="sub">${delta(a.revenue, a.previous.revenue)}</div></div>
+    <div class="kpi"><div class="lbl">Average order</div><div class="num">${a.avgOrder ? rsIns(a.avgOrder) : '-'}</div></div>
+    <div class="kpi"><div class="lbl">Pages printed</div><div class="num">${a.pages.toLocaleString('en-IN')}</div></div>`;
+  document.getElementById('insPeakNote').textContent = a.peakHour === null ? '' : 'Peak: ' + hourRange(a.peakHour) + (a.peakDay === null ? '' : ', most on ' + DAY_LONG[a.peakDay] + 's');
+  insBars(document.getElementById('insHours'), a.hourly, a.hourly.map((_, h) => hourRange(h)));
+  const axis = document.getElementById('insHoursAxis'); axis.textContent = '';
+  a.hourly.forEach((_, h) => { const sp = document.createElement('span'); sp.textContent = h % 3 === 0 ? hourLabel(h) : ''; axis.append(sp); });
+  insBars(document.getElementById('insWeek'), a.weekday, DAY_LONG, { numbers: true, under: DAY_NAMES });
+  // one bar per calendar day, even days with no orders
+  const byDay = new Map(a.daily.map(d => [d.d, d.orders]));
+  const vals = [], lab = [], under = [];
+  const n = Math.min(a.days, 30);
+  for (let i = n - 1; i >= 0; i--) {
+    const t = new Date(Date.now() + 5.5 * 3600 * 1000 - i * 86400000).toISOString().slice(0, 10);
+    vals.push(byDay.get(t) || 0); lab.push(t); under.push(i % 5 === 0 ? t.slice(8) : '');
+  }
+  insBars(document.getElementById('insDaily'), vals, lab, { under });
+  document.getElementById('insDailyNote').textContent = a.days > 30 ? 'Showing the last 30 days.' : '';
+  const total = Math.max(1, a.colorOrders + a.bwOrders);
+  const mix = [['Black & white', a.bwOrders, total], ['Colour', a.colorOrders, total], ['Double-sided', a.duplexOrders, Math.max(1, a.orders)]];
+  const host = document.getElementById('insMix'); host.textContent = '';
+  mix.forEach(([name, n2, of]) => {
+    const row = document.createElement('div'); row.className = 'mixrow';
+    const l = document.createElement('span'); l.className = 'lab'; l.textContent = name;
+    const t = document.createElement('span'); t.className = 'track'; const i = document.createElement('i'); i.style.width = Math.round(n2 / of * 100) + '%'; t.append(i);
+    const v = document.createElement('span'); v.className = 'val'; v.textContent = n2 + ' (' + Math.round(n2 / of * 100) + '%)';
+    row.append(l, t, v); host.append(row);
+  });
+}
 
 if (IN_APP) loadDashboard();

@@ -124,7 +124,12 @@ document.getElementById('back3').addEventListener('click', () => goStep(2));
 // Show the shop's real prices on the option cards.
 loadConfig().then(cfg => {
   if (cfg.prices) prices = cfg.prices;
-  if (cfg.shopName) document.getElementById('shopLine').textContent = 'Printing at ' + cfg.shopName;
+  if (cfg.shopName) {
+    const line = document.getElementById('shopLine');
+    line.textContent = 'Printing at ' + cfg.shopName;
+    if (cfg.verified) { const b = document.createElement('span'); b.className = 'vbadge'; b.textContent = '\u2713 Verified DocuFast shop'; b.title = 'The DocuFast team has checked this shop'; line.append(' ', b); }
+    if (cfg.printerProblem) { const w = document.createElement('div'); w.className = 'shop-warn'; w.textContent = "This shop's printer is not ready right now. Please try again in a few minutes."; line.append(w); }
+  }
   renderPriceLabels();
 });
 function renderPriceLabels() {

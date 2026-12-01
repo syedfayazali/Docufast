@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/console.css">
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <style>.sin{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;font-size:13px;box-sizing:border-box;}</style>
+<style>.ins-card{padding:14px 18px!important;margin-top:12px;overflow:visible!important}.ins-card h4{margin:0 0 12px;font-size:13px;font-weight:700;color:var(--navy-deep)}.ins-card h4 span{font-weight:500;color:var(--slate);margin-left:8px}.bars{display:flex;align-items:flex-end;gap:3px;height:130px}.bars .ibr{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}.bars .ibr i{display:block;width:100%;background:#C9D4E8;border-radius:4px 4px 0 0;min-height:2px}.bars .ibr.top i{background:var(--navy)}.bars .ibr em{font-style:normal;font-size:10px;color:var(--slate);margin-bottom:2px;font-variant-numeric:tabular-nums}.bars.wk .ibr span,.bars.day .ibr span{font-size:10.5px;color:var(--slate);margin-top:4px}.bars.wk{height:150px}.bar-axis{display:flex;gap:3px;margin-top:4px}.bar-axis span{flex:1 1 0;text-align:center;font-size:9.5px;color:var(--slate)}.mixrow{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px}.mixrow .lab{width:150px;flex:0 0 auto;color:var(--slate)}.mixrow .track{flex:1;height:10px;background:#E8EDF5;border-radius:99px;overflow:hidden}.mixrow .track i{display:block;height:100%;background:var(--navy);border-radius:99px}.mixrow .val{width:70px;text-align:right;font-weight:600;color:var(--navy-deep);font-variant-numeric:tabular-nums}.ins-note{font-size:12px;color:var(--slate);margin-top:8px}.up{color:#1F7A4D}.down{color:#B3261E}@media(max-width:560px){.mixrow .lab{width:100px}.bars{gap:2px}}</style>
 <style>.sin[type=date]{width:auto;display:inline-block}.planbar{display:none;margin-top:10px;padding:10px 14px;border-radius:10px;background:#FFF4D6;color:#6B4A00;font-size:13px;font-weight:600;cursor:pointer;flex:0 0 auto}.planbar.bad{background:#FDE8E4;color:#8A2A1B}.tabs{display:flex;gap:6px;margin-top:12px;flex:0 0 auto;}.tabs button{border:1px solid var(--rule);background:#fff;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;color:var(--slate);cursor:pointer;}.tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff;}</style>
 </head>
 <body>
@@ -43,6 +44,7 @@
 
     <div class="tabs" id="viewTabs">
       <button type="button" class="on" data-view="orders">Orders</button>
+      <button type="button" data-view="insights">Insights</button>
       <button type="button" data-view="settings">Plan &amp; settings</button>
     </div>
 
@@ -72,6 +74,19 @@
       Updates live as orders arrive.
       <a class="nav-link" href="/" style="margin-left:8px;">Customer upload page</a>
     </p>
+    </div>
+
+    <div id="viewInsights" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
+        <div style="font-size:14px;font-weight:700;color:var(--navy-deep);">How your shop is doing</div>
+        <select id="insDays" class="sin" style="width:auto;margin:0;"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+      </div>
+      <div class="kpi-grid" id="insKpis"></div>
+      <div class="card ins-card"><h4>Busiest hours <span id="insPeakNote"></span></h4><div class="bars" id="insHours"></div><div class="bar-axis" id="insHoursAxis"></div></div>
+      <div class="card ins-card"><h4>Busiest days of the week</h4><div class="bars wk" id="insWeek"></div></div>
+      <div class="card ins-card"><h4>Orders each day</h4><div class="bars day" id="insDaily"></div><div class="ins-note" id="insDailyNote"></div></div>
+      <div class="card ins-card"><h4>What customers print</h4><div id="insMix"></div></div>
+      <p class="shop-note" id="insEmpty" style="display:none;">No orders in this period yet. Once customers start ordering, your busy hours and trends appear here.</p>
     </div>
 
     <div id="viewSettings" style="display:none;">

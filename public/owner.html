@@ -807,13 +807,14 @@ function renderShops(shops, printers) {
       ? `<span class="pill offline" style="margin-left:6px;" title="Paid but unprinted for 15+ minutes — the shop's agent is likely offline">${s.stuckJobs} stuck</span>`
       : '';
     tr.innerHTML = `
-      <td><div class="shop-name">${escHtml(s.name)}${stuckBadge}</div><div class="shop-city">${escHtml(s.city || s.slug)}</div></td>
+      <td><div class="shop-name">${escHtml(s.name)}${s.verified_at ? ' <span class="pill active" title="Verified shop">Verified</span>' : ''}${stuckBadge}</div><div class="shop-city">${escHtml(s.city || s.slug)}</div></td>
       <td>${fmt(parseInt(s.today_revenue) || 0)}</td>
       <td>${fmt(parseInt(s.month_revenue) || 0)}</td>
       <td>${s.today_jobs || 0}</td>
       <td>${printerPill}</td>
       <td><span class="pill ${s.active ? 'active' : 'offline'}">${s.active ? 'Active' : 'Paused'}</span></td>
       <td><button class="link-btn" onclick="event.stopPropagation();showQrPopover(event,'${escHtml(s.slug)}')">Link / QR</button>
+        <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();toggleVerified('${s.id}',${s.verified_at ? 'false' : 'true'})">${s.verified_at ? 'Remove verified' : 'Mark verified'}</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();rotateKey('${s.id}')">New key</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();newStaffPin('${s.id}')">Set staff PIN</button>
         <button class="link-btn" style="margin-left:8px;" onclick="event.stopPropagation();openPrices('${s.id}')">Prices</button>
@@ -822,6 +823,12 @@ function renderShops(shops, printers) {
     tr.dataset.shopName = s.name;
     body.appendChild(tr);
   });
+}
+
+async function toggleVerified(id, on) {
+  const r = await fetch('/api/shops/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ verified: on }) });
+  if (!r.ok) { alert('Could not change the verified mark.'); return; }
+  loadDashboard();
 }
 
 const shopNames = {};

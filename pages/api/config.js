@@ -1,5 +1,5 @@
 import { privateEnabled } from '@/lib/privateBlob';
-import { resolveShop } from '@/lib/db';
+import { resolveShop, getShopPublicStatus } from '@/lib/db';
 import { normalizePrices } from '@/lib/pricing';
 
 // Public settings for the customer page. With ?shop=<slug> it also returns
@@ -12,6 +12,9 @@ export default async function handler(req, res) {
     const shop = await resolveShop(typeof req.query.shop === 'string' ? req.query.shop : null);
     out.prices = normalizePrices(shop?.prices);
     out.shopName = shop?.name || null;
+    const st = await getShopPublicStatus(shop);
+    out.verified = st.verified;
+    out.printerProblem = st.printerProblem;
   } catch {
     out.prices = normalizePrices(null);
   }
