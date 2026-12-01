@@ -51,6 +51,7 @@
       <div class="modes" id="modes" role="tablist">
         <button type="button" class="mode active" data-mode="file"><i class="ic" data-ic="file"></i> A file</button>
         <button type="button" class="mode" data-mode="photos"><i class="ic" data-ic="image"></i> Photos to PDF</button>
+        <button type="button" class="mode" data-mode="collage" data-tool="tool-photo-collage"><i class="ic" data-ic="grid"></i> Photo collage</button>
         <button type="button" class="mode" data-mode="passport" data-tool="tool-passport-photo"><i class="ic" data-ic="user"></i> Passport photos</button>
         <button type="button" class="mode" data-mode="sheet" data-preset="idcard" data-tool="tool-idcard"><i class="ic" data-ic="idcard"></i> ID card copy</button>
         <button type="button" class="mode" data-mode="sheet" data-preset="passport" data-tool="tool-passport-copy"><i class="ic" data-ic="book"></i> Passport copy</button>
@@ -79,6 +80,40 @@
         <button class="ghost" id="photosAdd" type="button"><i class="ic" data-ic="plus"></i> Add photos or PDFs</button>
         <label class="chk"><input type="checkbox" id="photosEnhance"> Brighten dim photos</label>
         <button class="primary" id="photosMake" type="button" disabled>Add photos first</button>
+      </div>
+
+      <div id="panelCollage" style="display:none;">
+        <div class="note" style="margin-top:0;">Add your photos and we place them neatly on A4 sheets. Up to 9 photos on one sheet.</div>
+        <div class="note" id="collageFee" style="display:none;"></div>
+        <div class="fld-label" id="collagePerLbl">Photos on each sheet</div>
+        <div class="seg" id="collagePer" role="group" aria-labelledby="collagePerLbl">
+          <button type="button" data-n="9" class="on" aria-pressed="true"><b>9</b><small>3 × 3</small></button>
+          <button type="button" data-n="6" aria-pressed="false"><b>6</b><small>2 × 3</small></button>
+          <button type="button" data-n="4" aria-pressed="false"><b>4</b><small>2 × 2</small></button>
+          <button type="button" data-n="2" aria-pressed="false"><b>2</b><small>1 × 2</small></button>
+        </div>
+        <div class="count-line" id="collageCount">No photos yet</div>
+        <div id="collageList" class="cgrid"></div>
+        <input type="file" id="collageInput" accept="image/*" multiple style="display:none">
+        <div class="opt-grid">
+          <label class="fld">Photo shape
+            <select id="collageShape"><option value="auto" selected>Automatic</option><option value="fill">Fill the sheet</option><option value="square">Square</option><option value="wide">Wide (4:3)</option><option value="tall">Tall (3:4)</option></select></label>
+          <label class="fld">Fit
+            <select id="collageFit"><option value="fill" selected>Fill (crop edges)</option><option value="whole">Whole photo</option></select></label>
+          <label class="fld">Spacing
+            <select id="collageGap"><option value="tight">Tight</option><option value="normal" selected>Normal</option><option value="roomy">Roomy</option></select></label>
+        </div>
+        <label class="fld full">Heading on top (optional)
+          <input type="text" id="collageTitle" maxlength="60" placeholder="For example: Project Work 2026" autocomplete="off"></label>
+        <label class="chk"><input type="checkbox" id="collageBorder" checked> Thin border around each photo</label>
+        <label class="chk"><input type="checkbox" id="collageEnhance"> Brighten dim photos</label>
+        <div class="sheet-prev"><canvas id="collagePrev" width="360" height="509"></canvas><span>Preview of the printed A4 page</span></div>
+        <div class="pager" id="collagePager" style="display:none;">
+          <button type="button" class="tbtn" id="collagePrevPage" aria-label="Previous sheet">‹</button>
+          <span id="collagePageLbl">Sheet 1 of 1</span>
+          <button type="button" class="tbtn" id="collageNextPage" aria-label="Next sheet">›</button>
+        </div>
+        <button class="primary" id="collageMake" type="button" disabled>Add photos first</button>
       </div>
 
       <div id="panelPassport" style="display:none;">

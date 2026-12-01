@@ -4,12 +4,14 @@
 //
 // Three tools, all feeding one callback:
 //   * Photos -> PDF        several photos / PDFs merged into one PDF, reorderable
+//   * Photo collage       up to 9 photos per A4 sheet (3x3, 2x3, 2x2 or 1x2), several sheets if needed
 //   * Passport photos      one photo repeated onto a single A4 sheet (35x45 mm)
 //   * ID card copy        front + back photos, each fitted to real card size
 //                          (85.6 x 54 mm) and printed side by side on one A4
 //   * Passport copy       two passport pages (125 x 88 mm) stacked on one A4
 //   * Service checklist    a fixed list of required documents (Aadhaar, PAN…)
 //                          merged in order into one PDF for the shop
+import { SHEET, LAYOUTS, GAPS, pickShape, collageCells, placePhoto } from './collage-geom.js';
 const PDF_LIB_URL = 'https://esm.sh/pdf-lib@1.17.1';
 let pdfLibP = null;
 const pdfLib = () => (pdfLibP = pdfLibP || import(PDF_LIB_URL));
@@ -73,12 +75,40 @@ export async function buildPdf(items) {
   return new File([bytes], 'documents.pdf', { type: 'application/pdf' });
 }
 
+// ---- photo collage sheet -------------------------------------------------
+// Draws one collage page onto `c` (any width). `srcs` are decoded photo canvases for THIS page.
+function paintCollage(c, srcs, cfg) {
+  const { w: W, h: H, margin } = SHEET;
+  const ctx = c.getContext('2d');
+  const k = c.width / W;
+  c.height = Math.round(H * k);
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const title = (cfg.title || '').trim();
+  const { cells, titleY } = collageCells(cfg.per, cfg.shape, GAPS[cfg.gap] || GAPS.normal, !!title);
+  if (title) {
+    let size = 92;
+    ctx.fillStyle = '#0B2A5B'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `700 ${size}px Inter, Arial, sans-serif`;
+    while (ctx.measureText(title).width > W - 2 * margin && size > 36) { size -= 4; ctx.font = `700 ${size}px Inter, Arial, sans-serif`; }
+    ctx.fillText(title, W / 2, titleY);
+  }
+  cells.forEach((cell, i) => {
+    const src = srcs[i];
+    if (!src) { if (cfg.empty) { ctx.fillStyle = '#eef1f6'; ctx.fillRect(cell.x, cell.y, cell.w, cell.h); ctx.strokeStyle = '#d5dae6'; ctx.lineWidth = 3; ctx.strokeRect(cell.x, cell.y, cell.w, cell.h); } return; }
+    if (cfg.fit === 'whole') { ctx.fillStyle = '#f4f5f8'; ctx.fillRect(cell.x, cell.y, cell.w, cell.h); }
+    const p = placePhoto(src.width, src.height, cell, cfg.fit);
+    ctx.drawImage(src, p.sx, p.sy, p.sw, p.sh, p.dx, p.dy, p.dw, p.dh);
+    if (cfg.border) { ctx.strokeStyle = '#9aa3b5'; ctx.lineWidth = 3; ctx.strokeRect(cell.x, cell.y, cell.w, cell.h); }
+  });
+}
+
 // ---- passport photo sheet ------------------------------------------------
 // Draws the passport-photo page onto `c` (any width; layout is in A4@300dpi units).
 // With no photo it draws empty frames, so the customer sees the layout first.
 function paintPassport(c, src, count) {
   const W = 2480, H = 3508, pw = 413, ph = 531;   // A4 and 35 x 45 mm @ 300dpi
-  const cols = Math.floor((W - 160) / (pw + 20));
+  const cols = count <= 6 ? 3 : 4;                 // even rows: 3x2, 4x2, 4x3 (no half-empty last row)
   const ctx = c.getContext('2d');
   const k = c.width / W;
   c.height = Math.round(H * k);
@@ -267,7 +297,7 @@ export function initTools(opts) {
   const $ = id => document.getElementById(id);
 
   // ----- mode switching -----
-  const panels = { file: $('panelFile'), photos: $('panelPhotos'), passport: $('panelPassport'), service: $('panelService'), sheet: $('panelSheet') };
+  const panels = { file: $('panelFile'), photos: $('panelPhotos'), collage: $('panelCollage'), passport: $('panelPassport'), service: $('panelService'), sheet: $('panelSheet') };
   let currentPreset = null;
   // Fees for the built-in print tools, set by the owner (null until /api/services answers).
   let toolSvc = null;
@@ -280,6 +310,7 @@ export function initTools(opts) {
     // The tool panels have their own button; the shared Continue returns once a file is ready.
     $('next1').style.display = mode === 'file' ? '' : 'none';
     if (mode === 'passport') setFee('passportFee', toolService('tool-passport-photo'));
+    if (mode === 'collage') setFee('collageFee', toolService('tool-photo-collage'));
     document.querySelectorAll('#modes .mode').forEach(b => b.classList.toggle('active', b.dataset.mode === mode && (mode !== 'service' || b.dataset.service === currentService?.id) && (mode !== 'sheet' || b.dataset.preset === currentPreset)));
   }
   let currentService = null;
@@ -324,6 +355,102 @@ export function initTools(opts) {
     } catch (err) { opts.onBusy(null); opts.onError(err.message); }
   });
   renderPhotos();
+
+  // ----- Photo collage -----
+  const MAX_COLLAGE = 36;
+  const collage = { items: [], per: 9, page: 0, token: 0 };
+  const decodeFor = it => toCanvas(it.file, it.rotate, $('collageEnhance').checked, 1400).then(c => { it.src = c; }).catch(() => { it.bad = true; });
+  function collageCfg(forPrint) {
+    const dims = collage.items.filter(i => i.src).map(i => ({ w: i.src.width, h: i.src.height }));
+    const shape = $('collageShape').value === 'auto' ? pickShape(dims) : $('collageShape').value;
+    return { per: collage.per, shape, fit: $('collageFit').value, gap: $('collageGap').value, title: $('collageTitle').value,
+      border: $('collageBorder').checked, empty: !forPrint };
+  }
+  const collagePages = () => Math.max(1, Math.ceil(collage.items.length / collage.per));
+  function paintCollagePreview() {
+    const pages = collagePages();
+    collage.page = Math.min(collage.page, pages - 1);
+    const from = collage.page * collage.per;
+    const srcs = collage.items.slice(from, from + collage.per).map(i => i.src || null);
+    const cv = $('collagePrev'); cv.width = 360;
+    paintCollage(cv, srcs, collageCfg(false));
+    $('collagePager').style.display = pages > 1 ? 'flex' : 'none';
+    $('collagePageLbl').textContent = `Sheet ${collage.page + 1} of ${pages}`;
+    $('collagePrevPage').disabled = collage.page === 0;
+    $('collageNextPage').disabled = collage.page >= pages - 1;
+  }
+  function renderCollage() {
+    const list = $('collageList'); list.innerHTML = '';
+    collage.items.forEach((it, i) => {
+      const tile = el('div', 'ctile');
+      const t = el('div', 'cthumb');
+      const img = new Image(); img.alt = ''; img.src = it.url || (it.url = URL.createObjectURL(it.file));
+      img.style.transform = `rotate(${(it.rotate || 0) * 90}deg)`;
+      t.appendChild(img); t.appendChild(el('span', 'cnum', String(i + 1)));
+      const bar = el('div', 'cbar');
+      const mk = (txt, title, fn, dis) => { const b = el('button', 'tbtn', txt); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.disabled = !!dis; b.addEventListener('click', fn); return b; };
+      bar.append(
+        mk('←', 'Move earlier', () => { [collage.items[i - 1], collage.items[i]] = [collage.items[i], collage.items[i - 1]]; renderCollage(); }, i === 0),
+        mk('→', 'Move later', () => { [collage.items[i + 1], collage.items[i]] = [collage.items[i], collage.items[i + 1]]; renderCollage(); }, i === collage.items.length - 1),
+        mk('⟳', 'Rotate', async () => { it.rotate = ((it.rotate || 0) + 1) % 4; await decodeFor(it); renderCollage(); }),
+        mk('✕', 'Remove', () => { if (it.url) URL.revokeObjectURL(it.url); collage.items.splice(i, 1); renderCollage(); }),
+      );
+      tile.append(t, bar); list.appendChild(tile);
+    });
+    if (collage.items.length < MAX_COLLAGE) {
+      const add = el('button', 'ctile cadd'); add.type = 'button'; add.setAttribute('aria-label', 'Add photos');
+      add.append(el('span', 'cplus', '+'), el('span', 'clbl', collage.items.length ? 'Add more' : 'Add photos'));
+      add.addEventListener('click', () => $('collageInput').click()); list.appendChild(add);
+    }
+    const n = collage.items.length, pages = collagePages();
+    $('collageCount').textContent = n ? `${n} photo${n > 1 ? 's' : ''} · ${pages} sheet${pages > 1 ? 's' : ''}` : 'No photos yet';
+    $('collageMake').disabled = !n;
+    $('collageMake').textContent = n ? `Make ${pages} sheet${pages > 1 ? 's' : ''} from ${n} photo${n > 1 ? 's' : ''}` : 'Add photos first';
+    paintCollagePreview();
+  }
+  $('collageInput').addEventListener('change', async e => {
+    const files = [...e.target.files].filter(f => !isPdf(f)); e.target.value = '';
+    const room = MAX_COLLAGE - collage.items.length;
+    if (files.length > room) opts.onError(`You can add up to ${MAX_COLLAGE} photos. The extra ones were skipped.`);
+    const fresh = files.slice(0, Math.max(0, room)).map(file => ({ file, rotate: 0 }));
+    fresh.forEach(it => collage.items.push(it)); renderCollage();
+    await Promise.all(fresh.map(decodeFor));
+    const bad = fresh.filter(i => i.bad);
+    if (bad.length) { bad.forEach(b => collage.items.splice(collage.items.indexOf(b), 1)); opts.onError(`${bad.length} file${bad.length > 1 ? 's' : ''} could not be opened as a picture and ${bad.length > 1 ? 'were' : 'was'} skipped.`); }
+    renderCollage();
+  });
+  document.querySelectorAll('#collagePer button').forEach(b => b.addEventListener('click', () => {
+    collage.per = parseInt(b.dataset.n, 10); collage.page = 0;
+    document.querySelectorAll('#collagePer button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    renderCollage();
+  }));
+  ['collageShape', 'collageFit', 'collageGap'].forEach(id => $(id).addEventListener('change', paintCollagePreview));
+  $('collageTitle').addEventListener('input', paintCollagePreview);
+  $('collageBorder').addEventListener('change', paintCollagePreview);
+  $('collageEnhance').addEventListener('change', async () => { await Promise.all(collage.items.map(decodeFor)); paintCollagePreview(); });
+  $('collagePrevPage').addEventListener('click', () => { collage.page--; paintCollagePreview(); });
+  $('collageNextPage').addEventListener('click', () => { collage.page++; paintCollagePreview(); });
+  $('collageMake').addEventListener('click', async () => {
+    try {
+      opts.onBusy('Making your photo sheets…');
+      await Promise.all(collage.items.filter(i => !i.src).map(decodeFor));
+      const { PDFDocument } = await pdfLib();
+      const out = await PDFDocument.create();
+      const cfg = collageCfg(true);
+      const items = collage.items.filter(i => i.src);
+      if (!items.length) throw new Error('Add at least one photo first.');
+      for (let p = 0; p * collage.per < items.length; p++) {
+        const cv = document.createElement('canvas'); cv.width = SHEET.w;
+        paintCollage(cv, items.slice(p * collage.per, (p + 1) * collage.per).map(i => i.src), cfg);
+        const jpg = await out.embedJpg(await (await canvasToJpeg(cv, 0.9)).arrayBuffer());
+        out.addPage([A4.w, A4.h]).drawImage(jpg, { x: 0, y: 0, width: A4.w, height: A4.h });
+        cv.width = cv.height = 0;
+      }
+      const file = new File([await out.save()], 'photo-collage.pdf', { type: 'application/pdf' });
+      opts.onBusy(null); opts.onFile(file, { forceColour: true, service: toolService('tool-photo-collage') });
+    } catch (err) { opts.onBusy(null); opts.onError(err.message); }
+  });
+  renderCollage();
 
   // ----- Passport photos -----
   let passportFile = null, passportRotate = 0;
