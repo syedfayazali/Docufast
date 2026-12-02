@@ -65,7 +65,7 @@ test('shop phone signs up for push alerts; bad tokens refused', async () => {
   assert.ok(pushes().some(p => p.token === SHOP_PHONE && p.title === 'DocuFast test alert'));
   const s2 = await owner.post('/api/owner/push-test', { sample: 2 });
   assert.equal(s2.status, 200, s2.text); assert.equal(s2.body.sent, 1);
-  assert.ok(pushes().some(p => p.token === SHOP_PHONE && p.channel === 'problems' && /^TEST/.test(p.title)), 'sample alerts are marked TEST and use their own sound');
+  assert.ok(pushes().some(p => p.token === SHOP_PHONE && p.channel === 'problems2' && /^TEST/.test(p.title)), 'sample alerts are marked TEST and use their own sound');
   assert.equal((await owner.post('/api/owner/push-test', { sample: 99 })).status, 400);
   const cfg = await actor().get('/api/push-config');
   assert.equal(cfg.status, 200); assert.equal(cfg.body.enabled, false, 'no app key set in tests');
@@ -93,7 +93,7 @@ test('after payment the shop PC gets it, prints it, and status shows printed', a
   const before = pushes().length;
   const pay = await actor().post(`/api/jobs/${S.pickup.code}/pay`);
   assert.equal(pay.status, 200, pay.text);
-  const rang = pushes().slice(before).filter(p => p.token === SHOP_PHONE && p.channel === 'orders');
+  const rang = pushes().slice(before).filter(p => p.token === SHOP_PHONE && p.channel === 'orders2');
   assert.equal(rang.length, 1, 'shop phone rang once for the paid order');
   assert.match(rang[0].title, /New order · ₹12/); assert.match(rang[0].body, new RegExp(S.pickup.code));
   const p = await actor().get('/api/agent/pending', agentHeaders());
@@ -190,7 +190,7 @@ test('a failed print shows the problem and the shop can retry it', async () => {
   assert.equal(f.status, 200, f.text);
   await actor().get('/api/agent/pending', agentHeaders());
   await actor().post(`/api/agent/${o.code}/result`, { success: false, error: 'Paper jam' }, agentHeaders());   // automatic retry fails too
-  const probs = pushes().slice(before).filter(p => p.channel === 'problems');
+  const probs = pushes().slice(before).filter(p => p.channel === 'problems2');
   assert.equal(probs.length, 1, 'one alert per problem, not per retry');
   assert.match(probs[0].title, new RegExp("Couldn't print " + o.code)); assert.match(probs[0].body, /Paper jam/);
   assert.match((await status(o.code)).job.printError || '', /Paper jam/);
@@ -302,8 +302,9 @@ test('owner adds a rider; rider signs in, goes on duty and sees the paid order',
   const before = pushes().length;
   await pay(S.dl.code);
   const offerPush = pushes().slice(before).find(p => p.token === RIDER_PHONE);
-  assert.ok(offerPush && offerPush.channel === 'offers', 'rider phone rang for the paid delivery');
-  assert.match(offerPush.title, new RegExp('New delivery · ₹' + (Math.round(S.dl.fee * 80 / 100) / 100)));
+  assert.ok(offerPush && offerPush.dataOnly && offerPush.data.type === 'offer', 'rider phone rings (app-built ring) for the paid delivery');
+  assert.equal(offerPush.data.code, S.dl.code); assert.ok(offerPush.data.id, 'carries the delivery id for Accept');
+  assert.match(offerPush.data.title, new RegExp('New delivery · ₹' + (Math.round(S.dl.fee * 80 / 100) / 100)));
   me = await rider.get('/api/rider');
   const offer = me.body.offers.find(o => o.code === S.dl.code);
   assert.ok(offer, 'paid delivery offered to riders on duty');
@@ -314,13 +315,16 @@ test('owner adds a rider; rider signs in, goes on duty and sees the paid order',
   assert.equal(lite.body.onDuty, true);
   assert.equal(lite.body.carrying, false);
   const lo = lite.body.offers.find(o => o.id === offer.id);
+  assert.equal(lo.code, S.dl.code, 'background check knows the order code (one ring per order)');
   assert.ok(lo && lo.pay === offer.pay && typeof lo.shop === 'string' && !('dropArea' in lo), 'app check gets a small offer list');
   assert.equal((await actor().get('/api/rider?lite=1')).status, 401);
 });
 
 test('first rider to accept gets it; customer sees the rider and the code', async () => {
+  const beforeAcc = pushes().length;
   const acc = await rider.post('/api/rider', { action: 'accept', id: S.offer.id });
   assert.equal(acc.status, 200, acc.text);
+  assert.ok(pushes().slice(beforeAcc).some(p => p.token === RIDER_PHONE && p.data?.type === 'offer_gone' && p.data.code === S.dl.code), 'other phones stop ringing once taken');
   const twice = await rider.post('/api/rider', { action: 'accept', id: S.offer.id });
   assert.notEqual(twice.status, 200, 'cannot accept twice');
   const g = await S.cust2.post(`/api/jobs/${S.dl.code}/delivery`, { action: 'get', token: S.dl.token });

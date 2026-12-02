@@ -105,8 +105,9 @@ public class RiderService extends Service implements LocationListener {
                         String id = o.optString("id");
                         if (seenOffers.add(id) && !firstPoll && !MainActivity.visible) {
                             String pay = "₹" + (o.optInt("pay") / 100);
-                            Notifs.alert(RiderService.this, Notifs.OFFERS, 100 + (id.hashCode() & 0xFFFF),
-                                    "New delivery · " + pay, o.optString("shop") + " · " + o.optDouble("km") + " km. Open to accept.");
+                            // same ringing alert as the push one; whichever comes first rings, never both
+                            OfferAlert.show(RiderService.this, id, o.optString("code"),
+                                    "New delivery · " + pay + " for you", "Pick up at " + o.optString("shop") + " · " + o.optDouble("km") + " km. First to accept gets it.");
                         }
                     }
                     firstPoll = false;

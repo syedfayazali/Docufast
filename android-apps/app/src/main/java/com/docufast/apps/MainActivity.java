@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         }
         if (saved != null) web.restoreState(saved); else web.loadUrl(BuildConfig.START_URL);
+        acceptFrom(getIntent());
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
         }
@@ -168,6 +169,36 @@ public class MainActivity extends Activity {
     /** Sends an event to the page: window.dfNativeEvent(<json>). json must be a JSON text. */
     void sendToPage(String json) {
         runOnUiThread(() -> web.evaluateJavascript("window.dfNativeEvent && window.dfNativeEvent(" + json + ")", null));
+    }
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); acceptFrom(i); }
+
+    /** DF Rider: "Accept" on a ringing offer: stop the ring, take the delivery, tell the page. */
+    private void acceptFrom(Intent i) {
+        String id = i == null ? null : i.getStringExtra(OfferAlert.EXTRA_ACCEPT);
+        if (id == null) return;
+        String code = i.getStringExtra(OfferAlert.EXTRA_CODE);
+        i.removeExtra(OfferAlert.EXTRA_ACCEPT);
+        OfferAlert.stop(this, code);
+        new Thread(() -> {
+            String json;
+            if ("test".equals(id)) {   // owner's test ring: nothing to take
+                web.postDelayed(() -> sendToPage("{\"type\":\"offer\",\"ok\":true,\"message\":\"Test offer accepted. Nothing was booked.\"}"), 1500);
+                return;
+            }
+            try {
+                Net.Reply r = Net.call("POST", "/api/rider", new org.json.JSONObject().put("action", "accept").put("id", id), null);
+                org.json.JSONObject j = r.json();
+                String err = j != null ? j.optString("error", "") : "";
+                json = new org.json.JSONObject().put("type", "offer").put("ok", r.ok())
+                        .put("message", r.ok() ? "Delivery accepted. Go to the shop to collect it." : err.isEmpty() ? "Could not accept. Try again in the app." : err).toString();
+            } catch (Exception e) {
+                json = "{\"type\":\"offer\",\"ok\":false,\"message\":\"No internet. Accept it in the app.\"}";
+            }
+            final String out = json;
+            // give the page a moment to load if the app was closed
+            web.postDelayed(() -> sendToPage(out), 1500);
+        }).start();
     }
 
     @Override protected void onResume() { super.onResume(); visible = true; web.onResume(); }

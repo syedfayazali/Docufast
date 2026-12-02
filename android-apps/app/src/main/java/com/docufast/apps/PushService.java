@@ -14,9 +14,16 @@ public class PushService extends FirebaseMessagingService {
     }
 
     @Override public void onMessageReceived(RemoteMessage m) {
+        java.util.Map<String, String> d = m.getData();
+        String type = d.get("type");
+        if ("offer".equals(type)) {           // DF Rider: ring until Accept / Reject (not while the app is open: the page rings)
+            if (!MainActivity.visible) { Notifs.ensure(this); OfferAlert.show(this, d.get("id"), d.get("code"), d.get("title"), d.get("body")); }
+            return;
+        }
+        if ("offer_gone".equals(type)) { OfferAlert.stop(this, d.get("code")); return; }
         RemoteMessage.Notification n = m.getNotification();
         if (n == null) return;
-        String ch = m.getData().get("channel");
+        String ch = d.get("channel");
         if (ch == null || !(ch.equals(Notifs.ORDERS) || ch.equals(Notifs.OFFERS) || ch.equals(Notifs.PROBLEMS))) ch = Notifs.ORDERS;
         String tag = n.getTag();
         Notifs.ensure(this);

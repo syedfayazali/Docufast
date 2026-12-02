@@ -188,6 +188,11 @@ const GO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
 
 let state = null, seenOffers = null, codes = {}, earnPeriod = 'week';
 
+// DF Rider app: result of tapping Accept on a ringing offer
+window.dfNativeEvent = ev => {
+  if (typeof ev === 'string') { try { ev = JSON.parse(ev); } catch { return; } }
+  if (ev && ev.type === 'offer') { toast(ev.message || (ev.ok ? 'Accepted' : 'Could not accept'), ev.ok ? 'new' : 'fail'); load(); }
+};
 function toast(text, kind) {
   const t = $('toast'); t.className = 'toast t-' + (kind || 'new'); t.textContent = text;
   void t.offsetWidth; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 5000);

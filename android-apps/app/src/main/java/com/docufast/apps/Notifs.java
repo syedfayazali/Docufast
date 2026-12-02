@@ -12,7 +12,9 @@ import android.net.Uri;
 /** Notification channels (each with its own DocuFast sound) and helpers. */
 final class Notifs {
     private Notifs() {}
-    static final String STATUS = "status", OFFERS = "offers", ORDERS = "orders", PROBLEMS = "problems";
+    // "2" ids: Android never changes a channel's sound once made, so new sounds need new channels.
+    static final String STATUS = "status", OFFERS = "offers2", ORDERS = "orders2", PROBLEMS = "problems2";
+    private static final String[] OLD = { "offers", "orders", "problems" };
 
     static void ensure(Context c) {
         NotificationManager m = c.getSystemService(NotificationManager.class);
@@ -20,14 +22,18 @@ final class Notifs {
         NotificationChannel s = new NotificationChannel(STATUS, "Running in the background", NotificationManager.IMPORTANCE_LOW);
         s.setDescription("Shown while the app shares location or prints orders");
         m.createNotificationChannel(s);
-        m.createNotificationChannel(loud(c, OFFERS, "New delivery offers", "offer"));
+        for (String old : OLD) m.deleteNotificationChannel(old);
+        m.createNotificationChannel(loud(c, OFFERS, "New delivery offers (rings until you answer)", "offer"));
         m.createNotificationChannel(loud(c, ORDERS, "New orders", "order"));
         m.createNotificationChannel(loud(c, PROBLEMS, "Printing problems", "problem"));
     }
     private static NotificationChannel loud(Context c, String id, String name, String sound) {
         NotificationChannel ch = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH);
         ch.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/raw/" + sound),
-                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+                new AudioAttributes.Builder()
+                        // offers ring like a call (loud, through Do Not Disturb call settings); the rest are notifications
+                        .setUsage(OFFERS.equals(id) ? AudioAttributes.USAGE_NOTIFICATION_RINGTONE : AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         ch.enableVibration(true);
         return ch;
     }
