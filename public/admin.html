@@ -197,6 +197,22 @@
         <div class="msg" id="profileMsg"></div>
       </div>
 
+      <div class="card set-card" id="hoursCard">
+        <div class="set-h"><i class="ic" data-ic="clock"></i><div><b>Business hours</b><small>Customers see "Open now" or "Closed" on Print near you and in the DocuFast app.</small></div></div>
+        <div class="hours-row">
+          <label class="fld">Opens at<input type="time" id="hOpen" class="sin" step="900"></label>
+          <label class="fld">Closes at<input type="time" id="hClose" class="sin" step="900"></label>
+        </div>
+        <div class="hours-presets">
+          <button type="button" class="chip" data-o="09:00" data-c="21:00">9 am – 9 pm</button>
+          <button type="button" class="chip" data-o="08:00" data-c="22:00">8 am – 10 pm</button>
+          <button type="button" class="chip" data-o="10:00" data-c="20:00">10 am – 8 pm</button>
+          <button type="button" class="chip" data-o="00:00" data-c="24:00">Open 24 hours</button>
+        </div>
+        <div class="row-wrap"><button class="btn primary" id="saveHours" type="button">Save hours</button><button class="link-btn" id="clearHours" type="button">Don't show hours</button></div>
+        <div class="msg" id="hoursMsg"></div>
+      </div>
+
       <div class="card set-card">
         <div class="set-h"><i class="ic" data-ic="bell"></i><div><b>Alerts</b><small>A different sound and colour for each kind of order.</small></div></div>
         <div class="alert-legend">

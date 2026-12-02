@@ -82,6 +82,7 @@ async function loadSettings() {
     $s('sRetention').value = d.retentionMinutes ?? '';
     if (d.counter) { $s('sCounterOn').checked = !!d.counter.on; $s('sCounterMax').value = toR(d.counter.max); $s('sCounterAuto').value = d.counter.auto ? toR(d.counter.auto) : '0'; }
     $s('sKey').dataset.k = d.agentKey || '';
+    showHours(d.hours);
   } catch { /* optional */ }
 }
 $s('savePrices').onclick = () => {
@@ -91,6 +92,29 @@ $s('savePrices').onclick = () => {
 };
 $s('showKey').onclick = () => { const k = $s('sKey'); const hidden = !k.value; k.value = hidden ? (k.dataset.k || '') : ''; $s('showKey').textContent = hidden ? 'Hide' : 'Show'; };
 $s('saveCounter').onclick = () => setCall({ counter: { on: $s('sCounterOn').checked, max: $s('sCounterMax').value.trim() || '200', auto: $s('sCounterAuto').value.trim() || '0' } });
+// ---- Business hours ----
+const h12 = t => { if (!t) return ''; if (t === '24:00') return 'midnight'; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}`; };
+let hours24 = false;
+function showHours(h) {
+  hours24 = !!(h && h.open === '00:00' && h.close === '24:00');
+  $s('hOpen').value = h && !hours24 ? h.open : ''; $s('hClose').value = h && !hours24 ? h.close : '';
+  document.querySelectorAll('.hours-presets .chip').forEach(c => c.classList.toggle('on', !!h && c.dataset.o === h.open && c.dataset.c === h.close));
+  const m = $s('hoursMsg'); m.style.color = '';
+  m.textContent = !h ? 'No hours set. Customers won\'t see whether you are open.' : hours24 ? 'Open 24 hours, every day.' : `Open ${h12(h.open)} to ${h12(h.close)}, every day.`;
+}
+async function saveHours(h) {
+  const res = await fetch('/api/admin/settings', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ hours: h }) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { const m = $s('hoursMsg'); m.style.color = '#C0412B'; m.textContent = d.error || 'Could not save.'; return; }
+  showHours(d.hours); $s('hoursMsg').textContent = 'Saved. ' + $s('hoursMsg').textContent;
+}
+document.querySelectorAll('.hours-presets .chip').forEach(c => c.onclick = () => {
+  if (c.dataset.c === '24:00') { showHours({ open: '00:00', close: '24:00' }); return; }
+  showHours({ open: c.dataset.o, close: c.dataset.c });
+});
+$s('saveHours').onclick = () => saveHours(hours24 ? { open: '00:00', close: '24:00' } : { open: $s('hOpen').value, close: $s('hClose').value });
+$s('clearHours').onclick = () => saveHours(null);
+['hOpen', 'hClose'].forEach(id => $s(id).addEventListener('input', () => { hours24 = false; document.querySelectorAll('.hours-presets .chip').forEach(c => c.classList.remove('on')); }));
 $s('saveRetention').onclick = () => setCall({ retentionMinutes: $s('sRetention').value.trim() === '' ? null : Number($s('sRetention').value) });
 $s('savePin').onclick = async () => {
   const pin = $s('sNewPin').value.trim();
