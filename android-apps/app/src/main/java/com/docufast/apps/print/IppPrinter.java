@@ -48,7 +48,15 @@ public final class IppPrinter {
         /** What the printer said it accepts, for messages. */
         public String formatList() { return formats.isEmpty() ? "nothing" : String.join(", ", formats); }
         /** "ready", "busy", or a plain problem such as "Out of paper". */
-        public String status() { String p = problem(reasons); return p != null ? p : state == 5 ? "Printer stopped" : state == 4 ? "busy" : "ready"; }
+        /**
+         * "ready", "busy", or a problem that stops printing. Some printers (HP Laser 10x) keep a stale
+         * "cover-open" in their reasons while idle and printing fine, so a reason only stops us when the
+         * printer itself says it is stopped, or marks the reason as an error.
+         */
+        public String status() {
+            String p = state == 5 ? problem(reasons) : problem(errorsOnly(reasons));
+            return p != null ? p : state == 5 ? "Printer stopped" : state == 4 ? "busy" : "ready";
+        }
     }
 
     public Caps caps() throws IOException {
@@ -174,11 +182,17 @@ public final class IppPrinter {
         return lastProblem != null ? lastProblem : "The printer did not finish in time";
     }
 
+    static List<String> errorsOnly(List<String> reasons) {
+        List<String> out = new ArrayList<>();
+        for (String r : reasons) if (r.toLowerCase().endsWith("-error")) out.add(r);
+        return out;
+    }
+
     /** Printer problems in plain words, or null. */
     public static String problem(List<String> reasons) {
         for (String raw : reasons) {
             String s = raw.toLowerCase();
-            if (s.endsWith("-report") || s.equals("none")) continue;       // informational only
+            if (s.endsWith("-report") || s.endsWith("-warning") || s.equals("none")) continue;   // informational only
             if (s.startsWith("media-empty") || s.startsWith("media-needed") || s.startsWith("input-tray-missing")) return "Out of paper";
             if (s.startsWith("media-jam")) return "Paper jam";
             if (s.startsWith("toner-empty") || s.startsWith("marker-supply-empty")) return "Out of ink or toner";

@@ -110,7 +110,7 @@ class H(BaseHTTPRequestHandler):
             out += attr(0x44, 'sides-supported', 'one-sided') + more(0x44, 'two-sided-long-edge')
             out += attr(0x44, 'print-color-mode-supported', 'monochrome') + (b'' if PROFILE == 'urf' else more(0x44, 'color'))
             out += attr(0x33, 'copies-supported', struct.pack('>ii', 1, 99 if PROFILE == 'pdf' else 1))
-            out += intv(0x23, 'printer-state', 3) + attr(0x44, 'printer-state-reasons', 'none')
+            out += intv(0x23, 'printer-state', 3) + attr(0x44, 'printer-state-reasons', 'cover-open' if PROFILE == 'urf' else 'none')   # urf: like the HP Laser 108w, a stale cover-open while idle
             # a collection the client must skip safely
             out += attr(0x34, 'media-col-default', b'') + attr(0x4A, '', 'media-size') + attr(0x34, '', b'') + attr(0x4A, '', 'x-dimension') + intv(0x21, '', 21000) + attr(0x37, '', b'') + attr(0x37, '', b'')
         elif op == 0x02:

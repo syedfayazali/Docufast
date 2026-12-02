@@ -109,6 +109,13 @@ public class EngineTest {
         IppPrinter.Caps c3 = p3.caps();
         check(c3.urf() && c3.usable() && !c3.pdf() && !c3.pwg() && c3.urfGray && !c3.urfColor && c3.urfDpi == 600, "reads AirPrint abilities: grey, 600 dpi");
         check("rotated".equals(c3.urfSheetBack), "DM3 = back of sheet rotated");
+        check("ready".equals(c3.status()), "idle printer with a stale cover-open still counts as ready (HP Laser 108w)");
+        IppPrinter.Caps stopped = new IppPrinter.Caps(); stopped.state = 5; stopped.reasons.add("cover-open");
+        check("Printer cover is open".equals(stopped.status()), "stopped printer with cover-open is a real problem");
+        IppPrinter.Caps err = new IppPrinter.Caps(); err.state = 3; err.reasons.add("media-empty-error");
+        check("Out of paper".equals(err.status()), "an -error reason stops us even when idle");
+        IppPrinter.Caps warn = new IppPrinter.Caps(); warn.state = 3; warn.reasons.add("toner-low-warning");
+        check("ready".equals(warn.status()), "warnings don't stop printing");
         IppPrinter.Plan pl3 = IppPrinter.plan(c3, "pdf", 2, true, true);
         check(pl3.raster && pl3.format.equals("image/urf") && !pl3.color && pl3.dpi == 600 && pl3.scale == 2 && pl3.copiesByUs == 2, "plan: URF, grey (printer is mono), 600 dpi drawn at 300");
         {
