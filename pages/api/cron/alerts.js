@@ -20,7 +20,7 @@ async function handler(req, res) {
         COUNT(*) FILTER (WHERE j.print_error IS NULL) AS waiting,
         COUNT(*) FILTER (WHERE j.print_error IS NOT NULL) AS failed,
         MAX(j.print_error) AS last_error,
-        (SELECT MAX(last_seen) FROM printers p WHERE p.shop_id=s.id) AS last_seen
+        (SELECT MAX(last_seen) FROM printers p WHERE p.shop_id=s.id AND p.kind = s.print_mode) AS last_seen
       FROM jobs j JOIN shops s ON s.id=j.shop_id
       WHERE j.status='paid' AND j.created_at < now() - interval '15 minutes' AND j.created_at > now() - interval '3 days'
       GROUP BY s.id, s.name`);
@@ -33,7 +33,7 @@ async function handler(req, res) {
     // Printers that are connected but cannot print (off, no paper...) for 10+ minutes, even before any paid order is stuck.
     const trouble = await dbQuery(`
       SELECT s.id, s.name, p.name AS printer, p.printer_state FROM printers p JOIN shops s ON s.id=p.shop_id
-      WHERE s.active=true AND p.last_seen > now() - interval '6 minutes' AND p.printer_state IN ('offline','error')
+      WHERE s.active=true AND p.kind = s.print_mode AND p.last_seen > now() - interval '6 minutes' AND p.printer_state IN ('offline','error')
         AND p.printer_state_since < now() - interval '10 minutes'`);
     const tlines = [];
     for (const r of trouble.rows) {

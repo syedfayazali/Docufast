@@ -228,6 +228,15 @@ test('print mode: PC by default; only one device ever gets orders', async () => 
   const o1 = await order(actor()); await pay(o1.code);
   assert.deepEqual((await st.get('/api/admin/phone-print/pending', { 'x-printer-id': S.phonePrinter })).body.jobs, []);
   assert.ok((await printAll()).includes(o1.code), 'PC mode: the PC prints');
+  // PC switched off, DF Shop app open on a phone: the shop must NOT look online (it prints from the PC)
+  await sql(`UPDATE printers SET last_seen = now() - interval '1 hour' WHERE kind='pc'`);
+  await st.post('/api/admin/phone-print/heartbeat', { deviceId: 'testphone-0001', printerName: 'HP Smart Tank 750', printerState: 'ready', version: '1.0' });
+  const dash = await st.get('/api/admin/jobs');
+  assert.equal(dash.body.today.printersOnline, 0, 'shop badge: PC off means offline, even with the phone app open');
+  const pub = await actor().get('/api/nearby/test-shop');
+  assert.equal(pub.body.shop?.online ?? pub.body.online, false, 'customers see the shop offline too');
+  await sql(`UPDATE printers SET last_seen = now() WHERE kind='pc'`);
+  assert.equal((await st.get('/api/admin/jobs')).body.today.printersOnline, 1, 'PC back: online');
 });
 
 test('phone mode: the PC gets nothing; the phone downloads, prints and reports', async () => {
