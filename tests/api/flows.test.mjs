@@ -184,6 +184,7 @@ test('print mode: PC by default; only one device ever gets orders', async () => 
   assert.equal(p.status, 200, p.text);
   assert.equal(p.body.mode, 'pc');
   assert.equal(p.body.pc.online, true, 'the shop PC from setup is online');
+  assert.equal(p.body.unlocked, false, 'a normal shop sees the other way locked');
   assert.equal(p.body.phone, null);
   assert.equal((await st.patch('/api/admin/printing', { mode: 'fax' })).status, 400);
   const early = await st.patch('/api/admin/printing', { mode: 'phone' });

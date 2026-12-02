@@ -283,3 +283,5 @@
 .pm-sheet-btns{display:flex;gap:8px;margin-top:16px}.pm-sheet-btns .btn{flex:1;min-height:48px}
 @media(min-width:900px){.pm-sheet{align-items:center}.pm-sheet-in{border-radius:20px}}
 .pm-lock[hidden],.pm-active[hidden],#printingCard[hidden]{display:none}
+.pm-use[hidden]{display:none}
+.sp .pm-use{align-self:flex-start;border:1.5px solid var(--navy);color:var(--navy)}

@@ -122,12 +122,14 @@ let pmMode = 'pc', pmNext = null;
 function paintPrinting(d) {
   pmMode = d.mode;
   $s('printingCard').hidden = false;
-  $s('pmPlanName').textContent = d.mode === 'phone' ? 'Phone printing' : 'PC printing';
+  $s('pmPlanName').textContent = d.unlocked ? (d.mode === 'phone' ? 'Owner · printing from phone' : 'Owner · printing from PC') : d.mode === 'phone' ? 'Phone printing' : 'PC printing';
   for (const [key, el, dev] of [['phone', $s('pmPhone'), d.phone], ['pc', $s('pmPc'), d.pc]]) {
     const on = d.mode === key;
-    el.classList.toggle('on', on); el.classList.toggle('locked', !on);
+    const locked = !on && !d.unlocked;
+    el.classList.toggle('on', on); el.classList.toggle('locked', locked);
     el.querySelector('.pm-active').hidden = !on;
-    el.querySelector('.pm-lock').hidden = on;
+    el.querySelector('.pm-lock').hidden = !locked;
+    el.querySelector('.pm-use').hidden = on || locked;
     const dot = el.querySelector('.pm-dot');
     dot.className = 'pm-dot' + (dev && dev.online ? (dev.state === 'error' || dev.state === 'offline' ? ' bad' : ' ok') : '');
     const title = $s(key === 'phone' ? 'pmPhoneTitle' : 'pmPcTitle'), sub = $s(key === 'phone' ? 'pmPhoneSub' : 'pmPcSub');
