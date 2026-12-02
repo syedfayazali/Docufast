@@ -144,10 +144,10 @@
   "DELETE": 405
  },
  "/api/blob-upload-token": {
-  "GET": 503,
-  "POST": 503,
-  "PATCH": 503,
-  "DELETE": 503
+  "GET": 400,
+  "POST": 400,
+  "PATCH": 400,
+  "DELETE": 400
  },
  "/api/config": {
   "GET": 200,

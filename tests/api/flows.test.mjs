@@ -75,6 +75,15 @@ test('after payment the shop PC gets it, prints it, and status shows printed', a
   const j = p.body.jobs.find(x => x.code === S.pickup.code);
   assert.ok(j, 'paid job reaches the shop PC');
   assert.equal(j.copies, 2);
+  // The shop PC downloads the file the way it does in production: a signed, expiring
+  // link to /api/files/<code> that streams the file.
+  assert.match(j.blobUrl, /\/api\/files\/[A-Z0-9]+\?e=\d+&s=[0-9a-f]+$/, 'agent gets a signed link, never the storage address');
+  const dl = await fetch(j.blobUrl);
+  assert.equal(dl.status, 200, 'file download works');
+  assert.equal(dl.headers.get('content-type'), 'application/pdf');
+  assert.equal(Buffer.from(await dl.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+  const tampered = await fetch(j.blobUrl.replace(/s=[0-9a-f]+/, 's=' + '0'.repeat(64)));
+  assert.equal(tampered.status, 403, 'a changed link is refused');
   const done = await actor().post(`/api/agent/${S.pickup.code}/result`, { success: true }, agentHeaders());
   assert.equal(done.status, 200, done.text);
   const again = await actor().post(`/api/agent/${S.pickup.code}/result`, { success: true }, agentHeaders());

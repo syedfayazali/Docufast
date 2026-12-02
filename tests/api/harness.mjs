@@ -42,7 +42,7 @@ export async function start() {
   writeFileSync(FILES + '/one.pdf', pdf(1)); writeFileSync(FILES + '/three.pdf', pdf(3));
 
   const env = { ...process.env, NODE_ENV: 'development', DATABASE_URL: dbUrl, OWNER_KEY, SESSION_SECRET: 'test-session-' + randomBytes(8).toString('hex'),
-    DF_TEST_FILES: FILES, RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', BREVO_API_KEY: '', RESEND_API_KEY: '', SUPABASE_URL: '', USE_SUPABASE: '', PRIVATE_BLOB_READ_WRITE_TOKEN: '', NEXT_TELEMETRY_DISABLED: '1' };
+    DF_TEST_FILES: FILES, FILE_LINK_SECRET: 'test-file-links-' + randomBytes(6).toString('hex'), RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', BREVO_API_KEY: '', RESEND_API_KEY: '', SUPABASE_URL: '', USE_SUPABASE: '', PRIVATE_BLOB_READ_WRITE_TOKEN: '', NEXT_TELEMETRY_DISABLED: '1' };
   server = spawn('npx', ['next', 'dev', '-p', String(PORT)], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
   for (let i = 0; i < 120; i++) {
