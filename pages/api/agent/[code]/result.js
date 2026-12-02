@@ -2,7 +2,7 @@ import { getPlan } from '@/lib/plans';
 import { isLegacyAgentKey } from '@/lib/auth';
 import { getJob } from '@/lib/orders/jobs';
 import { checkAndBindMachine } from '@/lib/printing/printers';
-import { markPrinted, markPrintFailed } from '@/lib/printing/queue';
+import { reportPrintResult } from '@/lib/printing/queue';
 import { getShopByApiKey } from '@/lib/shops/shops';
 import { api } from '@/lib/api';
 
@@ -29,17 +29,7 @@ async function handler(req, res) {
   // A shop key may only report on its own jobs.
   if (shop && job.shop_id && job.shop_id !== shop.id) return res.status(404).json({ error: 'Job not found' });
 
-  // Idempotent: a repeated "printed" report (agent retried after a network
-  // blip) must not fail or double-count.
-  if (job.status === 'printed') return res.status(200).json({ ok: true, already: true });
-
-  if (success) {
-    // File is kept for the reprint window; pending.js / the cron remove it after.
-    await markPrinted(code);
-  } else {
-    await markPrintFailed(code, String(error || 'Unknown print error').slice(0, 500));
-  }
-  return res.status(200).json({ ok: true });
+  return res.status(200).json(await reportPrintResult(job, { success, error }));
 }
 
 export default api({ POST: handler });

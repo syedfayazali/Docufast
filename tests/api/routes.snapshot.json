@@ -41,6 +41,24 @@
   "PATCH": 401,
   "DELETE": 401
  },
+ "/api/admin/phone-print/ZZZZZZ/result": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/phone-print/heartbeat": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/phone-print/pending": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/admin/plan": {
   "GET": 401,
   "POST": 401,
@@ -51,6 +69,12 @@
   "GET": 405,
   "POST": 401,
   "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/printing": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 401,
   "DELETE": 405
  },
  "/api/admin/profile": {

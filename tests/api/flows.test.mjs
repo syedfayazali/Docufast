@@ -177,6 +177,67 @@ test('customer can delete their file with the order secret only', async () => {
   assert.equal((await status(o.code)).fileDeleted, true);
 });
 
+// ---------------------------------------------------------------- phone printing (DF Shop app) vs PC
+test('print mode: PC by default; only one device ever gets orders', async () => {
+  const st = shopStaff();
+  let p = await st.get('/api/admin/printing');
+  assert.equal(p.status, 200, p.text);
+  assert.equal(p.body.mode, 'pc');
+  assert.equal(p.body.pc.online, true, 'the shop PC from setup is online');
+  assert.equal(p.body.phone, null);
+  assert.equal((await st.patch('/api/admin/printing', { mode: 'fax' })).status, 400);
+  // In PC mode the phone gets nothing, even if it asks.
+  const hb = await st.post('/api/admin/phone-print/heartbeat', { deviceId: 'testphone-0001', printerName: 'HP Smart Tank 750', printerState: 'ready', version: '1.0' });
+  assert.equal(hb.status, 200, hb.text);
+  S.phonePrinter = hb.body.printerId;
+  const o1 = await order(actor()); await pay(o1.code);
+  assert.deepEqual((await st.get('/api/admin/phone-print/pending', { 'x-printer-id': S.phonePrinter })).body.jobs, []);
+  assert.ok((await printAll()).includes(o1.code), 'PC mode: the PC prints');
+});
+
+test('phone mode: the PC gets nothing; the phone downloads, prints and reports', async () => {
+  const st = shopStaff();
+  const sw = await st.patch('/api/admin/printing', { mode: 'phone' });
+  assert.equal(sw.status, 200, sw.text);
+  assert.equal(sw.body.mode, 'phone');
+  const o = await order(actor()); await pay(o.code);
+  const pc = await actor().get('/api/agent/pending', agentHeaders());
+  assert.equal(pc.status, 200);
+  assert.deepEqual(pc.body.jobs, [], 'phone mode: the PC never gets an order');
+  const ph = await st.get('/api/admin/phone-print/pending', { 'x-printer-id': S.phonePrinter });
+  assert.equal(ph.status, 200, ph.text);
+  const j = ph.body.jobs.find(x => x.code === o.code);
+  assert.ok(j, 'phone gets the paid order');
+  const dl = await fetch(j.url);
+  assert.equal(dl.status, 200);
+  assert.equal(Buffer.from(await dl.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+  const bad = await actor().get('/api/admin/phone-print/pending');
+  assert.equal(bad.status, 401, 'phone queue needs the shop sign-in');
+  const r = await st.post(`/api/admin/phone-print/${o.code}/result`, { success: true });
+  assert.equal(r.status, 200, r.text);
+  assert.equal((await status(o.code)).job.status, 'printed');
+  assert.equal((await st.post(`/api/admin/phone-print/${o.code}/result`, { success: true })).body.already, true, 'repeat report is harmless');
+  const p = await st.get('/api/admin/printing');
+  assert.equal(p.body.phone.online, true);
+  assert.equal(p.body.phone.printer, 'HP Smart Tank 750');
+  // A failure is recorded and shown, like the PC's.
+  const f = await order(actor()); await pay(f.code);
+  await st.get('/api/admin/phone-print/pending', { 'x-printer-id': S.phonePrinter });
+  await st.post(`/api/admin/phone-print/${f.code}/result`, { success: false, error: 'Printer out of paper' });
+  assert.match((await status(f.code)).job.printError, /out of paper/);
+  S.phoneFailed = f.code;
+});
+
+test('switching back to PC: the PC prints again (including the failed one after retry)', async () => {
+  const st = shopStaff();
+  const own = await owner.patch(`/api/shops/${S.shopId}`, { printMode: 'pc' });
+  assert.equal(own.status, 200, own.text);
+  assert.equal((await st.get('/api/admin/printing')).body.mode, 'pc');
+  await st.post(`/api/admin/jobs/${S.phoneFailed}/retry`);
+  assert.ok((await printAll()).includes(S.phoneFailed));
+  assert.deepEqual((await st.get('/api/admin/phone-print/pending')).body.jobs, []);
+});
+
 // ---------------------------------------------------------------- home delivery with a rider
 const HOME = { name: 'Syed', phone: '9876543210', address: 'Flat 12, Near Clock Tower', lat: 16.7600, lng: 78.0120 };
 const RIDER = { phone: '9123456780', pin: '246813' };

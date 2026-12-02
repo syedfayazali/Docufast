@@ -5,6 +5,7 @@ import { toggleShop, setShopVerified, rotateShopKey, setShopPrices, setShopReten
 import { setStaffPin } from '@/lib/shops/staffPin';
 import { validatePrices } from '@/lib/pricing';
 import { setShopListing } from '@/lib/shops/listing';
+import { setPrintMode } from '@/lib/printing/phone';
 import { api } from '@/lib/api';
 
 async function handler(req, res) {
@@ -19,7 +20,12 @@ async function handler(req, res) {
     try { await deleteShop(id); } catch (e) { console.error('delete shop failed:', e.message); return res.status(500).json({ error: 'Could not delete the shop.' }); }
     return res.status(200).json({ ok: true, deleted: shop.name });
   }
-  const { listing, ownerEmail, active, verified, resetMachine, rotateKey, newStaffPin, staffPin, prices, retentionMinutes } = req.body || {};
+  const { printMode, listing, ownerEmail, active, verified, resetMachine, rotateKey, newStaffPin, staffPin, prices, retentionMinutes } = req.body || {};
+
+  if (printMode !== undefined) {
+    try { return res.status(200).json({ ok: true, printMode: await setPrintMode(id, printMode) }); }
+    catch (e) { return res.status(400).json({ error: e.message }); }
+  }
 
   if (listing) {
     try {

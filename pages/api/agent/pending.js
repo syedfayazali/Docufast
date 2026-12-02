@@ -57,11 +57,12 @@ async function handler(req, res) {
   const printerId = req.headers['x-printer-id'] || null;
   const machineId = req.headers['x-machine-id'] || null;
 
-  let shopId = null;
+  let shopId = null, shopPrintMode = 'pc';
   if (!isLegacyAgentKey(agentKey)) {
     const shop = await getShopByApiKey(agentKey);
     if (!shop) return res.status(401).json({ error: 'Invalid agent key' });
     shopId = shop.id;
+    shopPrintMode = shop.print_mode || 'pc';
 
     // One-shop-key-one-computer enforcement (same as heartbeat.js).
     const bind = await checkAndBindMachine(shopId, machineId, null, getPlan(shop.plan) ? getPlan(shop.plan).maxPrinters : 1);
@@ -79,6 +80,9 @@ async function handler(req, res) {
     // until the cron runs often enough (see README note in .env.example), because
     // the daily cron alone leaves printed files up to a day.
   }
+
+  // Shop prints from its phone (DF Shop app): this PC shows orders but never prints them.
+  if (shopId && shopPrintMode === 'phone') return res.status(200).json({ serverTime: Date.now(), jobs: [], printMode: 'phone' });
 
   // Orders first: a shop PC woken up for a new order gets it straight away.
   let jobs = await listPendingPrintJobs(shopId);
