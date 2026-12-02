@@ -63,6 +63,10 @@ test('shop phone signs up for push alerts; bad tokens refused', async () => {
   const t = await owner.post('/api/owner/push-test');
   assert.equal(t.status, 200, t.text); assert.equal(t.body.sent, 1);
   assert.ok(pushes().some(p => p.token === SHOP_PHONE && p.title === 'DocuFast test alert'));
+  const s2 = await owner.post('/api/owner/push-test', { sample: 2 });
+  assert.equal(s2.status, 200, s2.text); assert.equal(s2.body.sent, 1);
+  assert.ok(pushes().some(p => p.token === SHOP_PHONE && p.channel === 'problems' && /^TEST/.test(p.title)), 'sample alerts are marked TEST and use their own sound');
+  assert.equal((await owner.post('/api/owner/push-test', { sample: 99 })).status, 400);
   const cfg = await actor().get('/api/push-config');
   assert.equal(cfg.status, 200); assert.equal(cfg.body.enabled, false, 'no app key set in tests');
 });
