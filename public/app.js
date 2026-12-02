@@ -139,7 +139,9 @@ loadConfig().then(cfg => {
   if (cfg.prices) prices = cfg.prices;
   if (cfg.shopName) {
     const line = document.getElementById('shopLine');
-    line.textContent = 'Printing at ' + cfg.shopName;
+    line.textContent = '';
+    if (cfg.shopLogo) { const im = document.createElement('img'); im.className = 'shop-logo'; im.src = cfg.shopLogo; im.alt = ''; line.append(im); }
+    const nm = document.createElement('span'); nm.textContent = 'Printing at '; const b0 = document.createElement('b'); b0.textContent = cfg.shopName; nm.append(b0); line.append(nm);
     if (cfg.verified) { const b = document.createElement('span'); b.className = 'vbadge'; b.textContent = '\u2713 Verified DocuFast shop'; b.title = 'The DocuFast team has checked this shop'; line.append(' ', b); }
     if (cfg.printerProblem) { const w = document.createElement('div'); w.className = 'shop-warn'; w.textContent = "This shop's printer is not ready right now. Please try again in a few minutes."; line.append(w); }
   }

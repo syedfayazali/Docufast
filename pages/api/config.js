@@ -1,5 +1,5 @@
 import { privateEnabled } from '@/lib/privateBlob';
-import { resolveShop, getShopPublicStatus } from '@/lib/db';
+import { resolveShop, getShopPublicStatus, shopLogoUrl } from '@/lib/db';
 import { normalizePrices } from '@/lib/pricing';
 import { DELIVERY, TOWN } from '@/lib/nearby';
 
@@ -13,6 +13,7 @@ export default async function handler(req, res) {
     const shop = await resolveShop(typeof req.query.shop === 'string' ? req.query.shop : null);
     out.prices = normalizePrices(shop?.prices);
     out.shopName = shop?.name || null;
+    out.shopLogo = shopLogoUrl(shop);
     const st = await getShopPublicStatus(shop);
     out.verified = st.verified;
     // Doorstep delivery is offered when the shop has set its location.

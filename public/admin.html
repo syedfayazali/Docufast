@@ -1,102 +1,134 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- v2026-12-02a: pay at counter. v2026-12-01c: payouts tab. v2026-12-01b: changed so apps that cached the earlier version (with a frame rule that blanked the desktop app) download it fresh -->
+<!-- v2026-12-02b: new shop portal (mobile-first), logo + name, email/Google sign-in, alert sounds. -->
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DocuFast India — shop dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B2559">
+<title>DocuFast Shop Portal</title>
 <link rel="icon" type="image/png" href="/brand-icon.png">
+<link rel="apple-touch-icon" href="/brand-icon.png">
 <link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/console.css">
+<link rel="stylesheet" href="/portal.css">
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-<style>.sin{display:block;width:100%;margin-top:3px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;font-size:13px;box-sizing:border-box;}</style>
 <style>.ins-card{padding:14px 18px!important;margin-top:12px;overflow:visible!important}.ins-card h4{margin:0 0 12px;font-size:13px;font-weight:700;color:var(--navy-deep)}.ins-card h4 span{font-weight:500;color:var(--slate);margin-left:8px}.bars{display:flex;align-items:flex-end;gap:3px;height:130px}.bars .ibr{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}.bars .ibr i{display:block;width:100%;background:#C9D4E8;border-radius:4px 4px 0 0;min-height:2px}.bars .ibr.top i{background:var(--navy)}.bars .ibr em{font-style:normal;font-size:10px;color:var(--slate);margin-bottom:2px;font-variant-numeric:tabular-nums}.bars.wk .ibr span,.bars.day .ibr span{font-size:10.5px;color:var(--slate);margin-top:4px}.bars.wk{height:150px}.bar-axis{display:flex;gap:3px;margin-top:4px}.bar-axis span{flex:1 1 0;text-align:center;font-size:9.5px;color:var(--slate)}.mixrow{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px}.mixrow .lab{width:150px;flex:0 0 auto;color:var(--slate)}.mixrow .track{flex:1;height:10px;background:#E8EDF5;border-radius:99px;overflow:hidden}.mixrow .track i{display:block;height:100%;background:var(--navy);border-radius:99px}.mixrow .val{width:70px;text-align:right;font-weight:600;color:var(--navy-deep);font-variant-numeric:tabular-nums}.ins-note{font-size:12px;color:var(--slate);margin-top:8px}.up{color:#1F7A4D}.down{color:#B3261E}@media(max-width:560px){.mixrow .lab{width:100px}.bars{gap:2px}}</style>
-<style>.sin[type=date]{width:auto;display:inline-block}.planbar{display:none;margin-top:10px;padding:10px 14px;border-radius:10px;background:#FFF4D6;color:#6B4A00;font-size:13px;font-weight:600;cursor:pointer;flex:0 0 auto}.planbar.bad{background:#FDE8E4;color:#8A2A1B}.tabs{display:flex;gap:6px;margin-top:12px;flex:0 0 auto;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:0 0 auto;white-space:nowrap;border:1px solid var(--rule);background:#fff;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;color:var(--slate);cursor:pointer;}.tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff;}</style>
-<style>.jhold{border:1.5px dashed #F0B48C!important;background:#FFF9F4!important}.jtag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.03em;color:#8A3B12;background:#FFE7D6;border-radius:6px;padding:2px 7px;margin:2px 0}.jtag.cash{color:#7a5600;background:#FFF4D6}.go-btn{background:var(--navy)!important;color:#fff!important;border-color:var(--navy)!important}</style>
 <style>.po-card{padding:14px 18px!important;margin-top:12px}.po-card p{font-size:13px;color:var(--slate);margin:6px 0 0}.po-lbl{font-size:12px;color:var(--slate);font-weight:600}.po-big{font-size:32px;font-weight:800;color:var(--navy-deep);line-height:1.2}.po-sub{font-size:12.5px;color:var(--slate);margin-top:2px}.po-tbl{width:100%;max-width:460px;border-collapse:collapse;font-size:13px;margin:10px 0 6px}.po-tbl td{padding:4px 0;color:var(--slate)}.po-tbl td:last-child{text-align:right;color:var(--navy-deep)}.po-tbl tr.t td{border-top:1px solid var(--rule);font-weight:700;color:var(--navy-deep);padding-top:7px}.po-l{font-size:12px;color:var(--slate)}.po-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--rule);font-size:13px}.po-h:first-child{border-top:0}.po-h code{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--slate)}</style>
 </head>
-<body>
+<body class="sp">
 
-<header class="brand-band">
-  <div class="inner mid">
-    <a href="/" aria-label="DocuFast India"><img class="logo" src="/brand.png" alt="DocuFast India"></a>
-    <span class="badge-soft"><i class="ic" data-ic="store"></i> Shop dashboard</span>
+<!-- ============ SIGN IN ============ -->
+<main class="login" id="loginView">
+  <div class="login-hero">
+    <img class="login-logo" src="/brand.png" alt="DocuFast India">
+    <h1>Shop portal</h1>
+    <p>Orders, payouts and your shop settings, on any phone or computer.</p>
   </div>
-</header>
-
-<div class="page mid">
-  <div class="key-bar">
-    <div class="field">
-      <label for="shopCode">Shop code</label>
-      <input type="text" id="shopCode" autocapitalize="off" autocomplete="username" placeholder="e.g. mehdipatnam">
+  <div class="login-card">
+    <div id="gsiBox" class="gsi-box" style="display:none;">
+      <div id="gsiBtn"></div>
+      <div class="or-sep"><span>or</span></div>
     </div>
-    <div class="field">
-      <label for="shopPin">PIN</label>
-      <input type="password" id="shopPin" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="current-password" placeholder="6-digit PIN from DocuFast India">
+    <div class="seg" id="loginSeg" role="tablist">
+      <button type="button" class="on" data-l="pin"><i class="ic" data-ic="key"></i> Shop code &amp; PIN</button>
+      <button type="button" data-l="email"><i class="ic" data-ic="lock"></i> Email code</button>
     </div>
-    <button class="load-btn" onclick="loadDashboard()"><i class="ic" data-ic="key"></i> Open dashboard</button>
+    <div class="key-bar" id="pinForm">
+      <label class="fld">Shop code
+        <input type="text" id="shopCode" autocapitalize="off" autocomplete="username" placeholder="e.g. sai-xerox">
+      </label>
+      <label class="fld">PIN
+        <input type="password" id="shopPin" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="current-password" placeholder="6-digit PIN">
+      </label>
+      <button class="btn primary block" type="button" onclick="loadDashboard()">Open my shop <i class="ic" data-ic="arrowRight"></i></button>
+    </div>
+    <div id="emailForm" style="display:none;">
+      <label class="fld">Email linked to your shop
+        <input type="email" id="loginEmail" autocomplete="email" placeholder="you@gmail.com">
+      </label>
+      <label class="fld" id="loginCodeWrap" style="display:none;">6-digit code from the email
+        <input type="text" id="loginCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••">
+      </label>
+      <button class="btn primary block" type="button" id="emailBtn">Send me a code</button>
+      <p class="hint">First time? Sign in with your shop code and PIN, then add your email in <b>Settings → Sign-in</b>.</p>
+    </div>
+    <div id="statusMsg" class="alert err" role="alert"></div>
+    <div id="loader" style="display:none;" class="loading-line"><span></span> Opening your shop…</div>
   </div>
-  <div id="statusMsg"></div>
-  <div id="loader" style="display:none;">Loading…</div>
+  <p class="login-foot">Need help? Call DocuFast India support.</p>
+</main>
 
-  <div id="content">
-    <div class="shop-name-banner">
-      <span id="shopName">Your shop</span>
-      <span style="display:flex;gap:8px;align-items:center;"><button class="link-btn" type="button" onclick="location.reload()">Switch shop</button><span class="printer-badge" id="printerBadge"><i></i><span>Printer</span></span><span class="badge" id="shopBadge">Active</span></span>
+<!-- ============ APP ============ -->
+<div id="content" class="shell">
+  <header class="appbar">
+    <div class="who">
+      <span class="avatar" id="shopAvatar"><img id="shopLogoImg" alt="" hidden><b id="shopInitials">S</b></span>
+      <div class="who-txt">
+        <div class="shop-title" id="shopName">Your shop</div>
+        <div class="chips"><span class="printer-badge" id="printerBadge"><i></i><span>Printer</span></span><span class="badge" id="shopBadge">Active</span></div>
+      </div>
     </div>
-
-    <div class="tabs" id="viewTabs">
-      <button type="button" class="on" data-view="orders">Orders</button>
-      <button type="button" data-view="insights">Insights</button>
-      <button type="button" data-view="reviews">Reviews</button>
-      <button type="button" data-view="payouts">Payouts</button>
-      <button type="button" data-view="settings">Plan &amp; settings</button>
+    <div class="bar-actions">
+      <button class="icon-btn" id="soundBtn" type="button" aria-label="Sound"></button>
+      <button class="icon-btn" id="signOutBtn" type="button" aria-label="Sign out" title="Sign out"><i class="ic" data-ic="logout"></i></button>
     </div>
+  </header>
 
+  <nav class="tabs" id="viewTabs" aria-label="Sections">
+    <button type="button" class="on" data-view="orders"><i class="ic" data-ic="printer"></i><span>Orders</span><em class="dot" id="navDot"></em></button>
+    <button type="button" data-view="insights"><i class="ic" data-ic="chart"></i><span>Insights</span></button>
+    <button type="button" data-view="reviews"><i class="ic" data-ic="user"></i><span>Reviews</span></button>
+    <button type="button" data-view="payouts"><i class="ic" data-ic="receipt"></i><span>Payouts</span></button>
+    <button type="button" data-view="settings"><i class="ic" data-ic="store"></i><span>Settings</span></button>
+  </nav>
+
+  <main class="views">
     <div class="planbar" id="planBar" role="button" tabindex="0"></div>
+    <div class="toast" id="newBanner" role="status"></div>
 
-    <div id="viewOrders">
-    <div class="newjob-banner" id="newBanner"><i class="ic" data-ic="bell"></i> New paid order!</div>
+    <!-- ORDERS -->
+    <section id="viewOrders" class="view">
+      <div class="kpis">
+        <div class="kpi k1"><i class="ic" data-ic="receipt"></i><div><div class="num" id="kpiJobs">0</div><div class="lbl">Orders today</div></div></div>
+        <div class="kpi k2"><i class="ic" data-ic="file"></i><div><div class="num" id="kpiPages">0</div><div class="lbl">Pages printed</div></div></div>
+        <div class="kpi k3"><i class="ic" data-ic="tag"></i><div><div class="num" id="kpiRevenue">₹0</div><div class="lbl">Collected today</div></div></div>
+        <div class="kpi k4"><i class="ic" data-ic="printer"></i><div><div class="num" id="kpiPending">0</div><div class="lbl">Waiting to print</div></div></div>
+      </div>
 
-    <div class="today-row">
-      <div class="kpi"><div class="num" id="kpiJobs">0</div><div class="lbl">Orders today</div></div>
-      <div class="kpi"><div class="num" id="kpiPages">0</div><div class="lbl">Pages printed today</div></div>
-      <div class="kpi"><div class="num" id="kpiRevenue">₹0</div><div class="lbl">Collected today</div></div>
-      <div class="kpi"><div class="num" id="kpiPending">0</div><div class="lbl">Waiting to print</div></div>
-    </div>
+      <form id="handForm" class="counter-box">
+        <div class="cb-head"><i class="ic" data-ic="store"></i><div><b>Customer at the counter?</b><small>Type the code from their phone. Pay-at-counter orders print now; printed orders are handed over.</small></div></div>
+        <div class="cb-row">
+          <input id="handCode" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="ORDER CODE" aria-label="Order code">
+          <button class="btn primary" type="submit">Print / hand over</button>
+        </div>
+        <span id="handMsg" class="cb-msg"></span>
+      </form>
 
-    <form id="handForm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:#fff;">
-      <b style="font-size:13px;color:var(--navy-deep);">Customer at the counter?</b>
-      <input id="handCode" class="sin" style="flex:1;min-width:140px;max-width:220px;margin:0;font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.06em;" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="Enter their code">
-      <button class="retry-btn" type="submit">Print / hand over</button>
-      <span id="handMsg" style="font-size:12.5px;"></span>
-    </form>
-    <div style="display:flex;justify-content:flex-end;margin-top:10px;">
-      <button class="snd-btn" id="soundBtn" type="button"><i class="ic" data-ic="bell"></i> Sound on</button>
-    </div>
+      <div class="seg board-seg" id="boardSeg">
+        <button type="button" class="on" data-col="queue"><span>To print</span><b id="segQueue">0</b></button>
+        <button type="button" data-col="failed"><span>Attention</span><b id="segFailed">0</b></button>
+        <button type="button" data-col="printed"><span>Printed</span><b id="segPrinted">0</b></button>
+      </div>
+      <div class="board" id="board" data-show="queue">
+        <div class="col c-queue"><h4><i class="ic" data-ic="printer"></i><span>To print</span><b id="cntQueue">0</b></h4><div id="colQueue"></div></div>
+        <div class="col c-failed"><h4><i class="ic" data-ic="bell"></i><span>Needs attention</span><b id="cntFailed">0</b></h4><div id="colFailed"></div></div>
+        <div class="col c-printed"><h4><i class="ic" data-ic="check"></i><span>Printed</span><b id="cntPrinted">0</b></h4><div id="colPrinted"></div></div>
+      </div>
+      <p class="shop-note">Updates live as orders arrive. <a href="/" id="custLink" target="_blank" rel="noopener">Open customer page</a></p>
+    </section>
 
-    <div class="board">
-      <div class="col"><h4><span>To print</span><b id="cntQueue">0</b></h4><div id="colQueue"></div></div>
-      <div class="col"><h4><span>Needs attention</span><b id="cntFailed">0</b></h4><div id="colFailed"></div></div>
-      <div class="col"><h4><span>Printed</span><b id="cntPrinted">0</b></h4><div id="colPrinted"></div></div>
-    </div>
-
-    <p class="shop-note">
-      Updates live as orders arrive.
-      <a class="nav-link" href="/" style="margin-left:8px;">Customer upload page</a>
-    </p>
-    </div>
-
-    <div id="viewReviews" style="display:none;">
-      <p class="shop-note" style="margin-top:12px;">Reviews come only from customers who paid through DocuFast. You can reply; you cannot edit or remove a review.</p>
-      <div id="revSummary" style="font-size:14px;font-weight:600;color:var(--navy-deep);margin-top:8px;"></div>
+    <!-- REVIEWS -->
+    <section id="viewReviews" class="view" style="display:none;">
+      <div class="view-head"><h2>Reviews</h2><p>Only customers who paid through DocuFast can review. You can reply; you cannot edit or remove a review.</p></div>
+      <div id="revSummary" class="rev-summary"></div>
       <div id="revList"></div>
-    </div>
+    </section>
 
-    <div id="viewPayouts" style="display:none;">
+    <!-- PAYOUTS -->
+    <section id="viewPayouts" class="view" style="display:none;">
+      <div class="view-head"><h2>Payouts</h2><p>What DocuFast owes you for online orders, paid every Sunday by UPI.</p></div>
       <div class="card po-card" id="poOff" style="display:none;"><b>Payouts are not switched on for your shop.</b><p>Customers pay your shop directly. If you join DocuFast online payments, your weekly payouts and every UPI reference will show here.</p></div>
       <div id="poOn" style="display:none;">
-        <div class="card po-card">
+        <div class="card po-card po-hero">
           <div class="po-lbl">Next payout</div>
           <div class="po-big" id="poDue">₹0</div>
           <div class="po-sub" id="poWhen"></div>
@@ -105,107 +137,141 @@
         </div>
         <div class="card po-card">
           <b>Where should we pay you?</b>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px;">
+          <div class="grid2">
             <label class="po-l">UPI ID<input id="poUpi" class="sin" autocapitalize="off" autocomplete="off" placeholder="9876543210@ybl"></label>
             <label class="po-l">Name on the account<input id="poName" class="sin" placeholder="As shown in your UPI app"></label>
           </div>
-          <button class="retry-btn" id="poSave" type="button" style="margin-top:10px;">Save UPI ID</button>
-          <span class="msg" id="poMsg" style="font-size:12px;margin-left:8px;"></span>
+          <button class="btn" id="poSave" type="button" style="margin-top:10px;">Save UPI ID</button>
+          <span class="msg" id="poMsg"></span>
         </div>
         <div class="card po-card">
           <b>Payments received</b>
           <div id="poHist"></div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div id="viewInsights" style="display:none;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
-        <div style="font-size:14px;font-weight:700;color:var(--navy-deep);">How your shop is doing</div>
-        <select id="insDays" class="sin" style="width:auto;margin:0;"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
-      </div>
+    <!-- INSIGHTS -->
+    <section id="viewInsights" class="view" style="display:none;">
+      <div class="view-head row"><div><h2>Insights</h2><p>How your shop is doing.</p></div>
+        <select id="insDays" class="sin" style="width:auto;margin:0;"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></div>
       <div class="kpi-grid" id="insKpis"></div>
       <div class="card ins-card"><h4>Busiest hours <span id="insPeakNote"></span></h4><div class="bars" id="insHours"></div><div class="bar-axis" id="insHoursAxis"></div></div>
       <div class="card ins-card"><h4>Busiest days of the week</h4><div class="bars wk" id="insWeek"></div></div>
       <div class="card ins-card"><h4>Orders each day</h4><div class="bars day" id="insDaily"></div><div class="ins-note" id="insDailyNote"></div></div>
       <div class="card ins-card"><h4>What customers print</h4><div id="insMix"></div></div>
       <p class="shop-note" id="insEmpty" style="display:none;">No orders in this period yet. Once customers start ordering, your busy hours and trends appear here.</p>
-    </div>
+    </section>
 
-    <div id="viewSettings" style="display:none;">
-    <div class="card" id="planCard" style="display:none;padding:14px 18px;margin-top:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-        <div><div style="font-weight:700;color:var(--navy-deep);" id="planTitle"></div><div style="font-size:13px;color:var(--slate);margin-top:2px;" id="planInfo"></div></div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <select id="planPick" style="padding:8px 10px;border:1px solid var(--rule);border-radius:8px;font-size:13px;"></select>
-          <button class="retry-btn" id="payMonthly" type="button"></button>
-          <button class="retry-btn" id="payYearly" type="button"></button>
-          <button class="link-btn" id="payOnce" type="button" style="font-size:12px;">Pay once instead</button>
+    <!-- SETTINGS -->
+    <section id="viewSettings" class="view" style="display:none;">
+      <div class="view-head"><h2>Settings</h2><p>Your shop, prices, sign-in and alerts.</p></div>
+
+      <div class="card set-card" id="planCard" style="display:none;">
+        <div class="set-h"><i class="ic" data-ic="shield"></i><div><b id="planTitle"></b><small id="planInfo"></small></div></div>
+        <div class="row-wrap">
+          <select id="planPick" class="sin" style="width:auto;margin:0;"></select>
+          <button class="btn primary" id="payMonthly" type="button"></button>
+          <button class="btn" id="payYearly" type="button"></button>
+          <button class="link-btn" id="payOnce" type="button">Pay once instead</button>
         </div>
+        <div class="msg" id="planMsg"></div>
       </div>
-      <div class="msg" id="planMsg" style="font-size:12px;margin-top:8px;"></div>
-    </div>
 
-    <div class="card" style="padding:14px 20px;margin-top:12px;"><div style="font-size:14px;font-weight:700;color:var(--navy-deep);">Shop photos</div><div id="shopPhotosBox"></div></div>
-    <div class="card" id="settingsCard" style="padding:0;margin-top:12px;"><div style="padding:14px 20px 0;font-size:14px;font-weight:700;color:var(--navy-deep);">Shop settings</div>
-      <div style="padding:4px 20px 18px;">
-        <div style="font-size:13px;font-weight:600;margin:6px 0;">Your prices (₹ per page)</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">
-          <label style="font-size:12px;color:var(--slate);">Black &amp; white<input id="sBw" inputmode="decimal" class="sin"></label>
-          <label style="font-size:12px;color:var(--slate);">Colour<input id="sColor" inputmode="decimal" class="sin"></label>
-          <label style="font-size:12px;color:var(--slate);">B&amp;W double-sided<input id="sDuplexBw" inputmode="decimal" class="sin" placeholder="same"></label>
-          <label style="font-size:12px;color:var(--slate);">Colour double-sided<input id="sDuplexColor" inputmode="decimal" class="sin" placeholder="same"></label>
-        </div>
-        <button class="retry-btn" id="savePrices" type="button" style="margin-top:10px;">Save prices</button>
-        <div style="font-size:13px;font-weight:600;margin:18px 0 6px;">Pay at counter</div>
-        <label style="display:flex;gap:8px;align-items:center;font-size:13px;"><input type="checkbox" id="sCounterOn"> Let customers order online and pay at your counter</label>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:6px;">
-          <label style="font-size:12px;color:var(--slate);">Biggest order allowed (₹)<input id="sCounterMax" inputmode="decimal" class="sin" placeholder="200"></label>
-          <label style="font-size:12px;color:var(--slate);">Print straight away if under (₹, 0 = off)<input id="sCounterAuto" inputmode="decimal" class="sin" placeholder="0"></label>
-        </div>
-        <div style="font-size:12px;color:var(--slate);margin-top:4px;">These orders wait until the customer gives you the code, so nothing is wasted if they don't come. Unclaimed orders are cancelled after 24 hours.</div>
-        <button class="retry-btn" id="saveCounter" type="button" style="margin-top:8px;">Save</button>
-        <div style="font-size:13px;font-weight:600;margin:18px 0 6px;">Keep printed files for reprint</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input id="sRetention" inputmode="numeric" class="sin" style="max-width:110px;" placeholder="30"> <span style="font-size:12px;color:var(--slate);">minutes (5 to 1440), then the file is deleted</span> <button class="retry-btn" id="saveRetention" type="button">Save</button></div>
-        <div style="font-size:13px;font-weight:600;margin:18px 0 6px;">Print agent (the app on your shop PC)</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input id="sKey" readonly class="sin" style="flex:1;min-width:220px;font-family:'JetBrains Mono',monospace;" value="" placeholder="Tap Show to see your printer key"> <button class="retry-btn" id="showKey" type="button">Show</button> <a class="retry-btn" style="text-decoration:none;" target="_blank" rel="noopener" href="https://github.com/syedfayazali/Docufast-Desktop/releases/latest">Download app</a></div>
-        <div style="font-size:12px;color:var(--slate);margin-top:4px;">Paste this key into the app once. Keep it private.</div>
-        <div style="font-size:13px;font-weight:600;margin:18px 0 6px;">Change your staff PIN</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input id="sNewPin" type="password" inputmode="numeric" maxlength="6" class="sin" style="max-width:130px;" placeholder="New 6-digit PIN"> <button class="retry-btn" id="savePin" type="button">Change PIN</button></div>
-        <div style="font-size:13px;font-weight:600;margin:18px 0 6px;">Download your orders (Excel / CSV)</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input id="expFrom" type="date" class="sin"> <input id="expTo" type="date" class="sin"> <button class="retry-btn" id="expBtn" type="button">Download</button></div>
-        <div class="msg" id="setMsg" style="font-size:12px;margin-top:10px;"></div>
-      </div></div>
-
-    <details class="card" id="shopLinkCard" style="display:none; padding:0;margin-top:12px;" open><summary style="cursor:pointer;padding:12px 18px;font-size:13px;font-weight:600;color:var(--navy-deep);">Your customer link &amp; QR code</summary><div style="padding:0 20px 18px;">
-      <div style="font-size:13px;color:var(--navy-deep);font-weight:600;margin-bottom:12px;">
-        Your customer link &amp; QR code <span style="font-weight:400;color:var(--slate);">— unique to your shop</span>
-      </div>
-      <div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;">
-        <div style="text-align:center;">
-          <img id="shopQrImg" alt="Your shop's QR code" width="140" height="140"
-            style="display:block;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:8px;">
-          <a id="downloadQrBtn" class="retry-btn" download="docufast-qr.png"
-            style="display:inline-block;margin-top:8px;text-decoration:none;">Download QR</a>
-        </div>
-        <div style="flex:1;min-width:220px;">
-          <div style="display:flex;gap:10px;align-items:center;">
-            <input id="shopLinkInput" readonly
-              style="flex:1;padding:10px 12px;border:1px solid var(--rule);border-radius:6px;font-size:13px;font-family:'JetBrains Mono',monospace;color:var(--navy-deep);background:#f8f9fb;">
-            <button class="retry-btn" id="copyLinkBtn" onclick="copyShopLink()">Copy</button>
+      <div class="card set-card">
+        <div class="set-h"><i class="ic" data-ic="store"></i><div><b>Shop profile</b><small>Customers see this name and logo on the print page, order tracking and in the DocuFast app.</small></div></div>
+        <div class="profile-row">
+          <label class="logo-pick" id="logoPick" title="Change logo">
+            <img id="logoPreview" alt="" hidden><span id="logoEmpty"><i class="ic" data-ic="camera"></i>Add logo</span>
+            <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
+          </label>
+          <div class="profile-fields">
+            <label class="fld">Shop name<input id="pName" class="sin" maxlength="50" placeholder="Your shop name"></label>
+            <div class="row-wrap"><button class="btn primary" id="saveName" type="button">Save name</button><button class="link-btn" id="removeLogo" type="button" hidden>Remove logo</button></div>
           </div>
-          <p style="font-size:12px;color:var(--slate);margin-top:10px;">
-            Put this QR code on your counter, window, or a printed poster.
-            Every scan is tagged to your shop, so jobs land only in your queue.
-            Want a full printable poster instead of just the code?
-            <a class="nav-link" id="posterLink" href="#" target="_blank">Open your poster page →</a>
-          </p>
+        </div>
+        <div class="msg" id="profileMsg"></div>
+      </div>
+
+      <div class="card set-card">
+        <div class="set-h"><i class="ic" data-ic="bell"></i><div><b>Alerts</b><small>A different sound and colour for each kind of order.</small></div></div>
+        <div class="alert-legend">
+          <div class="al al-new"><i class="ic" data-ic="printer"></i><span><b>New paid order</b><small>Bright chime</small></span><button class="link-btn" type="button" data-test="new">Play</button></div>
+          <div class="al al-hold"><i class="ic" data-ic="store"></i><span><b>Pay-at-counter order</b><small>Two soft knocks</small></span><button class="link-btn" type="button" data-test="hold">Play</button></div>
+          <div class="al al-fail"><i class="ic" data-ic="bell"></i><span><b>Print problem</b><small>Falling warning tone</small></span><button class="link-btn" type="button" data-test="fail">Play</button></div>
+        </div>
+        <div class="row-wrap" style="margin-top:10px;">
+          <label class="tgl"><input type="checkbox" id="sSound"><span></span> Sounds</label>
+          <label class="tgl"><input type="checkbox" id="sVibrate"><span></span> Vibrate (phones)</label>
+          <button class="btn" id="notifBtn" type="button"><i class="ic" data-ic="bell"></i> Show alerts when this tab is in the background</button>
         </div>
       </div>
-    </div></details>
 
-    </div>
-  </div>
+      <div class="card set-card">
+        <div class="set-h"><i class="ic" data-ic="lock"></i><div><b>Sign-in</b><small>Emails that can open this shop without the PIN, by email code<span id="gsiNote"> or Google</span>.</small></div></div>
+        <div id="emailList" class="email-list"></div>
+        <div class="row-wrap">
+          <input id="linkEmail" type="email" class="sin" style="flex:1;min-width:200px;margin:0;" placeholder="owner@gmail.com">
+          <input id="linkCode" class="sin" style="width:120px;margin:0;display:none;" inputmode="numeric" maxlength="6" placeholder="Code">
+          <button class="btn" id="linkBtn" type="button">Send code</button>
+        </div>
+        <div class="msg" id="linkMsg"></div>
+      </div>
+
+      <div class="card set-card" id="settingsCard">
+        <div class="set-h"><i class="ic" data-ic="tag"></i><div><b>Prices</b><small>₹ per page. Customers see these before paying.</small></div></div>
+        <div class="grid4">
+          <label class="fld">Black &amp; white<input id="sBw" inputmode="decimal" class="sin"></label>
+          <label class="fld">Colour<input id="sColor" inputmode="decimal" class="sin"></label>
+          <label class="fld">B&amp;W double-sided<input id="sDuplexBw" inputmode="decimal" class="sin" placeholder="same"></label>
+          <label class="fld">Colour double-sided<input id="sDuplexColor" inputmode="decimal" class="sin" placeholder="same"></label>
+        </div>
+        <button class="btn primary" id="savePrices" type="button">Save prices</button>
+
+        <div class="sub-h">Pay at counter</div>
+        <label class="tgl"><input type="checkbox" id="sCounterOn"><span></span> Let customers order online and pay at your counter</label>
+        <div class="grid2">
+          <label class="fld">Biggest order allowed (₹)<input id="sCounterMax" inputmode="decimal" class="sin" placeholder="200"></label>
+          <label class="fld">Print straight away if under (₹, 0 = off)<input id="sCounterAuto" inputmode="decimal" class="sin" placeholder="0"></label>
+        </div>
+        <p class="hint">These orders wait until the customer gives you the code, so nothing is wasted if they don't come. Unclaimed orders are cancelled after 24 hours.</p>
+        <button class="btn" id="saveCounter" type="button">Save</button>
+
+        <div class="sub-h">Keep printed files for reprint</div>
+        <div class="row-wrap"><input id="sRetention" inputmode="numeric" class="sin" style="max-width:110px;margin:0;" placeholder="30"><span class="hint" style="margin:0;">minutes (5 to 1440), then the file is deleted</span><button class="btn" id="saveRetention" type="button">Save</button></div>
+
+        <div class="sub-h">Print agent (the app on your shop PC)</div>
+        <div class="row-wrap"><input id="sKey" readonly class="sin mono" style="flex:1;min-width:200px;margin:0;" value="" placeholder="Tap Show to see your printer key"><button class="btn" id="showKey" type="button">Show</button><a class="btn" target="_blank" rel="noopener" href="https://github.com/syedfayazali/Docufast-Desktop/releases/latest"><i class="ic" data-ic="download"></i> Get the app</a></div>
+        <p class="hint">Paste this key into the app once. Keep it private.</p>
+
+        <div class="sub-h">Change your staff PIN</div>
+        <div class="row-wrap"><input id="sNewPin" type="password" inputmode="numeric" maxlength="6" class="sin" style="max-width:150px;margin:0;" placeholder="New 6-digit PIN"><button class="btn" id="savePin" type="button">Change PIN</button></div>
+
+        <div class="sub-h">Download your orders (Excel / CSV)</div>
+        <div class="row-wrap"><input id="expFrom" type="date" class="sin" style="margin:0;"><input id="expTo" type="date" class="sin" style="margin:0;"><button class="btn" id="expBtn" type="button"><i class="ic" data-ic="download"></i> Download</button></div>
+        <div class="msg" id="setMsg"></div>
+      </div>
+
+      <div class="card set-card">
+        <div class="set-h"><i class="ic" data-ic="image"></i><div><b>Shop photos</b><small>Shop front, counter, printer.</small></div></div>
+        <div id="shopPhotosBox"></div>
+      </div>
+
+      <div class="card set-card" id="shopLinkCard" style="display:none;">
+        <div class="set-h"><i class="ic" data-ic="qr"></i><div><b>Your customer link &amp; QR code</b><small>Unique to your shop. Every scan lands in your queue.</small></div></div>
+        <div class="qr-row">
+          <div class="qr-box">
+            <img id="shopQrImg" alt="Your shop's QR code" width="150" height="150">
+            <a id="downloadQrBtn" class="btn" download="docufast-qr.png"><i class="ic" data-ic="download"></i> Download QR</a>
+          </div>
+          <div style="flex:1;min-width:220px;">
+            <div class="row-wrap"><input id="shopLinkInput" readonly class="sin mono" style="flex:1;margin:0;"><button class="btn" id="copyLinkBtn" type="button" onclick="copyShopLink()"><i class="ic" data-ic="copy"></i> Copy</button></div>
+            <p class="hint">Put this QR code on your counter, window or a poster. <a id="posterLink" href="#" target="_blank">Open your printable poster →</a></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
 </div>
 
 <script src="/ui.js"></script>

@@ -306,3 +306,7 @@ button.primary.filling.indet::before{background:repeating-linear-gradient(-45deg
 .status-pill.hold{background:#FFF1E8;color:#8A3B12}
 .counter-ticket{margin:12px 0;padding:12px 14px;border-radius:12px;background:#FFF6EE;border:1px dashed #F0B48C;color:#6E2F0E;font-size:14px;line-height:1.55}
 .counter-ticket b{display:block;font-size:16px;margin-bottom:2px}
+
+.shop-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}.shop-line b{color:var(--navy-deep,#0A2E6E);font-weight:700}
+.shop-logo{width:34px;height:34px;border-radius:9px;object-fit:cover;border:1px solid var(--rule,#E3E7EF);background:#fff;flex:0 0 auto}
+.status-logo{display:block;width:56px;height:56px;border-radius:14px;object-fit:cover;margin:0 auto 8px;border:1px solid #E3E7EF;background:#fff}

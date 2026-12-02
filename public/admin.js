@@ -16,37 +16,44 @@ const IN_APP = new URLSearchParams(location.search).get('app') === '1';
 if (IN_APP) {
   document.documentElement.classList.add('in-app');
   const st = document.createElement('style');
-  st.textContent = '.in-app header, .in-app .key-bar{display:none!important}';
+  st.textContent = '.in-app .login{display:none!important}';
   document.head.appendChild(st);
 }
+// Email-code / Google sign-in gives a session bound to this browser (a random id kept here).
+const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+function machineId() { let m = ls.get('df_portal_mid'); if (!m) { m = 'web-' + Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => b.toString(16).padStart(2, '0')).join(''); ls.set('df_portal_mid', m); } return m; }
+let session = ls.get('df_portal_token');
 function authHeaders() {
   if (IN_APP) return {};
+  if (session) return { Authorization: 'Bearer ' + session, 'x-machine-id': machineId() };
   return { 'x-staff-slug': codeInput.value.trim().toLowerCase(), 'x-staff-pin': pinInput.value.trim() };
 }
 
-async function loadDashboard() {
+async function loadDashboard(viaSession) {
   const slug = codeInput.value.trim();
-  if (!IN_APP && (!slug || !pinInput.value.trim())) { showError('Enter your shop code and PIN.'); return; }
-  if (!IN_APP) { try { localStorage.setItem('df_shop_code', slug); } catch {} }
+  if (!viaSession) session = null;
+  if (!IN_APP && !session && (!slug || !pinInput.value.trim())) { showError('Enter your shop code and PIN.'); return; }
+  if (!IN_APP && !session) ls.set('df_shop_code', slug);
   clearError();
 
-  document.getElementById('loader').style.display = 'block';
-  document.getElementById('content').style.display = 'none';
+  document.getElementById('loader').style.display = 'flex';
 
   const res = await fetch('/api/admin/jobs', { headers: authHeaders() });
   if (!res.ok) {
     document.getElementById('loader').style.display = 'none';
     const d = await res.json().catch(() => ({}));
+    if (session) { session = null; ls.set('df_portal_token', null); }
+    if (viaSession === 'auto') return;   // saved sign-in expired: just show the sign-in screen
     showError(d.error || 'Could not sign in — check your shop code and PIN.');
     return;
   }
 
   await refresh();
-  loadPlan(); loadSettings();
+  loadPlan(); loadSettings(); loadProfile();
 
   document.getElementById('loader').style.display = 'none';
-  document.getElementById('content').style.display = 'block';
-  document.body.classList.add('board-app');   // fixed shell: only the columns scroll
+  document.body.classList.add('signed-in');
+  window.dfIcons && window.dfIcons(document.body);
 
   // Live updates: the server pings this page when an order changes. We only
   // poll (every 10 s) while the live connection is down.
@@ -194,6 +201,7 @@ async function refresh() {
     // Shop name
     if (data.shopName) {
       document.getElementById('shopName').textContent = data.shopName;
+      paintAvatar(data.shopName, null);
     }
 
     // Shop link + QR (only shown for shop-scoped views, not the owner-key view)
@@ -203,7 +211,8 @@ async function refresh() {
 
       // Shop-specific QR — encodes this shop's own link, so scans route
       // straight to their queue instead of the unrouted shared link.
-      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(link)}`;
+      document.getElementById('custLink').href = link;
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(link)}`;
       const qrImg = document.getElementById('shopQrImg');
       if (qrImg.dataset.u !== qrUrl) { qrImg.dataset.u = qrUrl; qrImg.src = qrUrl; }   // set once, not on every refresh
 
@@ -245,47 +254,87 @@ async function refresh() {
 // ---- queue board ----
 const seenPaid = new Set();
 let firstLoad = true;
-let soundOn = true;
-try { soundOn = localStorage.getItem('df_sound') !== 'off'; } catch {}
+let soundOn = ls.get('df_sound') !== 'off';
+let vibrateOn = ls.get('df_vibrate') !== 'off';
 const soundBtn = document.getElementById('soundBtn');
-function paintSoundBtn() { soundBtn.innerHTML = (soundOn ? window.dfIcon('bell') + ' Sound on' : window.dfIcon('bellOff') + ' Sound off'); window.dfIcons && window.dfIcons(soundBtn); }
+function paintSoundBtn() {
+  soundBtn.innerHTML = window.dfIcon(soundOn ? 'bell' : 'bellOff'); soundBtn.classList.toggle('muted', !soundOn);
+  soundBtn.title = soundOn ? 'Sounds on (tap to mute)' : 'Sounds off (tap to turn on)';
+  window.dfIcons && window.dfIcons(soundBtn);
+  const a = document.getElementById('sSound'); if (a) a.checked = soundOn;
+}
+function setSound(on) { soundOn = on; ls.set('df_sound', on ? 'on' : 'off'); paintSoundBtn(); if (on) alertSound('new'); }
 paintSoundBtn();
-soundBtn.addEventListener('click', () => {
-  soundOn = !soundOn; paintSoundBtn();
-  try { localStorage.setItem('df_sound', soundOn ? 'on' : 'off'); } catch {}
-  if (soundOn) beep();
-});
+soundBtn.addEventListener('click', () => setSound(!soundOn));
 
 let audioCtx = null;
-function beep() {
+// tones: [frequency Hz, start s, length s, type]
+const SOUNDS = {
+  new:  [[784, 0, .14, 'sine'], [1047, .15, .14, 'sine'], [1319, .30, .26, 'sine']],          // bright rising chime
+  hold: [[392, 0, .10, 'triangle'], [392, .22, .10, 'triangle'], [523, .44, .18, 'triangle']], // two soft knocks + note
+  fail: [[880, 0, .22, 'square'], [622, .24, .22, 'square'], [440, .48, .34, 'square']],       // falling warning
+};
+const VIBES = { new: [120, 60, 120], hold: [80, 80, 80, 80, 200], fail: [400, 100, 400] };
+function alertSound(kind) {
+  if (vibrateOn && navigator.vibrate) { try { navigator.vibrate(VIBES[kind] || 120); } catch {} }
+  if (!soundOn) return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    [880, 1175].forEach((f, i) => {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    (SOUNDS[kind] || SOUNDS.new).forEach(([f, at, len, type]) => {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.frequency.value = f; o.type = 'sine';
+      o.frequency.value = f; o.type = type;
       o.connect(g); g.connect(audioCtx.destination);
-      const t0 = audioCtx.currentTime + i * 0.18;
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
-      o.start(t0); o.stop(t0 + 0.18);
+      const t0 = audioCtx.currentTime + at, peak = type === 'square' ? 0.12 : 0.32;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+      o.start(t0); o.stop(t0 + len + 0.02);
     });
-  } catch { /* audio unavailable — the flash still shows */ }
+  } catch { /* audio unavailable — the banner still shows */ }
 }
+function beep() { alertSound('new'); }
+// Browsers only allow sound after a tap: unlock audio on the first touch.
+document.addEventListener('pointerdown', () => { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {} }, { once: true });
 
-// A job is "new" the first time we see it paid after the page has loaded.
+// Alerts: the first time we see an order in a state after the page loaded —
+// newly paid (blue chime), newly waiting at the counter (orange knocks), newly failed (red warning).
+const seenHold = new Set(), seenFail = new Set();
+const ALERT = {
+  new:  { icon: 'printer', title: n => 'New paid order' + (n > 1 ? 's' : ''), sub: 'Printing automatically' },
+  hold: { icon: 'store', title: n => 'Pay-at-counter order' + (n > 1 ? 's' : ''), sub: 'Prints when the customer gives the code' },
+  fail: { icon: 'bell', title: () => 'Print problem', sub: 'Check the printer, then tap Retry print' },
+};
+let toastTimer = null;
+function showAlert(kind, codes) {
+  const a = ALERT[kind], b = document.getElementById('newBanner');
+  b.className = 'toast t-' + kind;
+  b.innerHTML = `<span class="tic">${window.dfIcon(a.icon)}</span><span><span class="tt"></span><small></small></span>`;
+  b.querySelector('.tt').textContent = a.title(codes.length) + ': ' + codes.join(', ');
+  b.querySelector('small').textContent = a.sub;
+  window.dfIcons && window.dfIcons(b);
+  void b.offsetWidth; b.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => b.classList.remove('show'), 7000);
+  alertSound(kind);
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    try { new Notification(a.title(codes.length), { body: codes.join(', ') + ' — ' + a.sub, icon: '/brand-icon.png', tag: 'df-' + kind }); } catch {}
+  }
+  const old = document.title.replace(/^\(\d+\) /, ''); document.title = '(' + codes.length + ') ' + old;
+  setTimeout(() => { document.title = old; }, 9000);
+}
 function notifyNewPaid(jobs) {
-  const fresh = [];
+  const fresh = { new: [], hold: [], fail: [] };
   jobs.forEach(j => {
-    if (j.status === 'paid' && !seenPaid.has(j.code)) { seenPaid.add(j.code); fresh.push(j.code); }
+    if (j.status === 'paid' && !seenPaid.has(j.code)) { seenPaid.add(j.code); fresh.new.push(j.code); }
+    if (j.status === 'on_hold' && !seenHold.has(j.code)) { seenHold.add(j.code); fresh.hold.push(j.code); }
+    if (j.status === 'paid' && j.printError && !seenFail.has(j.code)) { seenFail.add(j.code); fresh.fail.push(j.code); }
   });
+  document.getElementById('navDot').classList.toggle('show', jobs.some(j => j.status === 'on_hold' || (j.status === 'paid' && j.printError)));
   if (firstLoad) { firstLoad = false; return; }
-  if (!fresh.length) return;
-  const b = document.getElementById('newBanner');
-  b.innerHTML = window.dfIcon('bell') + ' '; b.appendChild(document.createTextNode('New paid order' + (fresh.length > 1 ? 's' : '') + ': ' + fresh.join(', '))); window.dfIcons && window.dfIcons(b);
-  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
-  newCodes = new Set(fresh);
-  if (soundOn) beep();
-  const old = document.title; document.title = '(New) order — DocuFast';
-  setTimeout(() => { document.title = old; b.classList.remove('show'); }, 8000);
+  fresh.new = fresh.new.filter(c => !fresh.fail.includes(c));
+  newCodes = new Set([...fresh.new, ...fresh.hold]);
+  // most urgent first; one sound per refresh
+  if (fresh.fail.length) showAlert('fail', fresh.fail);
+  else if (fresh.new.length) showAlert('new', fresh.new);
+  else if (fresh.hold.length) showAlert('hold', fresh.hold);
 }
 let newCodes = new Set();
 
@@ -353,6 +402,9 @@ function renderBoard(jobs) {
     }
     list.forEach(j => body.appendChild(jobCard(j, k)));
   });
+  document.getElementById('segQueue').textContent = cols.queue.length + cols.hold.length;
+  document.getElementById('segFailed').textContent = cols.failed.length;
+  document.getElementById('segPrinted').textContent = cols.printed.length;
   newCodes = new Set();
 }
 
@@ -419,7 +471,8 @@ document.getElementById('viewTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-view]'); if (!b) return;
   document.querySelectorAll('#viewTabs button').forEach(x => x.classList.toggle('on', x === b));
   const v = b.dataset.view;
-  document.getElementById('viewOrders').style.display = v === 'orders' ? 'flex' : 'none';
+  document.getElementById('viewOrders').style.display = v === 'orders' ? 'block' : 'none';
+  window.scrollTo({ top: 0 });
   document.getElementById('viewInsights').style.display = v === 'insights' ? 'block' : 'none';
   document.getElementById('viewSettings').style.display = v === 'settings' ? 'block' : 'none';
   document.getElementById('viewReviews').style.display = v === 'reviews' ? 'block' : 'none';
@@ -597,3 +650,189 @@ document.getElementById('poSave').addEventListener('click', async () => {
     renderPayouts(d); msg.textContent = 'Saved'; msg.style.color = '#0F7A4A';
   } catch { msg.textContent = 'No internet. Try again.'; msg.style.color = '#B42318'; }
 });
+
+
+// ---- Board on phones: one column at a time ----
+document.getElementById('boardSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-col]'); if (!b) return;
+  document.querySelectorAll('#boardSeg button').forEach(x => x.classList.toggle('on', x === b));
+  document.getElementById('board').dataset.show = b.dataset.col;
+});
+
+// ---- Header avatar: the shop's logo, or its initials ----
+let logoUrl = null;
+function paintAvatar(name, logo) {
+  if (logo !== null) logoUrl = logo || null;
+  const img = document.getElementById('shopLogoImg'), ini = document.getElementById('shopInitials');
+  ini.textContent = String(name || 'S').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'S';
+  if (logoUrl) { if (img.getAttribute('src') !== logoUrl) img.src = logoUrl; img.hidden = false; ini.hidden = true; }
+  else { img.hidden = true; ini.hidden = false; }
+}
+
+// ---- Shop profile: name and logo ----
+async function profileCall(method, body) {
+  const res = await fetch('/api/admin/profile', { method, headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const d = await res.json().catch(() => ({}));
+  return { ok: res.ok, d };
+}
+function paintProfile(p) {
+  if (!p) return;
+  document.getElementById('pName').value = p.name || '';
+  document.getElementById('shopName').textContent = p.name || 'Your shop';
+  paintAvatar(p.name, p.logoUrl || '');
+  const pv = document.getElementById('logoPreview');
+  if (p.logoUrl) { pv.src = p.logoUrl; pv.hidden = false; document.getElementById('logoEmpty').hidden = true; }
+  else { pv.hidden = true; document.getElementById('logoEmpty').hidden = false; }
+  document.getElementById('removeLogo').hidden = !p.logoUrl;
+}
+async function loadProfile() { const r = await profileCall('GET'); if (r.ok) paintProfile(r.d); loadEmails(); }
+function profileMsg(t, ok) { const m = document.getElementById('profileMsg'); m.textContent = t; m.style.color = ok ? '#11703A' : '#B42318'; }
+document.getElementById('saveName').onclick = async () => {
+  const r = await profileCall('PATCH', { name: document.getElementById('pName').value });
+  if (!r.ok) return profileMsg(r.d.error || 'Could not save.');
+  paintProfile(r.d); profileMsg('Name saved. Customers see it right away.', true);
+};
+// Logo: cropped to a centred square and shrunk to 256 px in the browser before upload.
+function squareLogo(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight), out = 256;
+      const c = document.createElement('canvas'); c.width = c.height = out;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out);
+      URL.revokeObjectURL(img.src);
+      let data = c.toDataURL('image/png');
+      if (data.length > 380000) data = c.toDataURL('image/jpeg', 0.85);
+      resolve(data);
+    };
+    img.onerror = () => reject(new Error('Could not read that image. Try a PNG or JPEG.'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+document.getElementById('logoFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  profileMsg('Uploading logo…', true);
+  try {
+    const r = await profileCall('POST', { logo: await squareLogo(f) });
+    if (!r.ok) return profileMsg(r.d.error || 'Could not upload.');
+    paintProfile(r.d); profileMsg('Logo saved.', true);
+  } catch (err) { profileMsg(err.message); }
+};
+document.getElementById('removeLogo').onclick = async () => {
+  if (!confirm('Remove your shop logo?')) return;
+  const r = await profileCall('DELETE'); if (r.ok) { paintProfile(r.d); profileMsg('Logo removed.', true); }
+};
+
+// ---- Sign-in emails (email code / Google) ----
+let linkPending = null;
+function paintEmails(list) {
+  const box = document.getElementById('emailList'); box.textContent = '';
+  if (!list.length) { const p = document.createElement('span'); p.className = 'hint'; p.style.margin = '0'; p.textContent = 'No email linked yet. Add one so you can sign in without the PIN.'; box.append(p); return; }
+  list.forEach(em => {
+    const c = document.createElement('span'); c.className = 'email-chip'; c.textContent = em;
+    const x = document.createElement('button'); x.type = 'button'; x.title = 'Remove'; x.textContent = '×';
+    x.onclick = async () => {
+      if (!confirm('Stop ' + em + ' from opening this shop?')) return;
+      const r = await fetch('/api/admin/signin-emails', { method: 'DELETE', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em }) });
+      const d = await r.json().catch(() => ({})); if (r.ok) paintEmails(d.emails);
+    };
+    c.append(x); box.append(c);
+  });
+}
+async function loadEmails() {
+  if (IN_APP) return;
+  const r = await fetch('/api/admin/signin-emails', { headers: authHeaders() }); if (!r.ok) return;
+  const d = await r.json(); paintEmails(d.emails || []);
+  document.getElementById('gsiNote').style.display = d.google ? '' : 'none';
+}
+document.getElementById('linkBtn').onclick = async () => {
+  const msg = document.getElementById('linkMsg'), btn = document.getElementById('linkBtn');
+  const email = document.getElementById('linkEmail').value.trim(), codeEl = document.getElementById('linkCode');
+  msg.style.color = ''; msg.textContent = '';
+  const r = await fetch('/api/admin/signin-emails', { method: linkPending ? 'PUT' : 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(linkPending ? { email: linkPending, code: codeEl.value.trim() } : { email }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { msg.style.color = '#B42318'; msg.textContent = d.error || 'Something went wrong.'; return; }
+  if (!linkPending) {
+    linkPending = email; codeEl.style.display = ''; codeEl.focus(); btn.textContent = 'Confirm';
+    msg.textContent = 'We emailed a 6-digit code to ' + email + '. Enter it here.';
+  } else {
+    linkPending = null; codeEl.value = ''; codeEl.style.display = 'none'; btn.textContent = 'Send code';
+    document.getElementById('linkEmail').value = '';
+    msg.style.color = '#11703A'; msg.textContent = 'Linked. You can now sign in with this email.';
+    paintEmails(d.emails || []);
+  }
+};
+
+// ---- Alerts settings ----
+document.getElementById('sSound').checked = soundOn;
+document.getElementById('sSound').onchange = e => setSound(e.target.checked);
+document.getElementById('sVibrate').checked = vibrateOn;
+document.getElementById('sVibrate').onchange = e => { vibrateOn = e.target.checked; ls.set('df_vibrate', vibrateOn ? 'on' : 'off'); if (vibrateOn && navigator.vibrate) navigator.vibrate(120); };
+document.querySelectorAll('[data-test]').forEach(b => b.onclick = () => { const was = soundOn; soundOn = true; alertSound(b.dataset.test); soundOn = was; });
+function paintNotifBtn() {
+  const b = document.getElementById('notifBtn');
+  if (!('Notification' in window)) { b.style.display = 'none'; return; }
+  if (Notification.permission === 'granted') { b.disabled = true; b.textContent = '✓ Background alerts are on'; }
+  if (Notification.permission === 'denied') { b.disabled = true; b.textContent = 'Background alerts are blocked in this browser'; }
+}
+document.getElementById('notifBtn').onclick = async () => { try { await Notification.requestPermission(); } catch {} paintNotifBtn(); };
+paintNotifBtn();
+
+// ---- Sign-in screen: PIN or emailed code, and Google when set up ----
+document.getElementById('loginSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-l]'); if (!b) return;
+  document.querySelectorAll('#loginSeg button').forEach(x => x.classList.toggle('on', x === b));
+  document.getElementById('pinForm').style.display = b.dataset.l === 'pin' ? '' : 'none';
+  document.getElementById('emailForm').style.display = b.dataset.l === 'email' ? '' : 'none';
+  clearError();
+});
+let loginStep = 'send';
+document.getElementById('emailBtn').onclick = async () => {
+  const email = document.getElementById('loginEmail').value.trim(), btn = document.getElementById('emailBtn');
+  clearError();
+  if (loginStep === 'send') {
+    btn.disabled = true; btn.textContent = 'Sending…';
+    const r = await fetch('/api/app/auth/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    const d = await r.json().catch(() => ({})); btn.disabled = false;
+    if (!r.ok) { btn.textContent = 'Send me a code'; return showError(d.error || 'Could not send the code.'); }
+    loginStep = 'verify'; btn.textContent = 'Sign in';
+    document.getElementById('loginCodeWrap').style.display = ''; document.getElementById('loginCode').focus();
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Checking…';
+  const r = await fetch('/api/app/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code: document.getElementById('loginCode').value.trim(), machineId: machineId(), machineName: 'Web browser' }) });
+  const d = await r.json().catch(() => ({})); btn.disabled = false; btn.textContent = 'Sign in';
+  if (!r.ok) return showError(d.error || 'That code did not work.');
+  if (!d.hasShop) return showError(email + ' is not linked to a shop yet. Sign in with your shop code and PIN, then add this email in Settings → Sign-in.');
+  startSession(d.token);
+};
+function startSession(token) { session = token; ls.set('df_portal_token', token); loadDashboard('session'); }
+window.dfGoogleSignIn = async resp => {
+  clearError();
+  const r = await fetch('/api/app/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential, machineId: machineId(), machineName: 'Web browser' }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return showError(d.error || 'Google sign-in failed.');
+  startSession(d.token);
+};
+if (!IN_APP) fetch('/api/portal-config').then(r => r.json()).then(c => {
+  if (!c.googleClientId) return;
+  const s2 = document.createElement('script'); s2.src = 'https://accounts.google.com/gsi/client'; s2.async = true;
+  s2.onload = () => {
+    window.google.accounts.id.initialize({ client_id: c.googleClientId, callback: window.dfGoogleSignIn });
+    window.google.accounts.id.renderButton(document.getElementById('gsiBtn'), { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 300 });
+    document.getElementById('gsiBox').style.display = '';
+  };
+  document.head.appendChild(s2);
+}).catch(() => {});
+
+// ---- Sign out ----
+document.getElementById('signOutBtn').onclick = () => {
+  if (!confirm('Sign out of this shop on this device?')) return;
+  session = null; ls.set('df_portal_token', null); location.reload();
+};
+if (IN_APP) document.getElementById('signOutBtn').style.display = 'none';
+
+// Signed in earlier with email or Google on this device: open straight away.
+if (!IN_APP && session) loadDashboard('auto');
