@@ -1,7 +1,7 @@
 import { createPlanOrder, getShopPlanRow, setSubscriptionStatus } from '@/lib/subscriptions/plans';
 import { createOrder, isConfigured, cancelRzpSubscription } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
-import { EXTRAS, PLANS, billingState, getExtra, getPlan, planAmount, termMonths, yearlyPrice } from '@/lib/plans';
+import { EXTRAS, PLANS, billingState, buyablePlan, getExtra, planAmount, termMonths, yearlyPrice } from '@/lib/plans';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
 
@@ -18,7 +18,7 @@ async function handler(req, res, auth) {
     return res.status(200).json({
       billing: billingState(shop), payEnabled: isConfigured(),
       auto: { on: autoOn, status: shop.sub_status || null, term: shop.sub_term || null },
-      plans: PLANS.map(p => ({ id: p.id, name: p.name, monthly: p.price, yearly: yearlyPrice(p), maxPrinters: p.maxPrinters })),
+      plans: PLANS.filter(p => !p.comingSoon).map(p => ({ id: p.id, family: p.family, name: p.name, monthly: p.price, yearly: yearlyPrice(p), maxPrinters: p.maxPrinters })),
       extras: Object.values(EXTRAS), featuredUntil,
     });
   }
@@ -39,7 +39,7 @@ async function handler(req, res, auth) {
         return res.status(502).json({ error: 'Payment setup failed. Please try again.' });
       }
     }
-    const p = getPlan(plan);
+    const p = buyablePlan(plan);
     if (!p || !['monthly', 'yearly'].includes(term)) return res.status(400).json({ error: 'Choose a plan and monthly or yearly.' });
     const amountPaise = planAmount(p, term) * 100;
     const description = `${p.name} plan — ${term === 'yearly' ? '12 months' : '1 month'}`;

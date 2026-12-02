@@ -125,7 +125,7 @@ let pmMode = 'pc', pmNext = null;
 function paintPrinting(d) {
   pmMode = d.mode;
   $s('printingCard').hidden = false;
-  $s('pmPlanName').textContent = d.unlocked ? (d.mode === 'phone' ? 'Owner · printing from phone' : 'Owner · printing from PC') : d.mode === 'phone' ? 'Phone printing' : 'PC printing';
+  $s('pmPlanName').textContent = d.mode === 'phone' ? 'Printing from phone' : 'Printing from PC';
   for (const [key, el, dev] of [['phone', $s('pmPhone'), d.phone], ['pc', $s('pmPc'), d.pc]]) {
     const on = d.mode === key;
     const locked = !on && !d.unlocked;
@@ -146,6 +146,10 @@ function paintPrinting(d) {
   }
   if (NATIVE_SHOP) paintThisPhone();
 }
+document.querySelectorAll('[data-goplans]').forEach(b => b.onclick = () => {
+  document.querySelector('#viewTabs [data-view=settings]')?.click();
+  setTimeout(() => document.getElementById('planCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+});
 async function loadPrinting() {
   if (IN_APP) return;
   try { const r = await fetch('/api/admin/printing', { headers: authHeaders() }); if (r.ok) paintPrinting(await r.json()); } catch { /* optional */ }
@@ -256,10 +260,11 @@ async function loadPlan() {
     paintExtras();
     const label = { trial: 'Free trial', active: 'Plan active', grace: 'Plan ended — renew now', expired: 'Plan paused — renew to take orders' }[b.state];
     const until = new Date(b.until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-    document.getElementById('planTitle').textContent = `${label} · ${b.plan.toUpperCase()}`;
+    document.getElementById('planTitle').textContent = `${label} · ${(planData.plans.find(x => x.id === b.plan) || {}).name || b.plan.toUpperCase()}`;
     document.getElementById('planInfo').textContent = b.daysLeft >= 0 ? `Until ${until} (${b.daysLeft} days left)` : `Ended ${until}`;
     const pick = document.getElementById('planPick');
-    pick.innerHTML = planData.plans.map(p => `<option value="${p.id}"${p.id === b.plan ? ' selected' : ''}>${p.name}</option>`).join('');
+    const fam = { mobile: 'Mobile (phone printing)', pc: 'PC (Windows app)' };
+    pick.innerHTML = Object.keys(fam).map(f => `<optgroup label="${fam[f]}">` + planData.plans.filter(p => p.family === f).map(p => `<option value="${p.id}"${p.id === b.plan ? ' selected' : ''}>${p.name}</option>`).join('') + '</optgroup>').join('');
     const paint = () => {
       const p = planData.plans.find(x => x.id === pick.value);
       const auto = planData.auto.on;

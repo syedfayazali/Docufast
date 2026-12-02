@@ -4,7 +4,7 @@ import { setAppUserName } from '@/lib/identity/appUsers';
 import { createPlanSignup, hasUsedTrial } from '@/lib/subscriptions/plans';
 import { isConfigured } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
-import { getPlan, planAmount, termMonths, TRIAL_DAYS } from '@/lib/plans';
+import { buyablePlan, planAmount, termMonths, TRIAL_DAYS } from '@/lib/plans';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
 
@@ -22,7 +22,7 @@ async function handler(req, res) {
   const b = req.body || {};
   const shopName = clean(b.shopName, 80), ownerName = clean(b.ownerName, 80), city = clean(b.city, 60);
   const phone = clean(b.phone, 20).replace(/[\s-]/g, '').replace(/^(\+91|91|0)(?=\d{10}$)/, '');
-  const plan = getPlan(b.plan), term = b.term === 'yearly' ? 'yearly' : 'monthly', trial = !!b.trial;
+  const plan = buyablePlan(b.plan), term = b.term === 'yearly' ? 'yearly' : 'monthly', trial = !!b.trial;
   if (!plan) return res.status(400).json({ error: 'Choose a plan.' });
   if (shopName.length < 2) return res.status(400).json({ error: 'Enter your shop name.' });
   if (ownerName.length < 2) return res.status(400).json({ error: 'Enter your name.' });

@@ -1,5 +1,5 @@
 import { createShopLead } from '@/lib/owner/owner';
-import { planIds } from '@/lib/plans';
+import { getPlan, planIds } from '@/lib/plans';
 import { api } from '@/lib/api';
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
@@ -16,6 +16,7 @@ async function handler(req, res) {
   const email = clean(b.email, 120);
   const printers = Math.round(Number(b.printers) || 1);
   const plan = planIds.includes(b.plan) ? b.plan : planIds[0];
+  const waitlist = getPlan(plan)?.comingSoon ? 'PRINT BOX WAITLIST. ' : '';
 
   if (shopName.length < 2) return res.status(400).json({ error: 'Enter your shop name.' });
   if (ownerName.length < 2) return res.status(400).json({ error: 'Enter your name.' });
@@ -24,7 +25,7 @@ async function handler(req, res) {
   if (printers < 1 || printers > 50) return res.status(400).json({ error: 'Printers must be between 1 and 50.' });
 
   try {
-    const r = await createShopLead({ shopName, ownerName, phone, email, city, printers, plan, note });
+    const r = await createShopLead({ shopName, ownerName, phone, email, city, printers, plan, note: waitlist + note });
     if (r.limited) return res.status(429).json({ error: 'We already have your requests. We will call you soon.' });
     return res.status(200).json({ ok: true });
   } catch (e) {

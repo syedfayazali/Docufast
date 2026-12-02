@@ -211,13 +211,20 @@ test('customer can delete their file with the order secret only', async () => {
 // ---------------------------------------------------------------- phone printing (DF Shop app) vs PC
 test('print mode: PC by default; only one device ever gets orders', async () => {
   const st = shopStaff();
+  await sql(`UPDATE shops SET plan='starter', plan_trial=FALSE, plan_until=now() + interval '30 days' WHERE id=$1`, [S.shopId]);
   let p = await st.get('/api/admin/printing');
   assert.equal(p.status, 200, p.text);
   assert.equal(p.body.mode, 'pc');
   assert.equal(p.body.pc.online, true, 'the shop PC from setup is online');
-  assert.equal(p.body.unlocked, false, 'a normal shop sees the other way locked');
+  assert.equal(p.body.unlocked, false, 'a PC Starter shop sees phone printing locked');
+  assert.deepEqual(p.body.allowed, ['pc']);
   assert.equal(p.body.phone, null);
   assert.equal((await st.patch('/api/admin/printing', { mode: 'fax' })).status, 400);
+  const notInPlan = await st.patch('/api/admin/printing', { mode: 'phone' });
+  assert.equal(notInPlan.status, 400, 'PC Starter cannot switch to phone printing');
+  assert.match(notInPlan.body.error, /PC Starter plan/);
+  await sql(`UPDATE shops SET plan='pro' WHERE id=$1`, [S.shopId]);   // PC Pro: phone as backup
+  assert.equal((await st.get('/api/admin/printing')).body.unlocked, true);
   const early = await st.patch('/api/admin/printing', { mode: 'phone' });
   assert.equal(early.status, 400, 'cannot switch to phone printing before a phone is set up');
   assert.match(early.body.error, /DF Shop app/);

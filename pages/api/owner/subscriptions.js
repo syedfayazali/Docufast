@@ -18,7 +18,7 @@ async function handler(req, res) {
       const { shopId, action, plan, days, months, amount, note } = req.body || {};
       if (action === 'clear') { await clearShopPlan(shopId); return res.status(200).json({ ok: true }); }
       if (action === 'featured') { const until = await setShopFeatured(shopId, days); return res.status(200).json({ ok: true, until }); }
-      if (!getPlan(plan)) return res.status(400).json({ error: 'Plan must be starter or pro' });
+      if (!getPlan(plan)) return res.status(400).json({ error: 'Plan must be one of: ' + PLANS.map(p => p.id).join(', ') });
       if (action === 'trial') { await setShopTrial(shopId, plan, days); return res.status(200).json({ ok: true }); }
       if (action === 'payment') { await recordShopPayment(shopId, plan, months, Math.round(Number(amount) * 100), note); return res.status(200).json({ ok: true }); }
       return res.status(400).json({ error: 'Unknown action' });

@@ -14,18 +14,38 @@
   fetch('/api/software/plans').then(function (r) { return r.json(); }).then(function (d) {
     $$('[data-trial]').forEach(function (e) { e.textContent = d.trialDays; });
     var term = 'monthly';
+    var want = new URLSearchParams(location.search).get('plan');
+    var wantPlan = d.plans.find(function (p) { return p.id === want; });
+    var fam = (wantPlan && wantPlan.family) || 'mobile';
+    var famTog = $('#famTog');
+    var ICON = { mobile: 'phone', pc: 'monitor', box: 'printer' };
+    famTog.innerHTML = (d.families || []).map(function (f) {
+      var soon = d.plans.filter(function (p) { return p.family === f.id; }).every(function (p) { return p.comingSoon; });
+      var from = Math.min.apply(null, d.plans.filter(function (p) { return p.family === f.id; }).map(function (p) { return p.price; }));
+      return '<button type="button" role="tab" data-fam="' + f.id + '"' + (f.id === fam ? ' class="on" aria-selected="true"' : '') + '><i class="ic" data-ic="' + ICON[f.id] + '"></i><span>' + esc(f.name) +
+        (soon ? ' <span class="soon">Soon</span>' : '') + '<small>from ₹' + from.toLocaleString('en-IN') + ' / month</small></span></button>';
+    }).join('');
+    famTog.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-fam]'); if (!b) return;
+      fam = b.dataset.fam;
+      $$('#famTog button').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+      renderPlans();
+    });
     function renderPlans() {
       var yearly = term === 'yearly';
-      plansEl.innerHTML = d.plans.map(function (p) {
+      var f = (d.families || []).find(function (x) { return x.id === fam; });
+      $('#famBlurb').textContent = f ? f.blurb : '';
+      plansEl.innerHTML = d.plans.filter(function (p) { return p.family === fam; }).map(function (p) {
         var price = yearly ? p.yearly : p.price;
-        return '<div class="plan' + (p.featured ? ' featured' : '') + '">' + (p.featured ? '<span class="tag">Most popular</span>' : '') +
+        var tag = p.comingSoon ? '<span class="tag">Coming soon</span>' : p.featured ? '<span class="tag">Most popular</span>' : '';
+        return '<div class="plan' + (p.featured && !p.comingSoon ? ' featured' : '') + (p.comingSoon ? ' soon' : '') + '">' + tag +
           '<h3>' + esc(p.name) + '</h3><p class="bl">' + esc(p.blurb) + '</p>' +
-          '<div class="price">₹' + price.toLocaleString('en-IN') + ' <small>/ ' + (yearly ? 'year' : 'month') + '</small></div>' +
+          '<div class="price">₹' + price.toLocaleString('en-IN') + ' <small>/ ' + (yearly ? 'year' : 'month') + (p.comingSoon ? '<small class="exp">expected price</small>' : '') + '</small></div>' +
           '<p class="bl" style="margin:-4px 0 12px;">' + (yearly ? '<b>Save ' + p.savePct + '%</b> — just ₹' + Math.round(p.yearly / 12).toLocaleString('en-IN') + ' a month' : 'or <b>₹' + p.yearly.toLocaleString('en-IN') + ' / year</b> — save ' + p.savePct + '%') + '</p><ul>' +
-          p.features.map(function (f) { return '<li>' + CHECK + '<span>' + esc(f) + '</span></li>'; }).join('') +
-          '</ul><a class="btn ' + (p.featured ? 'btn-navy' : 'btn-ghost') + '" href="#trial" data-pick="' + p.id + '">Choose ' + esc(p.name) + '</a></div>';
+          p.features.map(function (x) { return '<li>' + CHECK + '<span>' + esc(x) + '</span></li>'; }).join('') +
+          '</ul><a class="btn ' + (p.featured || p.comingSoon ? 'btn-navy' : 'btn-ghost') + '" href="#trial" data-pick="' + p.id + '">' + (p.comingSoon ? 'Join the waitlist' : 'Choose ' + esc(p.name)) + '</a></div>';
       }).join('');
-      paint(plansEl);
+      paint(plansEl); paint(famTog);
       var ex = $('#extras');
       if (ex && d.extras) ex.innerHTML = d.extras.map(function (x) {
         return '<div class="plan extra"><h3>' + esc(x.name) + '</h3><div class="price">₹' + x.price.toLocaleString('en-IN') + ' <small>' + (x.months ? '/ 30 days' : 'one time') + '</small></div><p class="bl">' + esc(x.blurb) + '</p></div>';
@@ -42,7 +62,12 @@
     window.__dfTerm = function () { return term; };
     var plansData = d.plans;
     function chosenPlan() { var r = pickEl.querySelector('input:checked'); return plansData.find(function (p) { return r && p.id === r.value; }) || plansData[0]; }
-    function buyLabel() { var p = chosenPlan(); $('#buyBtn').textContent = 'Subscribe ₹' + (term === 'yearly' ? p.yearly : p.price).toLocaleString('en-IN') + (term === 'yearly' ? ' / year' : ' / month') + ' with AutoPay'; }
+    function buyLabel() {
+      var p = chosenPlan(), soon = !!p.comingSoon;
+      ['#trialBtn', '#trialNote', '#buyBtn'].forEach(function (q) { $(q).style.display = soon ? 'none' : ''; });
+      $('#termPick').closest('.fld').style.display = soon ? 'none' : '';
+      var sb = $('#submitBtn'); sb.textContent = soon ? 'Join the Print Box waitlist' : 'Or ask us to call you'; sb.className = 'btn ' + (soon ? 'btn-gold' : 'btn-ghost');
+      $('#buyBtn').textContent = 'Subscribe ₹' + (term === 'yearly' ? p.yearly : p.price).toLocaleString('en-IN') + (term === 'yearly' ? ' / year' : ' / month') + ' with AutoPay'; }
     function setTerm(t) {
       term = t;
       $$('#termTog button').forEach(function (x) { x.classList.toggle('on', x.dataset.term === t); });
@@ -52,10 +77,11 @@
     $('#termPick').addEventListener('change', function (e) { setTerm(e.target.value); });
     pickEl.addEventListener('change', buyLabel);
     window.__dfBuyLabel = buyLabel; window.__dfPlan = chosenPlan;
-    var want = new URLSearchParams(location.search).get('plan');
-    pickEl.innerHTML = d.plans.map(function (p, i) {
-      var on = want ? want === p.id : !!p.featured || (i === 0 && !d.plans.some(function (x) { return x.featured; }));
-      return '<label><input type="radio" name="plan" value="' + p.id + '"' + (on ? ' checked' : '') + '><span>' + esc(p.name) + '<small>₹' + p.price.toLocaleString('en-IN') + ' / month or ₹' + p.yearly.toLocaleString('en-IN') + ' / year</small></span></label>';
+    var first = wantPlan || d.plans.find(function (p) { return p.featured && !p.comingSoon; }) || d.plans[0];
+    pickEl.innerHTML = (d.families || []).map(function (f) {
+      return '<div class="grp">' + esc(f.name) + '</div>' + d.plans.filter(function (p) { return p.family === f.id; }).map(function (p) {
+        return '<label><input type="radio" name="plan" value="' + p.id + '"' + (p.id === first.id ? ' checked' : '') + '><span>' + esc(p.name) + '<small>' + (p.comingSoon ? 'Coming soon · join the waitlist' : '₹' + p.price.toLocaleString('en-IN') + ' / month or ₹' + p.yearly.toLocaleString('en-IN') + ' / year') + '</small></span></label>';
+      }).join('');
     }).join('');
     window.__dfBuyLabel(); paint();
     if (d.whatsapp) { $('#waLink').href = 'https://wa.me/' + d.whatsapp; $('#waLine').hidden = false; }
@@ -74,10 +100,10 @@
     fetch('/api/software/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
-        if (!x.ok) { msg.textContent = x.j.error || 'Something went wrong. Please try again.'; btn.disabled = false; btn.textContent = 'Or request a free trial (we call you)'; return; }
+        if (!x.ok) { msg.textContent = x.j.error || 'Something went wrong. Please try again.'; btn.disabled = false; window.__dfBuyLabel && window.__dfBuyLabel(); return; }
         form.hidden = true; $('#doneNum').textContent = body.phone; $('#doneBox').hidden = false; paint($('#doneBox'));
       })
-      .catch(function () { msg.textContent = 'No connection. Please check your internet and try again.'; btn.disabled = false; btn.textContent = 'Or request a free trial (we call you)'; });
+      .catch(function () { msg.textContent = 'No connection. Please check your internet and try again.'; btn.disabled = false; window.__dfBuyLabel && window.__dfBuyLabel(); });
   });
 
   /* ---------- buy a plan (Razorpay) ---------- */
