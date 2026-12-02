@@ -536,13 +536,19 @@ const escR = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 async function loadReviews() {
   const res = await fetch('/api/admin/reviews', { headers: authHeaders() });
   if (!res.ok) return;
-  const { reviews } = await res.json();
+  const { reviews, orderRatings = [] } = await res.json();
   const avg = reviews.length ? (reviews.reduce((a, r) => a + r.rating, 0) / reviews.length).toFixed(1) : null;
   document.getElementById('revSummary').textContent = avg ? `${avg} ★ from ${reviews.length} review${reviews.length > 1 ? 's' : ''}` : 'No reviews yet.';
   document.getElementById('revList').innerHTML = reviews.map(r => `<div class="card" style="padding:14px 18px;margin-top:10px;">
     <div style="display:flex;justify-content:space-between;gap:8px;"><b style="color:#F5A400;">${'★'.repeat(r.rating)}<span style="color:#C9CEDB;">${'★'.repeat(5 - r.rating)}</span></b><span style="font-size:12px;color:var(--slate);">${escR(r.name || 'Customer')} · ${new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span></div>
     ${r.body ? `<div style="font-size:14px;margin-top:6px;">${escR(r.body)}</div>` : ''}
     <div style="display:flex;gap:8px;margin-top:10px;"><input class="sin" id="rep-${r.id}" maxlength="500" style="flex:1;margin:0;" placeholder="Reply as the shop" value="${escR(r.reply || '')}"><button class="retry-btn" type="button" onclick="saveReply(${r.id})">${r.reply ? 'Update reply' : 'Reply'}</button></div></div>`).join('');
+  if (orderRatings.length) {
+    const oa = (orderRatings.reduce((a, r) => a + r.rating, 0) / orderRatings.length).toFixed(1);
+    document.getElementById('revList').insertAdjacentHTML('beforeend', `<div class="card" style="padding:14px 18px;margin-top:14px;"><b>Order ratings (private)</b>
+      <div class="note">${oa} ★ from ${orderRatings.length} repeat order${orderRatings.length > 1 ? 's' : ''}. Only you see these.</div>
+      ${orderRatings.slice(0, 20).map(r => `<div style="margin-top:8px;border-top:1px solid #eee;padding-top:8px;">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} <span class="note">${new Date(r.at).toLocaleDateString('en-IN')}</span>${r.body ? `<div>${escR(r.body)}</div>` : ''}</div>`).join('')}</div>`);
+  }
 }
 async function saveReply(id) {
   const reply = document.getElementById('rep-' + id).value;

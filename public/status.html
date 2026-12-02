@@ -383,13 +383,44 @@ async function renderReview(data) {
     if (!res.ok) return; r = await res.json();
   } catch { return; }
   box.dataset.shown = '1';
-  if (r.review) { box.innerHTML = `<div class="xcard"><h4>Thanks for your review</h4><div class="note" style="margin-top:2px;">${'★'.repeat(r.review.rating)}${'☆'.repeat(5 - r.review.rating)} ${esc(r.review.body || '')}</div></div>`; return; }
-  box.innerHTML = `<div class="xcard"><h4>How was ${esc(data.shopName || 'the shop')}?</h4><div class="note" style="margin-top:2px;">Only customers who paid can review. The shop can reply but cannot remove it.</div>
-    <div class="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-n="${n}" aria-label="${n} star">★</button>`).join('')}</div>
-    <textarea class="xin" id="rBody" rows="2" maxlength="500" placeholder="What went well or not? (optional)"></textarea>
-    <input class="xin" id="rName" maxlength="40" placeholder="Your first name (optional)">
-    <button class="primary" id="rSend" type="button" disabled>Post review</button><div class="note" id="rMsg"></div></div>`;
-  // Ask once, right after printing (or when opened from "Rate this shop"): bring the card into view.
+  const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  if (r.review) { box.innerHTML = `<div class="xcard"><h4>Thanks for your review</h4><div class="note" style="margin-top:2px;">${stars(r.review.rating)} ${esc(r.review.body || '')}</div></div>`; return; }
+  if (r.orderRating) { box.innerHTML = `<div class="xcard"><h4>Thanks for rating this order</h4><div class="note" style="margin-top:2px;">${stars(r.orderRating.rating)} ${esc(r.orderRating.body || '')}</div></div>`; return; }
+  // A customer reviews each shop once. Website customers are remembered on this phone.
+  const shopKey = 'df_rev_shops';
+  const knownShops = (() => { try { return JSON.parse(localStorage.getItem(shopKey)) || []; } catch { return []; } })();
+  let orderMode = r.shopReviewed || knownShops.includes(data.job.shopId);
+  const paint = () => {
+    box.innerHTML = orderMode
+      ? `<div class="xcard"><h4>Rate your order</h4><div class="note" style="margin-top:2px;">You have already reviewed ${esc(data.shopName || 'this shop')}. How was this order? Only the shop sees this.</div>
+        <div class="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-n="${n}" aria-label="${n} star">★</button>`).join('')}</div>
+        <textarea class="xin" id="rBody" rows="2" maxlength="300" placeholder="Anything about print quality or speed? (optional)"></textarea>
+        <button class="primary" id="rSend" type="button" disabled>Send rating</button><div class="note" id="rMsg"></div></div>`
+      : `<div class="xcard"><h4>How was ${esc(data.shopName || 'the shop')}?</h4><div class="note" style="margin-top:2px;">Only customers who paid can review, once per shop. The shop can reply but cannot remove it.</div>
+        <div class="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-n="${n}" aria-label="${n} star">★</button>`).join('')}</div>
+        <textarea class="xin" id="rBody" rows="2" maxlength="500" placeholder="What went well or not? (optional)"></textarea>
+        <input class="xin" id="rName" maxlength="40" placeholder="Your first name (optional)">
+        <button class="primary" id="rSend" type="button" disabled>Post review</button><div class="note" id="rMsg"></div></div>`;
+    revStars = 0;
+    box.querySelectorAll('.stars button').forEach(b => b.onclick = () => { revStars = +b.dataset.n; box.querySelectorAll('.stars button').forEach(x => x.classList.toggle('on', +x.dataset.n <= revStars)); $('rSend').disabled = false; });
+    $('rSend').onclick = async () => {
+      $('rSend').disabled = true;
+      const payload = orderMode ? { kind: 'order', rating: revStars, body: $('rBody').value } : { rating: revStars, body: $('rBody').value, name: $('rName').value };
+      const res = await fetch('/api/jobs/' + encodeURIComponent(code) + '/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...proof(), ...payload }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (j.shopReviewed && !orderMode) { orderMode = true; paint(); return; }   // switch to the order rating
+        $('rMsg').textContent = j.error || 'Could not send.'; $('rSend').disabled = false; return;
+      }
+      revDone = true;
+      if (!orderMode) { try { localStorage.setItem(shopKey, JSON.stringify([...new Set([...knownShops, data.job.shopId])].slice(-50))); } catch { /* storage off */ } }
+      box.innerHTML = orderMode
+        ? '<div class="xcard"><h4>Thanks for rating your order</h4><div class="note" style="margin-top:2px;">The shop will see it.</div></div>'
+        : '<div class="xcard"><h4>Thanks for your review</h4><div class="note" style="margin-top:2px;">It now shows on the shop page.</div></div>';
+    };
+  };
+  paint();
+  // Ask once, right after printing (or when opened from "Rate"): bring the card into view.
   try {
     const k = 'df_rev_ask_' + code;
     if (location.hash === '#review' || !localStorage.getItem(k)) {
@@ -397,14 +428,6 @@ async function renderReview(data) {
       setTimeout(() => { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); box.firstElementChild.style.boxShadow = '0 0 0 3px #F5C451'; }, 400);
     }
   } catch { /* storage off: no prompt */ }
-  box.querySelectorAll('.stars button').forEach(b => b.onclick = () => { revStars = +b.dataset.n; box.querySelectorAll('.stars button').forEach(x => x.classList.toggle('on', +x.dataset.n <= revStars)); $('rSend').disabled = false; });
-  $('rSend').onclick = async () => {
-    $('rSend').disabled = true;
-    const res = await fetch('/api/jobs/' + encodeURIComponent(code) + '/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...proof(), rating: revStars, body: $('rBody').value, name: $('rName').value }) });
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok) { $('rMsg').textContent = j.error || 'Could not post.'; $('rSend').disabled = false; return; }
-    revDone = true; box.innerHTML = '<div class="xcard"><h4>Thanks for your review</h4><div class="note" style="margin-top:2px;">It now shows on the shop page.</div></div>';
-  };
 }
 
 async function load() {

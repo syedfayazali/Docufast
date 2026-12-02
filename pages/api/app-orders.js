@@ -1,4 +1,4 @@
-import { listAppOrders } from '@/lib/local';
+import { listAppOrders, listAppLive } from '@/lib/local';
 import { rateLimit, clientIp } from '@/lib/db';
 
 // The DocuFast India app shows a user's print orders. The private reference is the
@@ -14,6 +14,7 @@ export default async function handler(req, res) {
   const ref = String((req.body || {}).ref || '');
   if (!/^[A-Za-z0-9_-]{24,80}$/.test(ref)) return res.status(400).json({ error: 'Missing reference' });
   try {
+    if ((req.body || {}).live) return res.status(200).json({ live: await listAppLive(ref) });   // home-screen live card
     return res.status(200).json({ orders: await listAppOrders(ref), base: 'https://print.docufastindia.com' });
   } catch (e) {
     console.error('app-orders failed:', e.message);
