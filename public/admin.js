@@ -162,7 +162,12 @@ $s('pmCancel').onclick = () => { $s('pmSheet').hidden = true; };
 $s('pmSheet').onclick = e => { if (e.target === $s('pmSheet')) $s('pmSheet').hidden = true; };
 $s('pmConfirm').onclick = async () => {
   $s('pmConfirm').disabled = true;
-  const r = await fetch('/api/admin/printing', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: pmNext }) });
+  const patch = () => fetch('/api/admin/printing', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: pmNext }) });
+  // In the DF Shop app, wake this phone's printing first so the server sees it online
+  const here = NATIVE_SHOP && pmNext === 'phone' && phoneInfo().printer;
+  if (here) { try { DFNative.setPhonePrinting(true); } catch {} await new Promise(r => setTimeout(r, 4000)); }
+  let r = await patch();
+  if (here && r.status === 400) { await new Promise(r2 => setTimeout(r2, 5000)); r = await patch(); }
   const d = await r.json().catch(() => ({}));
   $s('pmConfirm').disabled = false; $s('pmSheet').hidden = true;
   const m = $s('pmMsg');

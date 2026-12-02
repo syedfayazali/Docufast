@@ -3,6 +3,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { start, stop, actor, sql, fileUrl, OWNER_KEY, PUSH_FILE } from './harness.mjs';
+const DL_REF = 'dlcustomerref' + 'd'.repeat(30);
 const pushes = () => readFileSync(PUSH_FILE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
 const SHOP_PHONE = 'fcm-shop-phone-token-' + 'a'.repeat(40), RIDER_PHONE = 'fcm-rider-phone-token-' + 'b'.repeat(40);
 
@@ -277,7 +278,7 @@ test('delivery quote and order: fee added to the total', async () => {
   const q = await actor().post('/api/delivery-quote', { shopSlug: 'test-shop', lat: HOME.lat, lng: HOME.lng });
   assert.equal(q.status, 200, q.text);
   S.cust2 = actor();
-  const o = await order(S.cust2, { delivery: HOME });
+  const o = await order(S.cust2, { delivery: HOME, appRef: DL_REF });
   assert.ok(o.body.deliveryFee > 0);
   assert.equal(o.body.amount, 200 + o.body.deliveryFee);
   S.dl = { ...o, fee: o.body.deliveryFee };
@@ -339,6 +340,10 @@ test('rider picks up after printing, shares location, and must use the right cod
   const wrongCode = S.otp === '0000' ? '1111' : '0000';
   assert.notEqual((await rider.post('/api/rider', { action: 'deliver', id: S.offer.id, otp: wrongCode })).status, 200);
   const ok = await rider.post('/api/rider', { action: 'deliver', id: S.offer.id, otp: S.otp });
+  const told = pushes().filter(p => p.customer === DL_REF).map(p => p.title);
+  for (const t of ['Your prints are ready', 'Rider assigned', 'Out for delivery', 'Delivered'])
+    assert.ok(told.includes(t), `customer app told: ${t} (got ${told.join(' | ')})`);
+  assert.ok(!told.includes('Your prints are ready to collect'), 'delivery orders are not told to come and collect');
   assert.equal(ok.status, 200, ok.text);
   const me = await rider.get('/api/rider');
   assert.equal(me.body.earnings.today.amount, S.offer.pay);
@@ -359,6 +364,10 @@ test('app orders: listed by the private app reference; live card shows orders in
   const live = await actor().post('/api/app-orders', { ref: APP_REF, live: true });
   if (live.status === 200 && live.body.live) assert.ok(live.body.live.some(o => o.code === a.code));
   await printAll();
+  const ready = pushes().filter(p => p.customer === APP_REF);
+  assert.equal(ready.length, 1, 'customer app told once');
+  assert.equal(ready[0].title, 'Your prints are ready to collect'); assert.match(ready[0].body, new RegExp(a.code));
+  assert.equal(ready[0].url, '/print/track/' + a.code);
   const b = await order(c, { appRef: APP_REF }); await pay(b.code); await printAll();
   S.revA = a; S.revB = b;
   const list = await actor().post('/api/app-orders', { ref: APP_REF });

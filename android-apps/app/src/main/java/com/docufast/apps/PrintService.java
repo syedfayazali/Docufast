@@ -81,6 +81,9 @@ public class PrintService extends Service {
         JSONObject j = r.json();
         mode = j.optString("mode", "pc");
         printerId = j.optString("printerId", null);
+        // The shop prints from its PC: nothing for this phone to do, so no lasting notification.
+        // New orders still ring through push alerts; opening the app checks again.
+        if (!"phone".equals(mode)) { stopSelf(); return; }
         show("phone".equals(mode) ? "Printing orders from this phone" : "Phone printing ready",
                 "phone".equals(mode) ? printerName + (state.equals("ready") ? " · ready" : state.equals("offline") ? " · can't reach the printer" : " · needs attention")
                                      : "Your shop prints from its PC. Switch in Settings › Printing.");
