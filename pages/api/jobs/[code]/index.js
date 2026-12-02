@@ -7,7 +7,7 @@ const lastNudge = new Map();
 const NUDGE_AFTER_MS = 12 * 1000, NUDGE_EVERY_MS = 15 * 1000;
 
 // Customer-facing status. `stage` is the one word the UI keys off:
-//   unpaid | waiting (paid, shop's computer offline) | queued | printed | problem | expired
+//   unpaid | counter (pay at the shop, prints on arrival) | waiting (paid, shop's computer offline) | queued | printed | problem | expired
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   const code = String(req.query.code || '').trim().toUpperCase();
@@ -22,6 +22,7 @@ export default async function handler(req, res) {
 
   let stage;
   if (job.status === 'pending_payment') stage = 'unpaid';
+  else if (job.status === 'on_hold') stage = 'counter';
   else if (job.status === 'printed') stage = job.collected_at ? 'collected' : 'printed';
   else if (job.status === 'expired') stage = 'expired';
   else if (job.status === 'refunded') stage = 'refunded';

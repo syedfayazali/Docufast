@@ -299,3 +299,10 @@ button.primary.filling.indet::before{background:repeating-linear-gradient(-45deg
 /* ---- inside the DocuFast India app: the app's own header is on top ---- */
 .df-embed .brand-band{display:none;}
 .df-embed .wrap{padding-top:10px;}
+
+/* Pay at counter */
+.or-line{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--slate,#5B6478);font-size:12px}.or-line::before,.or-line::after{content:"";flex:1;height:1px;background:var(--rule,#E3E7EF)}
+.counter-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border-style:dashed!important}
+.status-pill.hold{background:#FFF1E8;color:#8A3B12}
+.counter-ticket{margin:12px 0;padding:12px 14px;border-radius:12px;background:#FFF6EE;border:1px dashed #F0B48C;color:#6E2F0E;font-size:14px;line-height:1.55}
+.counter-ticket b{display:block;font-size:16px;margin-bottom:2px}

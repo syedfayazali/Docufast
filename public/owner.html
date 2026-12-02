@@ -808,7 +808,7 @@ async function loadPartners() {
         card.append(row); grid.appendChild(card); return;
       }
       const due = document.createElement('div'); due.className = 'po-due';
-      due.innerHTML = `${rs(Math.max(0, s.due))}<small>${s.due < 0 ? 'shop owes ' + rs(-s.due) + ' (refunds)' : s.lastPaidAt ? 'due · last paid ' + fmtD(s.lastPaidAt) : 'due · never paid yet'}</small>`;
+      due.innerHTML = `${rs(Math.max(0, s.due))}<small>${s.due < 0 ? 'shop owes you ' + rs(-s.due) + ' — ask for it by UPI' : s.lastPaidAt ? 'due · last paid ' + fmtD(s.lastPaidAt) : 'due · never paid yet'}</small>`;
       card.append(due);
       const u = document.createElement('div');
       if (s.upi) {
@@ -828,6 +828,7 @@ async function loadPartners() {
       t.innerHTML = `<tr><td>${n.orders} online orders since ${s.lastPaidAt ? 'last payout' : 'start'}</td><td>${rs(n.gross)}</td></tr>` +
         `<tr><td>Razorpay fee (${s.feePct}%)</td><td>− ${rs(n.fees)}</td></tr>` +
         `<tr><td>Your commission (${s.commPct}%, max ${rs(s.commCap)}/order)</td><td>− ${rs(n.comm)}</td></tr>` +
+        (n.counterOrders ? `<tr><td>${n.counterOrders} counter orders (${rs(n.counterGross)}, shop kept the cash) · ${s.counterPct}%</td><td>− ${rs(n.counterComm)}</td></tr>` : '') +
         (s.due !== n.net ? `<tr><td>Earlier balance / refunds</td><td>${s.due - n.net < 0 ? '− ' : '+ '}${rs(Math.abs(s.due - n.net))}</td></tr>` : '') +
         `<tr class="t"><td>To pay now</td><td>${rs(s.due)}</td></tr>`;
       card.append(t);
@@ -841,9 +842,10 @@ async function loadPartners() {
       mk('Rates', () => askForm('Rates for ' + s.name, [
         { key: 'commPct', label: 'Your commission (% of each order)', value: s.commPct, inputmode: 'decimal' },
         { key: 'commCap', label: 'Commission cap per order (₹)', value: s.commCap / 100, inputmode: 'decimal' },
-        { key: 'feePct', label: 'Razorpay fee to pass on (%)', value: s.feePct, inputmode: 'decimal' }], 'Save', async v => {
+        { key: 'feePct', label: 'Razorpay fee to pass on (%)', value: s.feePct, inputmode: 'decimal' },
+        { key: 'counterPct', label: 'Your commission on pay-at-counter orders (%)', value: s.counterPct, inputmode: 'decimal' }], 'Save', async v => {
           const r = await jsonPost('/api/owner/partners', 'PATCH', { shopId: s.id, ...v }); if (!r.ok) return r.data.error; loadPartners(); return null; },
-        'Changes apply to every unpaid and future order. Founding partner? Set commission to 0.'));
+        'Changes apply to every unpaid and future order. Founding partner? Set the commissions to 0. Counter commission is taken from the online payout.'));
       mk('Turn off', () => { if (confirm('Stop payouts to ' + s.name + '? Nothing already recorded is deleted.')) jsonPost('/api/owner/partners', 'PATCH', { shopId: s.id, payoutsOn: false }).then(loadPartners); });
       card.append(row); grid.appendChild(card);
     });

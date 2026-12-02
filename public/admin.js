@@ -73,6 +73,7 @@ async function loadSettings() {
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
     $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor);
     $s('sRetention').value = d.retentionMinutes ?? '';
+    if (d.counter) { $s('sCounterOn').checked = !!d.counter.on; $s('sCounterMax').value = toR(d.counter.max); $s('sCounterAuto').value = d.counter.auto ? toR(d.counter.auto) : '0'; }
     $s('sKey').dataset.k = d.agentKey || '';
   } catch { /* optional */ }
 }
@@ -82,6 +83,7 @@ $s('savePrices').onclick = () => {
   setCall({ prices });
 };
 $s('showKey').onclick = () => { const k = $s('sKey'); const hidden = !k.value; k.value = hidden ? (k.dataset.k || '') : ''; $s('showKey').textContent = hidden ? 'Hide' : 'Show'; };
+$s('saveCounter').onclick = () => setCall({ counter: { on: $s('sCounterOn').checked, max: $s('sCounterMax').value.trim() || '200', auto: $s('sCounterAuto').value.trim() || '0' } });
 $s('saveRetention').onclick = () => setCall({ retentionMinutes: $s('sRetention').value.trim() === '' ? null : Number($s('sRetention').value) });
 $s('savePin').onclick = async () => {
   const pin = $s('sNewPin').value.trim();
@@ -289,7 +291,7 @@ let newCodes = new Set();
 
 function jobCard(job, kind) {
   const div = document.createElement('div');
-  div.className = 'jcard' + (newCodes.has(job.code) ? ' new' : '');
+  div.className = 'jcard' + (newCodes.has(job.code) ? ' new' : '') + (kind === 'hold' ? ' jhold' : '');
   const code = document.createElement('div'); code.className = 'jcode'; code.textContent = job.code;
   const file = document.createElement('div'); file.className = 'jfile'; file.textContent = job.filename; file.title = job.filename;
   const meta = document.createElement('div'); meta.className = 'jmeta';
@@ -298,6 +300,17 @@ function jobCard(job, kind) {
   if (job.delivery) { const dv = document.createElement('div'); dv.className = 'jmeta'; dv.style.cssText = 'font-weight:700;color:#7a5600;background:#FFF4D6;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0;'; dv.textContent = job.delivery === 'delivered' ? 'Delivered home' : job.delivery === 'picked_up' ? 'Collected by DocuFast executive' : 'HOME DELIVERY · keep aside for executive'; div.append(dv); }
   if (job.serviceName) { const sv = document.createElement('div'); sv.className = 'jmeta'; sv.style.fontWeight = '700'; sv.style.color = 'var(--navy)'; sv.textContent = job.serviceName; div.append(sv); }
   div.append(file, meta);
+  const cash = '₹' + (job.amount / 100).toFixed(2);
+  if (kind === 'hold') {
+    const t = document.createElement('div'); t.className = 'jtag'; t.textContent = 'PAY AT COUNTER · waiting for customer'; div.insertBefore(t, div.children[1] || null);
+    const b = document.createElement('button'); b.className = 'retry-btn go-btn'; b.textContent = 'Customer here — print';
+    b.addEventListener('click', () => { if (confirm(`Print ${job.code} now? Check the code on the customer's phone and collect ${cash}.`)) markCollected(job.code); });
+    div.appendChild(b);
+    return div;
+  }
+  if (job.payAtCounter && !job.collectedAt && (kind === 'queue' || kind === 'printed')) {
+    const t = document.createElement('div'); t.className = 'jtag cash'; t.textContent = 'COLLECT ' + cash + ' AT COUNTER'; div.insertBefore(t, div.children[1] || null);
+  }
   if (kind === 'failed') {
     const err = document.createElement('div'); err.className = 'jerr'; err.textContent = job.printError || 'Print failed';
     div.appendChild(err);
@@ -305,7 +318,7 @@ function jobCard(job, kind) {
   if (kind === 'printed') {
     const hv = document.createElement('div'); hv.className = 'jmeta';
     if (job.collectedAt) { hv.style.cssText = 'font-weight:700;color:#2E6B4F;'; hv.textContent = '✓ Collected ' + new Date(job.collectedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); div.appendChild(hv); }
-    else if (!job.delivery) { const b = document.createElement('button'); b.className = 'retry-btn'; b.style.marginRight = '6px'; b.textContent = 'Collected'; b.addEventListener('click', () => { if (confirm('Hand over ' + job.code + '? Check the code on the customer\'s phone first.')) markCollected(job.code); }); div.appendChild(b); }
+    else if (!job.delivery) { const b = document.createElement('button'); b.className = 'retry-btn'; b.style.marginRight = '6px'; b.textContent = job.payAtCounter ? 'Paid ' + cash + ' & collected' : 'Collected'; b.addEventListener('click', () => { if (confirm(job.payAtCounter ? `Customer paid ${cash} and took ${job.code}?` : 'Hand over ' + job.code + '? Check the code on the customer\'s phone first.')) markCollected(job.code); }); div.appendChild(b); }
   }
   if (kind === 'failed' || kind === 'printed') {
     const btn = document.createElement('button'); btn.className = 'retry-btn';
@@ -323,14 +336,17 @@ function renderBoard(jobs) {
   boardSig = sig;
   const cols = {
     queue: jobs.filter(j => j.status === 'paid' && !j.printError).reverse(),
+    hold: jobs.filter(j => j.status === 'on_hold'),
     failed: jobs.filter(j => j.status === 'paid' && j.printError),
     printed: jobs.filter(j => j.status === 'printed').slice(0, 12),
   };
   const ids = { queue: ['colQueue', 'cntQueue'], failed: ['colFailed', 'cntFailed'], printed: ['colPrinted', 'cntPrinted'] };
   Object.entries(cols).forEach(([k, list]) => {
+    if (k === 'hold') return;
     const body = document.getElementById(ids[k][0]); body.innerHTML = '';
-    document.getElementById(ids[k][1]).textContent = list.length;
-    if (!list.length) {
+    document.getElementById(ids[k][1]).textContent = list.length + (k === 'queue' && cols.hold.length ? ' + ' + cols.hold.length + ' at counter' : '');
+    if (k === 'queue') cols.hold.forEach(j => body.appendChild(jobCard(j, 'hold')));
+    if (!list.length && !(k === 'queue' && cols.hold.length)) {
       const e = document.createElement('div'); e.className = 'empty-col';
       e.textContent = k === 'queue' ? 'Nothing waiting' : k === 'failed' ? 'All good' : 'Nothing printed yet';
       body.appendChild(e);
@@ -513,7 +529,9 @@ async function markCollected(code) {
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { msg.style.color = '#B3261E'; msg.textContent = d.error || 'Could not update.'; return false; }
     msg.style.color = '#2E6B4F';
-    msg.textContent = '✓ Handed over: ' + d.files.map(f => `${f.code} (${f.filename})`).join(', ');
+    msg.textContent = d.released
+      ? `✓ Printing now: ${d.files.map(f => f.code).join(', ')}. Collect ₹${(d.amount / 100).toFixed(2)} from the customer.`
+      : '✓ Handed over: ' + d.files.map(f => `${f.code} (${f.filename})`).join(', ');
     if (typeof refresh === 'function') refresh();
     return true;
   } catch { msg.style.color = '#B3261E'; msg.textContent = 'Network problem. Try again.'; return false; }
@@ -535,18 +553,21 @@ function renderPayouts(s) {
   document.getElementById('poOn').style.display = s && s.payoutsOn ? 'block' : 'none';
   if (!s || !s.payoutsOn) return;
   document.getElementById('poDue').textContent = rsPo(Math.max(0, s.due));
+  document.getElementById('poDue').previousElementSibling.textContent = s.due < 0 ? 'You owe DocuFast' : 'Next payout';
+  if (s.due < 0) document.getElementById('poDue').textContent = rsPo(-s.due);
   document.getElementById('poWhen').textContent = s.due < 0
-    ? 'A refund was taken back after your last payout. ' + rsPo(-s.due) + ' will be adjusted from your next earnings.'
+    ? 'This is DocuFast\u2019s fee on pay-at-counter orders (and any refunds). It comes off your next online earnings, or pay it by UPI at the end of the month.'
     : s.due > 0 ? (s.upi ? 'We pay every Sunday by UPI. Expected on ' + dPo(nextSunday()) + '.' : 'Add your UPI ID below so we can pay you.')
     : 'You are fully paid' + (s.lastPaidAt ? ' up to ' + dPo(s.lastPaidAt) : '') + '.';
   const n = s.sinceLast;
-  document.getElementById('poBreak').innerHTML = n.orders ?
+  document.getElementById('poBreak').innerHTML = (n.orders || n.counterOrders) ?
     `<tr><td>${n.orders} online order${n.orders === 1 ? '' : 's'} since ${s.lastPaidAt ? 'last payout' : 'you joined'}</td><td>${rsPo(n.gross)}</td></tr>` +
     `<tr><td>Payment gateway fee (${s.feePct}%)</td><td>− ${rsPo(n.fees)}</td></tr>` +
     `<tr><td>DocuFast fee (${s.commPct}%, max ${rsPo(s.commCap)} per order)</td><td>− ${rsPo(n.comm)}</td></tr>` +
+    (n.counterOrders ? `<tr><td>DocuFast fee on ${n.counterOrders} pay-at-counter order${n.counterOrders === 1 ? '' : 's'} (${rsPo(n.counterGross)} you collected) · ${s.counterPct}%</td><td>− ${rsPo(n.counterComm)}</td></tr>` : '') +
     (s.due !== n.net ? `<tr><td>${s.due < n.net ? 'Extra paid earlier / refunds' : 'Unpaid from earlier'}</td><td>${s.due < n.net ? '− ' : '+ '}${rsPo(Math.abs(s.due - n.net))}</td></tr>` : '') +
-    `<tr class="t"><td>Next payout</td><td>${rsPo(s.due)}</td></tr>` : '';
-  document.getElementById('poRates').textContent = 'Only printed, online-paid orders count. A refunded order is taken off the next payout.';
+    `<tr class="t"><td>${s.due < 0 ? 'You owe DocuFast' : 'Next payout'}</td><td>${rsPo(Math.abs(s.due))}</td></tr>` : '';
+  document.getElementById('poRates').textContent = 'Online orders: we collect the money and pay you every Sunday. Pay-at-counter orders: you keep the cash, and our small fee comes off your payout. A refunded order is taken off the next payout.';
   const upi = document.getElementById('poUpi'), nm = document.getElementById('poName');
   if (document.activeElement !== upi) upi.value = s.upi || '';
   if (document.activeElement !== nm) nm.value = s.upiName || '';

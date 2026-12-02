@@ -18,6 +18,7 @@ export default async function handler(req, res) {
     // Doorstep delivery is offered when the shop has set its location.
     out.delivery = shop && shop.lat != null && shop.lng != null ? { available: true, ...DELIVERY, town: TOWN.name } : { available: false };
     out.printerProblem = st.printerProblem;
+    out.counter = shop && shop.counter_on ? { available: true, max: shop.counter_max } : { available: false };
   } catch {
     out.prices = normalizePrices(null);
   }

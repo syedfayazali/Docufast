@@ -111,6 +111,8 @@ const pagesField = document.getElementById('pagesField');
 const copiesInput = document.getElementById('copies');
 const amountLabel = document.getElementById('amountLabel');
 const payBtn = document.getElementById('payBtn');
+const counterBtn = document.getElementById('counterBtn');
+let counterCfg = null, counterTotal = 0;
 const next1 = document.getElementById('next1');
 const uploadStatus = document.getElementById('uploadStatus');
 
@@ -325,14 +327,49 @@ function updatePrice() {
   const dOk = !delivery || delivery.ready();
   payBtn.disabled = !state.blobUrl || !dOk;
   if (state.blobUrl && !dOk) payBtn.textContent = delivery.problem(); else if (!payBtn.textContent.includes('…')) payBtn.textContent = payLabel();
+  syncCounter(printTotal);
 }
 
+// --- Pay at counter: shown when the shop allows it, for pickup orders up to its limit ---
+loadConfig().then(c => { counterCfg = c.counter || null; syncCounter(); });
+function syncCounter(total) {
+  if (typeof total === 'number') counterTotal = total;
+  const box = document.getElementById('counterBox');
+  const show = !!(counterCfg && counterCfg.available) && !state.account && !(delivery && delivery.on());
+  box.style.display = show ? 'block' : 'none';
+  document.getElementById('payNowNote').style.display = show ? 'block' : 'none';
+  document.getElementById('payNote').style.display = show ? 'none' : 'block';
+  if (!show) return;
+  const over = counterTotal > counterCfg.max;
+  if (!counterBtn.textContent.includes('…')) counterBtn.disabled = payBtn.disabled || over || counterTotal <= 0;
+  document.getElementById('counterNote').textContent = over
+    ? `Pay at counter is for orders up to ${rs(counterCfg.max)}. Please pay online for this one.`
+    : 'Prints when you reach the shop. Pay there by cash or UPI.';
+}
+window.dfSyncCounter = syncCounter;
+counterBtn.addEventListener('click', () => startOrder('counter'));
+
+function resetPayButtons() {
+  payBtn.disabled = false; payBtn.textContent = payLabel();
+  counterBtn.innerHTML = window.dfIcon ? window.dfIcon('store') + ' Pay at counter' : 'Pay at counter';
+  syncCounter();
+}
+async function holdAtCounter(codes, tokens) {
+  const r = await fetch('/api/jobs/counter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codes, tokens }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Could not place the order');
+  return d;
+}
+window.dfHoldAtCounter = holdAtCounter;
+window.dfResetPay = resetPayButtons;
+
 // --- Pay button ---
-payBtn.addEventListener('click', async () => {
-  if (batch.active) return batch.pay();
+payBtn.addEventListener('click', () => startOrder('online'));
+async function startOrder(mode) {
+  if (batch.active) return batch.pay(mode);
   if (!state.blobUrl) return;
-  payBtn.disabled = true;
-  payBtn.textContent = 'Creating order…';
+  payBtn.disabled = true; counterBtn.disabled = true;
+  if (mode === 'counter') counterBtn.textContent = 'Placing order…'; else payBtn.textContent = 'Creating order…';
 
   let createData;
   try {
@@ -361,11 +398,18 @@ payBtn.addEventListener('click', async () => {
     rememberDeleteToken(createData.code, createData.deleteToken);
   } catch (err) {
     alert(err.message);
-    payBtn.disabled = false;
-    payBtn.textContent = payLabel();
+    resetPayButtons();
     return;
   }
 
+  if (mode === 'counter' && !createData.accountBilled) {
+    try {
+      const d = await holdAtCounter([createData.code], { [createData.code]: createData.deleteToken });
+      showTicket(d.job);
+      pollUntilPrinted(d.job.code);
+    } catch (err) { alert(err.message); resetPayButtons(); }
+    return;
+  }
   if (createData.accountBilled) {
     showTicket(createData.job);
     pollUntilPrinted(createData.job.code);
@@ -377,11 +421,11 @@ payBtn.addEventListener('click', async () => {
     await new Promise(r => setTimeout(r, 800));
     const payRes = await fetch(`/api/jobs/${createData.code}/pay`, { method: 'POST' });
     const payData = await payRes.json();
-    if (!payRes.ok) { alert(payData.error); payBtn.disabled = false; payBtn.textContent = payLabel(); return; }
+    if (!payRes.ok) { alert(payData.error); resetPayButtons(); return; }
     showTicket(payData.job);
     pollUntilPrinted(payData.job.code);
   }
-});
+}
 
 // --- Razorpay Standard Checkout modal ---
 function openRazorpayModal({ code, amount, razorpayOrderId, razorpayKeyId }) {
@@ -408,8 +452,7 @@ function openRazorpayModal({ code, amount, razorpayOrderId, razorpayKeyId }) {
         pollUntilPrinted(verifyData.job.code);
       } catch (err) {
         alert('Payment received but verification failed: ' + err.message + '\nPlease contact us with your payment ID: ' + response.razorpay_payment_id);
-        payBtn.disabled = false;
-        payBtn.textContent = payLabel();
+        resetPayButtons();
       }
     },
     prefill: { contact: '', email: '' },
@@ -417,8 +460,7 @@ function openRazorpayModal({ code, amount, razorpayOrderId, razorpayKeyId }) {
     modal: {
       ondismiss: function () {
         // User closed the modal without paying
-        payBtn.disabled = false;
-        payBtn.textContent = payLabel();
+        resetPayButtons();
       },
     },
   };
@@ -426,8 +468,7 @@ function openRazorpayModal({ code, amount, razorpayOrderId, razorpayKeyId }) {
   const rzp = new Razorpay(options);
   rzp.on('payment.failed', function (response) {
     alert('Payment failed: ' + response.error.description + '\nPlease try again.');
-    payBtn.disabled = false;
-    payBtn.textContent = payLabel();
+    resetPayButtons();
   });
   rzp.open();
 }
@@ -479,7 +520,20 @@ function showTicket(job) {
   const pill = document.getElementById('statusPill');
   const note = document.getElementById('ticketNote');
 
+  let hold = document.getElementById('counterTicket');
+  if (job.status === 'on_hold') {
+    pill.textContent = 'Pay at counter'; pill.className = 'status-pill hold';
+    note.textContent = 'Nothing is printed yet, so your file stays private until you are there.';
+    if (!hold) { hold = document.createElement('div'); hold.id = 'counterTicket'; hold.className = 'counter-ticket'; document.querySelector('#ticketCard .stub').insertAdjacentElement('afterend', hold); }
+    hold.innerHTML = '<b></b><span></span>';
+    hold.querySelector('b').textContent = 'Show code ' + job.code + ' at the shop';
+    hold.querySelector('span').textContent = `It prints in seconds when you arrive. Pay ₹${(job.amount / 100).toFixed(2)} there by cash or UPI. Not collected in 24 hours? The order is cancelled and your file is deleted.`;
+    const pw = document.getElementById('printWait'); if (pw) pw.style.display = 'none';
+    return;
+  }
+  if (hold) hold.remove();
   const wait = printWait(job.code, job.pages * job.copies);
+  const pwBox = document.getElementById('printWait'); if (pwBox) pwBox.style.display = '';
   if (job.status === 'printed' || job.status === 'collected') {
     pill.textContent = '✓ Printed'; pill.className = 'status-pill printed';
     note.textContent = 'Your document is printed — collect it from the counter.';
@@ -489,8 +543,8 @@ function showTicket(job) {
     note.textContent = `Payment went through, but printing failed (${job.printError}). Please show this code at the counter.`;
     wait.set('error');
   } else {
-    pill.textContent = 'Paid — printing soon'; pill.className = 'status-pill paid';
-    note.textContent = 'Payment confirmed. Your file has gone to the shop\u2019s printer.';
+    pill.textContent = job.payAtCounter ? 'Printing now — pay at counter' : 'Paid — printing soon'; pill.className = 'status-pill paid';
+    note.textContent = job.payAtCounter ? 'Your file has gone to the shop\u2019s printer. Pay at the counter when you collect it.' : 'Payment confirmed. Your file has gone to the shop\u2019s printer.';
     wait.set(job.printAttempts > 0 ? 'printing' : 'waiting');
   }
   if (delivery) delivery.afterPaid();

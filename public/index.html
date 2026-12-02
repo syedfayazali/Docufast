@@ -207,8 +207,14 @@
       </div>
       <div class="note" id="acctMsg" style="margin-top:6px;min-height:16px;"></div>
       <button class="primary" id="payBtn" disabled>Pay &amp; print</button>
+      <div class="note" id="payNowNote" style="display:none;margin-top:8px;">Ready when you arrive. Pay securely with UPI, cards, or net banking.</div>
+      <div id="counterBox" style="display:none;">
+        <div class="or-line"><span>or</span></div>
+        <button class="ghost counter-btn" id="counterBtn" type="button" disabled><i class="ic" data-ic="store"></i> Pay at counter</button>
+        <div class="note" id="counterNote">Prints when you reach the shop. Pay there by cash or UPI.</div>
+      </div>
       <button class="ghost" id="back3" type="button">Back</button>
-      <div class="note">Pay securely with UPI, cards, or net banking via Razorpay.</div>
+      <div class="note" id="payNote">Pay securely with UPI, cards, or net banking via Razorpay.</div>
     </section>
 
     <div class="price-bar" id="priceBar" style="display:none;">

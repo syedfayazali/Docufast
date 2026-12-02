@@ -189,12 +189,16 @@ export function initBatch(ctx) {
     const dOk = !ctx.delivery || ctx.delivery.ready();
     $('payBtn').disabled = !t.files || busy() || !dOk;
     if (t.files && !dOk) $('payBtn').textContent = ctx.delivery.problem(); else if (!$('payBtn').textContent.includes('…')) $('payBtn').textContent = ctx.payLabel();
+    if (window.dfSyncCounter) window.dfSyncCounter(t.total);
   };
 
   // ---- pay ----
-  b.pay = async function () {
+  b.pay = async function (mode) {
     const payBtn = $('payBtn');
-    payBtn.disabled = true; payBtn.textContent = 'Creating order…';
+    const counterBtn = $('counterBtn');
+    payBtn.disabled = true; if (counterBtn) counterBtn.disabled = true;
+    if (mode === 'counter' && counterBtn) counterBtn.textContent = 'Placing order…'; else payBtn.textContent = 'Creating order…';
+    const reset = () => (window.dfResetPay ? window.dfResetPay() : (payBtn.disabled = false, payBtn.textContent = ctx.payLabel()));
     let data;
     try {
       const res = await fetch('/api/jobs/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
@@ -207,8 +211,14 @@ export function initBatch(ctx) {
       data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not create the order');
       data.jobs.forEach(j => ctx.rememberDeleteToken(j.code, data.tokens[j.code]));
-    } catch (err) { alert(err.message); payBtn.disabled = false; payBtn.textContent = ctx.payLabel(); return; }
+    } catch (err) { alert(err.message); reset(); return; }
 
+    if (mode === 'counter' && !data.accountBilled && window.dfHoldAtCounter) {
+      try {
+        const d = await window.dfHoldAtCounter(data.jobs.map(j => j.code), data.tokens);
+        return b.ticket(d.jobs);
+      } catch (err) { alert(err.message); reset(); return; }
+    }
     if (data.accountBilled) return b.ticket(data.jobs.map(j => ({ ...j, status: 'paid' })));
     if (data.razorpayEnabled) return razorpay(data);
     payBtn.textContent = 'Confirming (mock)…';
@@ -229,13 +239,13 @@ export function initBatch(ctx) {
           b.ticket(v.jobs || data.jobs);
         } catch (err) {
           alert('Payment received but verification failed: ' + err.message + '\nPlease contact us with your payment ID: ' + response.razorpay_payment_id);
-          payBtn.disabled = false; payBtn.textContent = ctx.payLabel();
+          window.dfResetPay ? window.dfResetPay() : (payBtn.disabled = false, payBtn.textContent = ctx.payLabel());
         }
       },
       theme: { color: '#0A2E6E' },
-      modal: { ondismiss: () => { payBtn.disabled = false; payBtn.textContent = ctx.payLabel(); } },
+      modal: { ondismiss: () => { window.dfResetPay ? window.dfResetPay() : (payBtn.disabled = false, payBtn.textContent = ctx.payLabel()); } },
     });
-    rzp.on('payment.failed', r => { alert('Payment failed: ' + r.error.description + '\nPlease try again.'); payBtn.disabled = false; payBtn.textContent = ctx.payLabel(); });
+    rzp.on('payment.failed', r => { alert('Payment failed: ' + r.error.description + '\nPlease try again.'); window.dfResetPay ? window.dfResetPay() : (payBtn.disabled = false, payBtn.textContent = ctx.payLabel()); });
     rzp.open();
   }
 
@@ -248,7 +258,10 @@ export function initBatch(ctx) {
     $('trackLink').style.display = 'none';
     const box = $('batchTickets'); box.style.display = 'block';
     const total = jobs.reduce((a, j) => a + (j.amount || 0), 0);
-    $('ticketNote').textContent = `${plural(jobs.length, 'file')} · ₹${(total / 100).toFixed(2)} printing paid. Each file has its own code — show a code at the counter if asked.`;
+    const atCounter = jobs.some(j => j.status === 'on_hold' || j.payAtCounter);
+    $('ticketNote').textContent = atCounter
+      ? `${plural(jobs.length, 'file')} · pay ₹${(total / 100).toFixed(2)} at the counter by cash or UPI. Show any one code below and the shop prints all files. Not collected in 24 hours? The order is cancelled and the files deleted.`
+      : `${plural(jobs.length, 'file')} · ₹${(total / 100).toFixed(2)} printing paid. Each file has its own code — show a code at the counter if asked.`;
     if (ctx.delivery && ctx.delivery.on()) $('ticketNote').textContent += ' Doorstep delivery is booked: open a code below to track it and see your 4-digit delivery code.';
     const view = {}; jobs.forEach(j => { view[j.code] = j; });
     const paint = () => {
@@ -256,9 +269,18 @@ export function initBatch(ctx) {
         const v = view[j.code] || j;
         const done = v.status === 'printed';
         const bad = v.status === 'paid' && v.printError;
-        return `<a class="b-tix" href="/status.html?code=${encodeURIComponent(j.code)}"><div><b>${esc(j.filename)}</b><small>${plural(j.pages, 'page')} × ${plural(j.copies, 'copy').replace('copys', 'copies')}</small></div><div class="b-code">${esc(j.code)}</div><div class="b-state ${done ? 'ok' : bad ? 'bad' : ''}">${done ? '✓ Printed' : bad ? 'Problem — see counter' : 'Printing soon'}</div></a>`;
+        const held = v.status === 'on_hold';
+        return `<a class="b-tix" href="/status.html?code=${encodeURIComponent(j.code)}"><div><b>${esc(j.filename)}</b><small>${plural(j.pages, 'page')} × ${plural(j.copies, 'copy').replace('copys', 'copies')}</small></div><div class="b-code">${esc(j.code)}</div><div class="b-state ${done ? 'ok' : bad ? 'bad' : ''}">${done ? '✓ Printed' : bad ? 'Problem — see counter' : held ? 'Prints when you arrive' : 'Printing soon'}</div></a>`;
       }).join('');
       const all = jobs.every(j => (view[j.code] || j).status === 'printed');
+      const anyHeld = jobs.some(j => (view[j.code] || j).status === 'on_hold');
+      const pwBox = document.getElementById('printWait');
+      if (anyHeld) {
+        if (pwBox) pwBox.style.display = 'none';
+        $('statusPill').textContent = 'Pay at counter'; $('statusPill').className = 'status-pill hold';
+        return false;
+      }
+      if (pwBox) pwBox.style.display = '';
       if (window.dfTicketWait) {
         const sheets = jobs.reduce((a, j) => a + (j.pages || 1) * (j.copies || 1), 0);
         const w = window.dfTicketWait(jobs.map(j => j.code).join('-'), sheets);

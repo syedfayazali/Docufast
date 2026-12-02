@@ -133,7 +133,7 @@ function render(data) {
   const where = [data.shopName, data.shopAddress, data.shopCity].filter(Boolean).join(', ');
 
   const rl = $('receiptLink');
-  rl.style.display = stage === 'unpaid' || stage === 'expired' ? 'none' : 'block';
+  rl.style.display = stage === 'unpaid' || stage === 'expired' || stage === 'counter' || (job.payAtCounter && stage !== 'collected') ? 'none' : 'block';
   rl.href = '/receipt.html?code=' + encodeURIComponent(job.code);
 
   // Printer animation + countdown while the order is paid but not printed yet.
@@ -148,8 +148,13 @@ function render(data) {
     tl.append(step('now', '1', 'Waiting for payment', 'Your order is created but payment has not completed.'),
               step('', '2', 'Printing', ''), step('', '3', 'Ready to collect', ''));
     note('warn', 'If money was deducted, wait a minute and refresh. Otherwise go back and pay again.');
+  } else if (stage === 'counter') {
+    tl.append(step('done', '✓', 'Order placed', 'Pay at counter'),
+              step('now', '2', 'Go to the shop', `Show code ${job.code}${where ? ' at ' + where : ''}. It prints in seconds while you wait.`),
+              step('', '3', `Pay ₹${(job.amount / 100).toFixed(2)} and collect`, 'Cash or UPI at the counter'));
+    note('ok', 'Nothing is printed until you arrive, so your file stays private. Not collected in 24 hours? The order is cancelled and the file deleted.');
   } else if (stage === 'queued' || stage === 'waiting') {
-    tl.append(step('done', '✓', 'Paid', 'Payment received'),
+    tl.append(step('done', '✓', job.payAtCounter ? 'At the counter' : 'Paid', job.payAtCounter ? 'Pay at the counter when you collect' : 'Payment received'),
               step('now', '2', stage === 'waiting' ? 'Waiting for the shop' : 'Printing',
                    stage === 'waiting' ? "The shop's print computer is offline right now. It will print as soon as it is back." :
                    (data.ahead > 0 ? `${data.ahead} order${data.ahead > 1 ? 's' : ''} ahead of yours` : 'Sending to the printer now')),
@@ -161,9 +166,9 @@ function render(data) {
               step('done', '✓', 'Collected', job.collectedAt ? 'Handed over at ' + fmtTime(job.collectedAt) : 'Handed over at the shop'));
     note('ok', 'Collected. Thank you for printing with DocuFast.');
   } else if (stage === 'printed') {
-    tl.append(step('done', '✓', 'Paid', ''),
+    tl.append(step('done', '✓', job.payAtCounter ? 'At the counter' : 'Paid', ''),
               step('done', '✓', 'Printed', job.printedAt ? 'at ' + fmtTime(job.printedAt) : ''),
-              step('now', '✓', 'Ready to collect', 'Collect it from the tray and show this code if asked.'));
+              step('now', '✓', 'Ready to collect', job.payAtCounter ? `Pay ₹${(job.amount / 100).toFixed(2)} at the counter and collect it.` : 'Collect it from the tray and show this code if asked.'));
     note('ok', 'Done! Your document has been printed.');
   } else if (stage === 'problem') {
     tl.append(step('done', '✓', 'Paid', ''), step('bad', '!', 'Printing hit a problem', ''), step('', '3', 'Ready to collect', ''));
@@ -182,7 +187,7 @@ function render(data) {
   if (stage === 'collected' || stage === 'expired' || stage === 'refunded') { if (timer) clearInterval(timer); }
 }
 
-const HIST_LABEL = { pending_payment: 'Order created', paid: 'Payment received', printed: 'Printed', collected: 'Collected at the shop', print_failed: 'Print problem', retry: 'Print retried', reprint: 'Sent to print again', refunded: 'Refunded', expired: 'Expired — file removed', file_deleted: 'File deleted at your request' };
+const HIST_LABEL = { pending_payment: 'Order created', on_hold: 'Pay at counter chosen', paid: 'Payment received', printed: 'Printed', collected: 'Collected at the shop', print_failed: 'Print problem', retry: 'Print retried', reprint: 'Sent to print again', refunded: 'Refunded', expired: 'Expired — file removed', file_deleted: 'File deleted at your request' };
 function renderHistory(list) {
   $('histWrap').style.display = list.length ? 'block' : 'none';
   const ul = $('hist'); ul.innerHTML = '';

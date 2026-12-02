@@ -8,6 +8,9 @@ export default async function handler(req, res) {
   const guessKey = 'guess:' + clientIp(req);
   if (await rateLimitBlocked(guessKey, 30)) return res.status(429).json({ error: 'Too many wrong codes. Please wait a few minutes.' });
   const job = await getJob(String(req.query.code || '').trim().toUpperCase());
+  if (job && job.payment_provider === 'counter') {
+    return res.status(404).json({ error: 'This order was paid at the shop counter. Please ask the shop for a bill.' });
+  }
   if (!job || !['paid', 'printed', 'refunded'].includes(job.status)) {
     await rateLimit(guessKey, 30, 600);
     return res.status(404).json({ error: 'No paid order found with that code' });
