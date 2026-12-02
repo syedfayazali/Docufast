@@ -49,7 +49,7 @@ async function loadDashboard(viaSession) {
   }
 
   await refresh();
-  loadPlan(); loadSettings(); loadProfile();
+  loadPlan(); loadSettings(); loadProfile(); loadPrinting();
 
   document.getElementById('loader').style.display = 'none';
   document.body.classList.add('signed-in');
@@ -115,6 +115,56 @@ document.querySelectorAll('.hours-presets .chip').forEach(c => c.onclick = () =>
 $s('saveHours').onclick = () => saveHours(hours24 ? { open: '00:00', close: '24:00' } : { open: $s('hOpen').value, close: $s('hClose').value });
 $s('clearHours').onclick = () => saveHours(null);
 ['hOpen', 'hClose'].forEach(id => $s(id).addEventListener('input', () => { hours24 = false; document.querySelectorAll('.hours-presets .chip').forEach(c => c.classList.remove('on')); }));
+// ---- Printing: from phone or PC (one at a time; the server sends orders to one device only) ----
+// Not shown inside the Windows app: that app is unchanged.
+const ago = t => { if (!t) return ''; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+let pmMode = 'pc', pmNext = null;
+function paintPrinting(d) {
+  pmMode = d.mode;
+  $s('printingCard').hidden = false;
+  $s('pmPlanName').textContent = d.mode === 'phone' ? 'Phone printing' : 'PC printing';
+  for (const [key, el, dev] of [['phone', $s('pmPhone'), d.phone], ['pc', $s('pmPc'), d.pc]]) {
+    const on = d.mode === key;
+    el.classList.toggle('on', on); el.classList.toggle('locked', !on);
+    el.querySelector('.pm-active').hidden = !on;
+    el.querySelector('.pm-lock').hidden = on;
+    const dot = el.querySelector('.pm-dot');
+    dot.className = 'pm-dot' + (dev && dev.online ? (dev.state === 'error' || dev.state === 'offline' ? ' bad' : ' ok') : '');
+    const title = $s(key === 'phone' ? 'pmPhoneTitle' : 'pmPcTitle'), sub = $s(key === 'phone' ? 'pmPhoneSub' : 'pmPcSub');
+    if (key === 'phone') {
+      title.textContent = dev ? dev.printer : 'No phone set up yet';
+      sub.textContent = !dev ? 'Needs the DF Shop Android app (coming soon)' : dev.online ? (dev.state === 'ready' ? 'Ready · phone online' : 'Phone online · printer ' + dev.state) : 'Phone offline · last seen ' + ago(dev.lastSeen);
+    } else {
+      title.textContent = dev ? 'Shop PC · ' + dev.printer : 'Shop PC';
+      sub.textContent = !dev ? 'DocuFast Windows app not set up' : !on ? 'Shows orders only' : dev.online ? 'Online · prints new orders automatically' : 'Offline · last seen ' + ago(dev.lastSeen);
+    }
+  }
+}
+async function loadPrinting() {
+  if (IN_APP) return;
+  try { const r = await fetch('/api/admin/printing', { headers: authHeaders() }); if (r.ok) paintPrinting(await r.json()); } catch { /* optional */ }
+}
+document.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => {
+  pmNext = b.dataset.switch;
+  $s('pmSheetTitle').textContent = pmNext === 'phone' ? 'Switch to phone printing?' : 'Switch to PC printing?';
+  $s('pmSheetBody').textContent = pmNext === 'phone'
+    ? 'Orders will print from the DF Shop app on your counter phone. The shop PC keeps showing orders but stops printing. Orders already printing finish first.'
+    : 'Orders will print from the DocuFast Windows app on your shop PC. The phone keeps showing orders and alerts but stops printing. Orders already printing finish first.';
+  $s('pmSheet').hidden = false; $s('pmConfirm').focus();
+});
+$s('pmCancel').onclick = () => { $s('pmSheet').hidden = true; };
+$s('pmSheet').onclick = e => { if (e.target === $s('pmSheet')) $s('pmSheet').hidden = true; };
+$s('pmConfirm').onclick = async () => {
+  $s('pmConfirm').disabled = true;
+  const r = await fetch('/api/admin/printing', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: pmNext }) });
+  const d = await r.json().catch(() => ({}));
+  $s('pmConfirm').disabled = false; $s('pmSheet').hidden = true;
+  const m = $s('pmMsg');
+  if (!r.ok) { m.style.color = '#C0412B'; m.textContent = d.error || 'Could not change.'; return; }
+  m.style.color = '#2E6B4F'; m.textContent = d.mode === 'phone' ? 'Now printing from your phone.' : 'Now printing from your shop PC.';
+  paintPrinting(d);
+};
+
 $s('saveRetention').onclick = () => setCall({ retentionMinutes: $s('sRetention').value.trim() === '' ? null : Number($s('sRetention').value) });
 $s('savePin').onclick = async () => {
   const pin = $s('sNewPin').value.trim();

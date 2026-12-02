@@ -197,6 +197,42 @@
         <div class="msg" id="profileMsg"></div>
       </div>
 
+      <div class="card set-card" id="printingCard" hidden>
+        <div class="set-h"><i class="ic" data-ic="printer"></i><div><b>Printing</b><small>Where your orders print. Only one is on at a time, so an order never prints twice.</small></div></div>
+        <div class="pm-plan"><span>Your plan</span><b id="pmPlanName">PC printing</b></div>
+        <section class="pm-opt" id="pmPhone" aria-label="Print from phone">
+          <div class="pm-body">
+            <div class="pm-top"><i class="ic pm-ic pm-ic-phone" data-ic="phone"></i><div><h3>Print from phone <span class="pm-active" hidden>Active</span></h3><p>The DF Shop app on a phone at the counter prints orders on your Wi-Fi printer. No computer needed.</p></div></div>
+            <div class="pm-status"><span class="pm-dot"></span><div><b id="pmPhoneTitle">No phone set up yet</b><small id="pmPhoneSub">Needs the DF Shop Android app (coming soon)</small></div></div>
+          </div>
+          <div class="pm-lock" hidden>
+            <i class="ic" data-ic="lock"></i>
+            <b>Not in your plan</b>
+            <small>Your shop prints from its PC. Phone printing needs no computer at all.</small>
+            <button class="btn" type="button" data-switch="phone">Switch to phone printing</button>
+          </div>
+        </section>
+        <section class="pm-opt" id="pmPc" aria-label="Print from shop PC">
+          <div class="pm-body">
+            <div class="pm-top"><i class="ic pm-ic" data-ic="monitor"></i><div><h3>Print from shop PC <span class="pm-active" hidden>Active</span></h3><p>The DocuFast Windows app prints on any USB or Wi-Fi printer connected to your shop computer.</p></div></div>
+            <div class="pm-status"><span class="pm-dot"></span><div><b id="pmPcTitle">Shop PC</b><small id="pmPcSub">Checking…</small></div></div>
+          </div>
+          <div class="pm-lock" hidden>
+            <i class="ic" data-ic="lock"></i>
+            <b>Not in your plan</b>
+            <small>Your shop prints from its phone. The PC app still shows every order.</small>
+            <button class="btn" type="button" data-switch="pc">Switch to PC printing</button>
+          </div>
+        </section>
+        <div class="msg" id="pmMsg"></div>
+      </div>
+      <div class="pm-sheet" id="pmSheet" hidden>
+        <div class="pm-sheet-in" role="dialog" aria-modal="true" aria-labelledby="pmSheetTitle">
+          <h3 id="pmSheetTitle"></h3>
+          <p id="pmSheetBody"></p>
+          <div class="pm-sheet-btns"><button class="btn" type="button" id="pmCancel">Cancel</button><button class="btn primary" type="button" id="pmConfirm">Change plan</button></div>
+        </div>
+      </div>
       <div class="card set-card" id="hoursCard">
         <div class="set-h"><i class="ic" data-ic="clock"></i><div><b>Business hours</b><small>Customers see "Open now" or "Closed" on Print near you and in the DocuFast app.</small></div></div>
         <div class="hours-row">

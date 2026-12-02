@@ -186,6 +186,9 @@ test('print mode: PC by default; only one device ever gets orders', async () => 
   assert.equal(p.body.pc.online, true, 'the shop PC from setup is online');
   assert.equal(p.body.phone, null);
   assert.equal((await st.patch('/api/admin/printing', { mode: 'fax' })).status, 400);
+  const early = await st.patch('/api/admin/printing', { mode: 'phone' });
+  assert.equal(early.status, 400, 'cannot switch to phone printing before a phone is set up');
+  assert.match(early.body.error, /DF Shop app/);
   // In PC mode the phone gets nothing, even if it asks.
   const hb = await st.post('/api/admin/phone-print/heartbeat', { deviceId: 'testphone-0001', printerName: 'HP Smart Tank 750', printerState: 'ready', version: '1.0' });
   assert.equal(hb.status, 200, hb.text);
