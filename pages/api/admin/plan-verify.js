@@ -1,5 +1,5 @@
 import { authStaff } from '@/lib/staff';
-import { finalizePlanOrder, getShopPlanRow } from '@/lib/db';
+import { finalizePlanOrder, getShopPlanRow } from '@/lib/subscriptions/plans';
 import { verifySignature, verifySubscriptionSignature } from '@/lib/razorpay';
 import { billingState } from '@/lib/plans';
 

@@ -15,7 +15,8 @@
 // Runs on Vercel Cron (see vercel.json) — set CRON_SECRET in your env vars
 // and Vercel automatically sends it as a Bearer token on every cron
 // invocation, which is what the check below verifies.
-import { findAbandonedJobs, findStaleFailedJobs, markJobExpired, clearJobBlob, findExpiredPrintedBlobs, listUnpaidRazorpayJobsAll, markPaid, referencedBlobUrls } from '@/lib/db';
+import { findAbandonedJobs, markJobExpired, clearJobBlob, findExpiredPrintedBlobs, listUnpaidRazorpayJobsAll, markPaid, referencedBlobUrls } from '@/lib/orders/jobs';
+import { findStaleFailedJobs } from '@/lib/printing/queue';
 import { listOldPrivateBlobs, deletePrivate } from '@/lib/privateBlob';
 import { deleteFile } from '@/lib/blob';
 import { findCapturedPayment, isConfigured } from '@/lib/razorpay';

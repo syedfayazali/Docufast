@@ -1,4 +1,4 @@
-import { createShopLead } from '@/lib/db';
+import { createShopLead } from '@/lib/owner/owner';
 import { planIds } from '@/lib/plans';
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);

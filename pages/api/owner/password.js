@@ -1,6 +1,6 @@
 // Change the owner password. POST { current, next }. Needs a signed-in session
 // AND the current password, so a left-open browser can't be used to take over.
-import { verifyOwnerPassword, setOwnerPassword } from '@/lib/db';
+import { verifyOwnerPassword, setOwnerPassword } from '@/lib/owner/owner';
 import { isOwner, safeEqual } from '@/lib/auth';
 import { settings } from '@/lib/settings';
 

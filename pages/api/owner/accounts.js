@@ -1,5 +1,5 @@
 import { isOwner } from '@/lib/auth';
-import { listAccounts, createAccount, updateAccount, rotateAccountCode, recordAccountPayment, getAccountStatement } from '@/lib/db';
+import { listAccounts, createAccount, updateAccount, rotateAccountCode, recordAccountPayment, getAccountStatement } from '@/lib/accounts/accounts';
 
 // Owner-only business accounts: create (code shown once), limits, payments, statement (JSON or CSV).
 export default async function handler(req, res) {

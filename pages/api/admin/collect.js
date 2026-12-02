@@ -1,6 +1,6 @@
 import { authStaff } from '@/lib/staff';
-import { markCollected } from '@/lib/local';
-import { releaseCounterJob } from '@/lib/db';
+import { markCollected } from '@/lib/orders/counter';
+import { releaseCounterJob } from '@/lib/orders/counter';
 
 // Counter: staff enter the customer's order code.
 // - A "Pay at counter" order on hold is sent to the printer now (collect the money).

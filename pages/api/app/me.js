@@ -1,5 +1,6 @@
 import { appSession } from '@/lib/appauth';
-import { getShopPlanRow, getShopById } from '@/lib/db';
+import { getShopById } from '@/lib/shops/shops';
+import { getShopPlanRow } from '@/lib/subscriptions/plans';
 import { billingState, getPlan, TRIAL_DAYS } from '@/lib/plans';
 
 // Who is signed in, and (if they have one) their shop and plan. The printer key is handed to the

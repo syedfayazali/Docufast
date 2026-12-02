@@ -1,8 +1,9 @@
 import { isOwner, isLegacyAgentKey } from '@/lib/auth';
-import { listRecentJobs, publicView, getShopToday } from '@/lib/db';
+import { listRecentJobs, publicView } from '@/lib/orders/jobs';
+import { getShopToday } from '@/lib/shops/stats';
 import { authStaff } from '@/lib/staff';
 import { browserPush, shopChannel, ownerChannel } from '@/lib/wake';
-import { deliveryFlags } from '@/lib/local';
+import { deliveryFlags } from '@/lib/delivery/deliveries';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });

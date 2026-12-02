@@ -8,7 +8,9 @@ import { isOwner, isLegacyAgentKey } from '@/lib/auth';
 // pending.js). The FIRST computer to call in with a given shop key claims
 // it; any OTHER computer using the same key gets rejected with 409 instead
 // of silently running alongside the original and racing it for jobs.
-import { getShopByApiKey, registerPrinter, heartbeatPrinter, checkAndBindMachine, recordAgentInfo, printerSlotFree, countWaitingJobs } from '@/lib/db';
+import { registerPrinter, heartbeatPrinter, checkAndBindMachine, recordAgentInfo, printerSlotFree } from '@/lib/printing/printers';
+import { countWaitingJobs } from '@/lib/printing/queue';
+import { getShopByApiKey } from '@/lib/shops/shops';
 import { getPlan } from '@/lib/plans';
 
 export default async function handler(req, res) {

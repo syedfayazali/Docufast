@@ -1,4 +1,4 @@
-import { getShopPhoto } from '@/lib/local';
+import { getShopPhoto } from '@/lib/shops/listing';
 
 // Public shop photo (shown in "Print near you"). Photos never change once added, so they cache for long.
 // ?w=320|480|800 returns a smaller copy for cards and galleries (the original when resizing is unavailable).

@@ -1,4 +1,5 @@
-import { createAppSession, normEmail, rateLimit, clientIp, upsertAppUser } from '@/lib/db';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { createAppSession, normEmail, upsertAppUser } from '@/lib/identity/appUsers';
 import { settings } from '@/lib/settings';
 
 // "Continue with Google" for the shop portal. Google gives the browser a signed ID token;

@@ -1,5 +1,5 @@
 import { isOwner } from '@/lib/auth';
-import { listServices, updateService } from '@/lib/db';
+import { listServices, updateService } from '@/lib/catalog/services';
 
 // Owner-only: see every service (including switched-off ones) and edit name,
 // fee (paise), on/off and the list of required documents.

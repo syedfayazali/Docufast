@@ -1,5 +1,5 @@
 import { readBytes } from '@/lib/privateBlob';
-import { rateLimit, clientIp } from '@/lib/db';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 // Detects page count server-side before payment so the customer sees
 // the correct price. Takes the uploaded file's Blob URL and returns the
 // page count. The result is shown to the customer and confirmed before

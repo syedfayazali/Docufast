@@ -1,5 +1,5 @@
 import { authStaff } from '@/lib/staff';
-import { listJobsForExport } from '@/lib/db';
+import { listJobsForExport } from '@/lib/orders/jobs';
 import { csvHead, csvRow } from '@/lib/csv';
 
 // The shop's own printed orders as a CSV (never other shops').

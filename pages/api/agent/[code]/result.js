@@ -1,6 +1,9 @@
 import { getPlan } from '@/lib/plans';
 import { isOwner, isLegacyAgentKey } from '@/lib/auth';
-import { getShopByApiKey, checkAndBindMachine, getJob, markPrinted, markPrintFailed } from '@/lib/db';
+import { getJob } from '@/lib/orders/jobs';
+import { checkAndBindMachine } from '@/lib/printing/printers';
+import { markPrinted, markPrintFailed } from '@/lib/printing/queue';
+import { getShopByApiKey } from '@/lib/shops/shops';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });

@@ -22,8 +22,9 @@
 export const config = { api: { bodyParser: false } };
 
 import { verifyWebhookSignature } from '@/lib/razorpay';
-import { listJobsByRazorpayOrder, markPaid, finalizePlanOrder, completeSignup, applySubscriptionCharge, setSubscriptionStatus } from '@/lib/db';
-import { markDeliveryPaid } from '@/lib/local';
+import { listJobsByRazorpayOrder, markPaid } from '@/lib/orders/jobs';
+import { finalizePlanOrder, completeSignup, applySubscriptionCharge, setSubscriptionStatus } from '@/lib/subscriptions/plans';
+import { markDeliveryPaid } from '@/lib/delivery/deliveries';
 
 function readRawBody(req) {
   return new Promise((resolve, reject) => {

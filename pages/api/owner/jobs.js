@@ -1,5 +1,5 @@
 import { isOwner, isLegacyAgentKey } from '@/lib/auth';
-import { listRecentJobs, publicView } from '@/lib/db';
+import { listRecentJobs, publicView } from '@/lib/orders/jobs';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });

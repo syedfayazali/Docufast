@@ -1,5 +1,5 @@
 import { isOwner } from '@/lib/auth';
-import { getPartnerReport, setPartner, recordPayout } from '@/lib/db';
+import { getPartnerReport, setPartner, recordPayout } from '@/lib/ledger/payouts';
 
 // Owner-only: weekly shop payouts (who is owed what, rates, and recording a UPI payment).
 export default async function handler(req, res) {

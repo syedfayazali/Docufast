@@ -1,5 +1,6 @@
 import { authStaff } from '@/lib/staff';
-import { listShopEmails, createEmailCode, normEmail, linkShopEmailWithCode, unlinkShopEmail, rateLimit, clientIp } from '@/lib/db';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { listShopEmails, createEmailCode, normEmail, linkShopEmailWithCode, unlinkShopEmail } from '@/lib/identity/appUsers';
 import { sendLoginCode } from '@/lib/mail';
 import { settings } from '@/lib/settings';
 

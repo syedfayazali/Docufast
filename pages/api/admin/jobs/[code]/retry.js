@@ -1,5 +1,6 @@
 import { isOwner, isLegacyAgentKey } from '@/lib/auth';
-import { retryPrint, reprintJob, getJob } from '@/lib/db';
+import { getJob } from '@/lib/orders/jobs';
+import { retryPrint, reprintJob } from '@/lib/printing/queue';
 import { authStaff } from '@/lib/staff';
 
 export default async function handler(req, res) {

@@ -1,6 +1,6 @@
 // Owner sign-in. POST { password } -> sets a 12-hour HttpOnly session cookie.
 // Wrong passwords are counted; 5 misses lock sign-in for 10 minutes.
-import { verifyOwnerPassword } from '@/lib/db';
+import { verifyOwnerPassword } from '@/lib/owner/owner';
 import { createOwnerSession, ownerCookie, sessionsConfigured } from '@/lib/auth';
 
 export default async function handler(req, res) {

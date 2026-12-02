@@ -1,8 +1,10 @@
 import { authStaff } from '@/lib/staff';
 import { pinProblem } from '@/lib/auth';
-import { setShopPrices, setShopRetention, setStaffPin, getShopSettings, setShopCounter } from '@/lib/db';
+import { setShopCounter } from '@/lib/orders/counter';
+import { setShopPrices, setShopRetention, getShopSettings } from '@/lib/shops/shops';
+import { setStaffPin } from '@/lib/shops/staffPin';
 import { validatePrices, normalizePrices } from '@/lib/pricing';
-import { getShopHours, setShopHours } from '@/lib/local';
+import { getShopHours, setShopHours } from '@/lib/shops/listing';
 
 // A shop owner manages their OWN shop only. Everything here is keyed to the shop
 // that signed in with its code and PIN; there is no way to name another shop.

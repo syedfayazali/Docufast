@@ -1,4 +1,4 @@
-import { getPublicShop } from '@/lib/local';
+import { getPublicShop } from '@/lib/shops/listing';
 import { publicCors } from '@/lib/cors';
 
 // Public: one listed shop with its prices and reviews.

@@ -8,7 +8,7 @@
 // An order that is paid but not yet printed cannot be deleted here, because
 // that would leave a paid order that can never print. The customer is told to
 // ask the shop to cancel and refund it instead.
-import { getJob, canDeleteJob, markJobDeleted, CUSTOMER_DELETABLE } from '@/lib/db';
+import { getJob, canDeleteJob, markJobDeleted, CUSTOMER_DELETABLE } from '@/lib/orders/jobs';
 import { deleteFile } from '@/lib/blob';
 
 export default async function handler(req, res) {

@@ -1,6 +1,6 @@
 // Lets the owner page ask "am I signed in?" and whether the owner has chosen
 // a personal password yet (until then the shared OWNER_KEY is the password).
-import { ownerPasswordIsSet } from '@/lib/db';
+import { ownerPasswordIsSet } from '@/lib/owner/owner';
 import { isOwner } from '@/lib/auth';
 
 export default async function handler(req, res) {

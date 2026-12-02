@@ -1,4 +1,6 @@
-import { holdForCounter, publicView, rateLimit, rateLimitBlocked, clientIp } from '@/lib/db';
+import { rateLimit, rateLimitBlocked, clientIp } from '@/lib/core/rateLimit';
+import { holdForCounter } from '@/lib/orders/counter';
+import { publicView } from '@/lib/orders/jobs';
 
 // Customer chose "Pay at counter" for an order they just created. The order waits on hold
 // and prints only when they reach the shop (unless the shop prints small orders straight away).

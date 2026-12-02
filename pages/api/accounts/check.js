@@ -1,4 +1,5 @@
-import { lookupAccount, rateLimit, clientIp } from '@/lib/db';
+import { lookupAccount } from '@/lib/accounts/accounts';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 
 // Customer-facing: confirm a business account code and show its name and
 // remaining credit. Unknown codes get the same generic answer.

@@ -1,5 +1,5 @@
 import { authStaff } from '@/lib/staff';
-import { getShopAnalytics } from '@/lib/db';
+import { getShopAnalytics } from '@/lib/shops/stats';
 
 // Insights for the signed-in shop only: peak hours, busy days, orders and revenue.
 export default async function handler(req, res) {

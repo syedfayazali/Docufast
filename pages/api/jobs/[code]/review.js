@@ -1,5 +1,6 @@
-import { getJob, canDeleteJob, rateLimit, clientIp } from '@/lib/db';
-import { addReview, addOrderRating, getReviewForJob } from '@/lib/local';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { getJob, canDeleteJob } from '@/lib/orders/jobs';
+import { addReview, addOrderRating, getReviewForJob } from '@/lib/reviews/reviews';
 
 // Reviews come only from the person who paid: they prove it with the secret kept on
 // their phone at order time, or with the full Razorpay payment id.

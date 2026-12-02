@@ -1,6 +1,7 @@
 import { privateEnabled } from '@/lib/privateBlob';
 import { isOwner } from '@/lib/auth';
-import { resolveShop, getShopPublicStatus, shopLogoUrl } from '@/lib/db';
+import { shopLogoUrl } from '@/lib/shops/profile';
+import { resolveShop, getShopPublicStatus } from '@/lib/shops/shops';
 import { normalizePrices } from '@/lib/pricing';
 import { DELIVERY, TOWN } from '@/lib/nearby';
 import { settings } from '@/lib/settings';

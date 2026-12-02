@@ -1,5 +1,6 @@
 import { isOwner, pinProblem } from '@/lib/auth';
-import { listDeliveries, listExecutives, addExecutive, setExecutiveActive, assignDelivery, cancelDelivery, setRiderShare, recordRiderPayout } from '@/lib/local';
+import { listDeliveries, assignDelivery, cancelDelivery } from '@/lib/delivery/deliveries';
+import { listExecutives, addExecutive, setExecutiveActive, setRiderShare, recordRiderPayout } from '@/lib/delivery/riders';
 
 // DocuFast team: delivery executives and the delivery board.
 export default async function handler(req, res) {

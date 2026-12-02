@@ -1,4 +1,5 @@
-import { createPlanSignup, hasUsedTrial, rateLimit, clientIp } from '@/lib/db';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { createPlanSignup, hasUsedTrial } from '@/lib/subscriptions/plans';
 import { createOrder, isConfigured } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
 import { getPlan, planAmount, termMonths, TRIAL_DAYS } from '@/lib/plans';

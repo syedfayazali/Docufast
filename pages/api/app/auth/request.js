@@ -1,4 +1,5 @@
-import { createEmailCode, normEmail, rateLimit, clientIp } from '@/lib/db';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { createEmailCode, normEmail } from '@/lib/identity/appUsers';
 import { sendLoginCode } from '@/lib/mail';
 
 // Step 1 of sign-in: e-mail a 6-digit code. The answer never says whether the address is known.

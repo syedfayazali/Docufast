@@ -1,4 +1,4 @@
-import { completeSignup } from '@/lib/db';
+import { completeSignup } from '@/lib/subscriptions/plans';
 import { verifySubscriptionSignature } from '@/lib/razorpay';
 
 // Called by the in-app payment window after Razorpay approves the AutoPay. The webhook does

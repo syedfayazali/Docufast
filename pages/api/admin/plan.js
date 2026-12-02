@@ -1,5 +1,5 @@
 import { authStaff } from '@/lib/staff';
-import { createPlanOrder, getShopPlanRow, setSubscriptionStatus } from '@/lib/db';
+import { createPlanOrder, getShopPlanRow, setSubscriptionStatus } from '@/lib/subscriptions/plans';
 import { createOrder, isConfigured, cancelRzpSubscription } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
 import { PLANS, billingState, getPlan, planAmount, termMonths, yearlyPrice } from '@/lib/plans';

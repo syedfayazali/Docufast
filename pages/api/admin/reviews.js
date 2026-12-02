@@ -1,5 +1,5 @@
 import { authStaff } from '@/lib/staff';
-import { listShopReviews, listOrderRatings, replyToReview } from '@/lib/local';
+import { listShopReviews, listOrderRatings, replyToReview } from '@/lib/reviews/reviews';
 
 // A shop sees its own reviews and can reply. It cannot edit or remove them.
 export default async function handler(req, res) {

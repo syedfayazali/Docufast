@@ -1,4 +1,4 @@
-import { getShopLogoBySlug } from '@/lib/db';
+import { getShopLogoBySlug } from '@/lib/shops/profile';
 
 // Public shop logo. The URL carries ?v=<version>, so a new logo gets a new URL and this can cache for long.
 export default async function handler(req, res) {

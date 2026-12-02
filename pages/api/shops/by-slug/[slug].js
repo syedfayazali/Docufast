@@ -1,4 +1,4 @@
-import { getShopBySlug } from '@/lib/db';
+import { getShopBySlug } from '@/lib/shops/shops';
 
 // Public, read-only lookup — used by the signage/poster page to show a shop's
 // display name next to its QR code. Only ever returns non-sensitive fields

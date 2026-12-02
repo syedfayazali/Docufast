@@ -1,4 +1,4 @@
-import { listServices } from '@/lib/db';
+import { listServices } from '@/lib/catalog/services';
 
 // Public: the document checklists the owner has switched on.
 export default async function handler(req, res) {

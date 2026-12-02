@@ -2,8 +2,8 @@
 // a successful payment; we verify their HMAC signature before marking anything
 // as paid. A frontend-only "payment succeeded" message is never trusted here.
 import { verifySignature } from '@/lib/razorpay';
-import { listJobsByRazorpayOrder, markPaid, getJob, publicView } from '@/lib/db';
-import { markDeliveryPaid } from '@/lib/local';
+import { listJobsByRazorpayOrder, markPaid, getJob, publicView } from '@/lib/orders/jobs';
+import { markDeliveryPaid } from '@/lib/delivery/deliveries';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });

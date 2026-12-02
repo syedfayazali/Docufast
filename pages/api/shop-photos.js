@@ -1,6 +1,6 @@
 import { isOwner } from '@/lib/auth';
 import { authStaff } from '@/lib/staff';
-import { listShopPhotos, addShopPhoto, deleteShopPhoto } from '@/lib/local';
+import { listShopPhotos, addShopPhoto, deleteShopPhoto } from '@/lib/shops/listing';
 export const config = { api: { bodyParser: { sizeLimit: '1.5mb' } } };
 
 // Shop photos: the shop manages its own (code + PIN); the DocuFast owner can manage any shop's.

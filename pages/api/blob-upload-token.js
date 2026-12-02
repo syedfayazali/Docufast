@@ -10,7 +10,7 @@
 //   - otherwise: refused. There is no public store any more.
 import { handleUpload as handleUploadPrivate } from 'blob2/client';
 import { privateEnabled, privateToken } from '@/lib/privateBlob';
-import { rateLimit, clientIp } from '@/lib/db';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25MB — generous for any real print job
 

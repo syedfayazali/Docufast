@@ -1,5 +1,5 @@
 import { quoteOrder, quoteBatch } from '@/lib/quote';
-import { rateLimit, clientIp } from '@/lib/db';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 
 // Customer asks "does this code work on my order, and what do I save?".
 // The subtotal is recomputed here from the shop's prices — never trusted from the browser.

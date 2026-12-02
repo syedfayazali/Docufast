@@ -1,5 +1,5 @@
 import { authStaff } from '@/lib/staff';
-import { getShopProfile, setShopName, setShopLogo, removeShopLogo } from '@/lib/db';
+import { getShopProfile, setShopName, setShopLogo, removeShopLogo } from '@/lib/shops/profile';
 export const config = { api: { bodyParser: { sizeLimit: '600kb' } } };
 
 // A shop sets its OWN display name and logo. Keyed to the signed-in shop only.

@@ -1,4 +1,5 @@
-import { getJob, getJobStatusExtras, rateLimit, rateLimitBlocked, clientIp } from '@/lib/db';
+import { rateLimit, rateLimitBlocked, clientIp } from '@/lib/core/rateLimit';
+import { getJob, getJobStatusExtras } from '@/lib/orders/jobs';
 
 // Customer receipt data. Only for orders that were actually paid. This is a
 // payment receipt, NOT a tax invoice (the business has no GSTIN), and the page

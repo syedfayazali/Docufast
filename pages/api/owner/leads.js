@@ -1,5 +1,5 @@
 import { isOwner } from '@/lib/auth';
-import { listShopLeads, setLeadStatus } from '@/lib/db';
+import { listShopLeads, setLeadStatus } from '@/lib/owner/owner';
 
 // Owner-only: software trial requests from the landing page.
 export default async function handler(req, res) {

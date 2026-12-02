@@ -1,5 +1,5 @@
-import { getJob, markPaid, publicView } from '@/lib/db';
-import { markDeliveryPaidForJob } from '@/lib/local';
+import { getJob, markPaid, publicView } from '@/lib/orders/jobs';
+import { markDeliveryPaidForJob } from '@/lib/delivery/deliveries';
 import { settings } from '@/lib/settings';
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });

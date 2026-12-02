@@ -1,5 +1,5 @@
 import { isOwner } from '@/lib/auth';
-import { listCoupons, createCoupon, setCouponActive } from '@/lib/db';
+import { listCoupons, createCoupon, setCouponActive } from '@/lib/catalog/coupons';
 
 // Owner-only coupon / referral code management.
 export default async function handler(req, res) {

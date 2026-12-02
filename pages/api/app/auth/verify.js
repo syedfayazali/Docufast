@@ -1,4 +1,5 @@
-import { checkEmailCode, createAppSession, normEmail, rateLimit, clientIp } from '@/lib/db';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { checkEmailCode, createAppSession, normEmail } from '@/lib/identity/appUsers';
 
 // Step 2: the code proves the e-mail address. The session returned works only on this computer.
 export default async function handler(req, res) {

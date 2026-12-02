@@ -1,5 +1,6 @@
 import { isOwner, isLegacyAgentKey } from '@/lib/auth';
-import { listShops, createShop, ensureSchema } from '@/lib/db';
+import { ensureSchema } from '@/lib/core/db';
+import { listShops, createShop } from '@/lib/shops/shops';
 
 export default async function handler(req, res) {
   if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });

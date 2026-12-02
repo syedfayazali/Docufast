@@ -1,5 +1,5 @@
 import { isOwner } from '@/lib/auth';
-import { listSubscriptions, setShopTrial, recordShopPayment, clearShopPlan } from '@/lib/db';
+import { listSubscriptions, setShopTrial, recordShopPayment, clearShopPlan } from '@/lib/subscriptions/plans';
 import { PLANS, TRIAL_DAYS, YEARLY_MONTHS_PAID, billingState, getPlan } from '@/lib/plans';
 
 // Owner-only: every shop's plan, trial / paid-until date, and the payments recorded.

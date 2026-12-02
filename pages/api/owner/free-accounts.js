@@ -1,5 +1,5 @@
 import { isOwner } from '@/lib/auth';
-import { createFreeAccount, listFreeAccounts } from '@/lib/db';
+import { createFreeAccount, listFreeAccounts } from '@/lib/owner/owner';
 
 // Owner-only: accounts that never need a subscription. "owner" = your own shop (Pro, no end date);
 // "test" = a Pro account for N days to try or demo the app. Both sign in to the desktop app by email code.

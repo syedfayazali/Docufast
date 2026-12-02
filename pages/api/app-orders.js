@@ -1,5 +1,5 @@
-import { listAppOrders, listAppLive } from '@/lib/local';
-import { rateLimit, clientIp } from '@/lib/db';
+import { listAppOrders, listAppLive } from '@/lib/orders/appOrders';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 
 // The DocuFast India app shows a user's print orders. The private reference is the
 // user's own secret (random, 64 characters), sent in the body, never in the URL.

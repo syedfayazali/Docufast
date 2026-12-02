@@ -1,4 +1,4 @@
-import { listNearbyShops } from '@/lib/local';
+import { listNearbyShops } from '@/lib/shops/listing';
 import { publicCors } from '@/lib/cors';
 
 // Public: shops listed in "Print near you". Location (if given) only sorts the list; it is not stored.

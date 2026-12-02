@@ -3,7 +3,8 @@
 // Vercel's own cron calls this once a day; for real-time alerts point a free uptime monitor
 // (e.g. UptimeRobot) at  /api/cron/alerts?key=<CRON_SECRET>  every 5 minutes.
 // A shop is reported at most once an hour.
-import { dbQuery, rateLimit } from '@/lib/db';
+import { dbQuery } from '@/lib/core/db';
+import { rateLimit } from '@/lib/core/rateLimit';
 import { sendAlert } from '@/lib/mail';
 import { settings } from '@/lib/settings';
 

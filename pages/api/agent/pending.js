@@ -1,9 +1,8 @@
 import { isOwner, isLegacyAgentKey } from '@/lib/auth';
-import {
-  getShopByApiKey, listPendingPrintJobs, assignPrinter, checkAndBindMachine,
-  claimUnassignedJobs, listRecentUnpaidRazorpayJobs, markPaid,
-  findExpiredPrintedBlobs, clearJobBlob,
-} from '@/lib/db';
+import { listRecentUnpaidRazorpayJobs, markPaid, findExpiredPrintedBlobs, clearJobBlob } from '@/lib/orders/jobs';
+import { checkAndBindMachine } from '@/lib/printing/printers';
+import { listPendingPrintJobs, assignPrinter, claimUnassignedJobs } from '@/lib/printing/queue';
+import { getShopByApiKey } from '@/lib/shops/shops';
 import { getPlan } from '@/lib/plans';
 import { findCapturedPayment, isConfigured } from '@/lib/razorpay';
 import { deleteFile } from '@/lib/blob';

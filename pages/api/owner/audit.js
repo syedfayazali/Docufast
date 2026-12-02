@@ -1,7 +1,7 @@
 // Owner-only audit view for one job: every status change and every time its
 // file was opened. GET /api/owner/audit?code=ABC123
 import { isOwner } from '@/lib/auth';
-import { getJob, getJobHistory, getFileAccessLog } from '@/lib/db';
+import { getJob, getJobHistory, getFileAccessLog } from '@/lib/orders/jobs';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });

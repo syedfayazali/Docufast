@@ -1,5 +1,5 @@
 import { authStaff } from '@/lib/staff';
-import { getShopPayoutStatement, setShopPayoutUpi } from '@/lib/db';
+import { getShopPayoutStatement, setShopPayoutUpi } from '@/lib/ledger/payouts';
 
 // A shop sees its OWN payout statement and sets where it wants to be paid.
 // Keyed to the signed-in shop only; there is no way to name another shop.

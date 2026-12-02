@@ -1,4 +1,4 @@
-import { completeSignup, takeSignupCredentials } from '@/lib/db';
+import { completeSignup, takeSignupCredentials } from '@/lib/subscriptions/plans';
 import { verifySignature, verifySubscriptionSignature } from '@/lib/razorpay';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));

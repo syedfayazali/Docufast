@@ -1,7 +1,10 @@
 import { isOwner, pinProblem } from '@/lib/auth';
-import { toggleShop, setShopVerified, resetShopMachine, rotateShopKey, setStaffPin, setShopPrices, setShopRetention, linkEmailToShop, normEmail, getShopById, deleteShop } from '@/lib/db';
+import { linkEmailToShop, normEmail } from '@/lib/identity/appUsers';
+import { resetShopMachine } from '@/lib/printing/printers';
+import { toggleShop, setShopVerified, rotateShopKey, setShopPrices, setShopRetention, getShopById, deleteShop } from '@/lib/shops/shops';
+import { setStaffPin } from '@/lib/shops/staffPin';
 import { validatePrices } from '@/lib/pricing';
-import { setShopListing } from '@/lib/local';
+import { setShopListing } from '@/lib/shops/listing';
 
 export default async function handler(req, res) {
   if (req.method !== 'PATCH' && req.method !== 'DELETE') return res.status(405).json({ error: 'Method not allowed' });

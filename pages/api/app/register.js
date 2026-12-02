@@ -1,5 +1,7 @@
 import { appSession } from '@/lib/appauth';
-import { createPlanSignup, hasUsedTrial, rateLimit, clientIp, setAppUserName } from '@/lib/db';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { setAppUserName } from '@/lib/identity/appUsers';
+import { createPlanSignup, hasUsedTrial } from '@/lib/subscriptions/plans';
 import { isConfigured } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
 import { getPlan, planAmount, termMonths, TRIAL_DAYS } from '@/lib/plans';

@@ -3,7 +3,7 @@
 // or logged link stops working almost immediately and the file itself never
 // has a public address.
 import { Readable } from 'stream';
-import { getJob, logFileAccess } from '@/lib/db';
+import { getJob, logFileAccess } from '@/lib/orders/jobs';
 import { privateEnabled, readPrivate, verifyFileLink, isBlobUrl } from '@/lib/privateBlob';
 
 // Big scans take a while to stream to the shop; raise the function time limit.

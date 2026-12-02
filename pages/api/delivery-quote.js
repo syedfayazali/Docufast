@@ -1,4 +1,5 @@
-import { resolveShop, rateLimit, clientIp } from '@/lib/db';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { resolveShop } from '@/lib/shops/shops';
 import { deliveryQuote } from '@/lib/nearby';
 
 // Checkout: the doorstep-delivery fee for this shop and the customer's location. The order API works it out again.

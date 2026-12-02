@@ -1,9 +1,6 @@
 import { riderId, createRiderSession, riderCookie, pinProblem } from '@/lib/auth';
-import { rateLimit, clientIp } from '@/lib/db';
-import {
-  checkExecutiveLogin, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery,
-  listOpenOffers, acceptDelivery, setRiderDuty, updateRiderLocation, updateRiderProfile, changeRiderPin, riderEarnings,
-} from '@/lib/local';
+import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { checkExecutiveLogin, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery, listOpenOffers, acceptDelivery, setRiderDuty, updateRiderLocation, updateRiderProfile, changeRiderPin, riderEarnings } from '@/lib/delivery/riders';
 
 // Rider app: sign in with mobile + PIN; go on duty; see and accept paid deliveries;
 // collect after the shop prints; share location while carrying an order; finish with
