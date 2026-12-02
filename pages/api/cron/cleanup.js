@@ -21,8 +21,9 @@ import { listOldPrivateBlobs, deletePrivate } from '@/lib/privateBlob';
 import { deleteFile } from '@/lib/blob';
 import { findCapturedPayment, isConfigured } from '@/lib/razorpay';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   // Fail closed: without CRON_SECRET nobody can trigger a cleanup run.
   const auth = req.headers['authorization'];
   if (!settings.cronSecret() || auth !== `Bearer ${settings.cronSecret()}`) {
@@ -95,3 +96,5 @@ export default async function handler(req, res) {
   console.log('Cleanup cron ran:', results);
   return res.status(200).json({ ok: true, ...results });
 }
+
+export default api({ ANY: handler });

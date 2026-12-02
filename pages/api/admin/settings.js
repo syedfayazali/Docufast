@@ -1,16 +1,14 @@
-import { authStaff } from '@/lib/staff';
 import { pinProblem } from '@/lib/auth';
 import { setShopCounter } from '@/lib/orders/counter';
 import { setShopPrices, setShopRetention, getShopSettings } from '@/lib/shops/shops';
 import { setStaffPin } from '@/lib/shops/staffPin';
 import { validatePrices, normalizePrices } from '@/lib/pricing';
 import { getShopHours, setShopHours } from '@/lib/shops/listing';
+import { api } from '@/lib/api';
 
 // A shop owner manages their OWN shop only. Everything here is keyed to the shop
 // that signed in with its code and PIN; there is no way to name another shop.
-export default async function handler(req, res) {
-  const auth = await authStaff(req);
-  if (!auth.shop) return res.status(auth.status || 401).json({ error: auth.error });
+async function handler(req, res, auth) {
   const id = auth.shop.id;
   res.setHeader('Cache-Control', 'no-store');
 
@@ -48,5 +46,6 @@ export default async function handler(req, res) {
     }
     return res.status(400).json({ error: 'Nothing to change' });
   }
-  return res.status(405).json({ error: 'Method not allowed' });
 }
+
+export default api({ GET: handler, PATCH: handler }, { auth: 'shop' });

@@ -1,13 +1,11 @@
-import { isOwner } from '@/lib/auth';
 import { getJob, markRefunded } from '@/lib/orders/jobs';
 import { refundPayment, isConfigured } from '@/lib/razorpay';
 import { deleteFile } from '@/lib/blob';
+import { api } from '@/lib/api';
 
 // Owner-only. Refunds a paid job in full through Razorpay, removes the file,
 // and marks the job refunded so it can never print or be refunded twice.
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
+async function handler(req, res) {
   if (!isConfigured()) return res.status(400).json({ error: 'Razorpay is not configured' });
 
   const code = String(req.body?.code || '').trim().toUpperCase();
@@ -29,3 +27,5 @@ export default async function handler(req, res) {
   try { await deleteFile(job.blob_url); } catch (e) { console.error('Blob delete after refund failed:', e.message); }
   return res.status(200).json({ ok: true, refundId, amount: job.amount, job: updated ? { code, status: 'refunded' } : null });
 }
+
+export default api({ POST: handler }, { auth: 'owner' });

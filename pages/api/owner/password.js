@@ -1,15 +1,13 @@
 // Change the owner password. POST { current, next }. Needs a signed-in session
 // AND the current password, so a left-open browser can't be used to take over.
 import { verifyOwnerPassword, setOwnerPassword } from '@/lib/owner/owner';
-import { isOwner, safeEqual } from '@/lib/auth';
+import { safeEqual } from '@/lib/auth';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
 const MIN_LENGTH = 10;
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
-  res.setHeader('Cache-Control', 'no-store');
+async function handler(req, res) {
 
   const { current, next } = req.body || {};
   if (typeof next !== 'string' || next.length < MIN_LENGTH) {
@@ -25,3 +23,5 @@ export default async function handler(req, res) {
   await setOwnerPassword(next);
   return res.status(200).json({ ok: true });
 }
+
+export default api({ POST: handler }, { auth: 'owner' });

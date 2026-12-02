@@ -14,6 +14,7 @@ import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
 import { maskAadhaar } from '@/lib/mask';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 
 const IMAGES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'tif'];
@@ -28,8 +29,7 @@ async function pagesOf(name, buffer) {
   return { error: 'This file type is not supported. Please upload a PDF, a Word (.docx) file or a photo.' };
 }
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   try {
     if (!(await rateLimit('jobs:' + clientIp(req), 20, 600))) return res.status(429).json({ error: 'Too many orders from this connection. Please wait a few minutes.' });
     const { items, shopSlug, couponCode, consent, accountCode } = req.body || {};
@@ -117,3 +117,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 }
+
+export default api({ POST: handler });

@@ -1,9 +1,9 @@
-import { isOwner, isLegacyAgentKey } from '@/lib/auth';
+import { isLegacyAgentKey } from '@/lib/auth';
 import { ensureSchema } from '@/lib/core/db';
 import { listShops, createShop } from '@/lib/shops/shops';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
+async function handler(req, res) {
   await ensureSchema();
 
   if (req.method === 'GET') {
@@ -23,6 +23,6 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: err.message });
     }
   }
-
-  return res.status(405).json({ error: 'Method not allowed' });
 }
+
+export default api({ GET: handler, POST: handler }, { auth: 'owner' });

@@ -10,9 +10,9 @@
 // ask the shop to cancel and refund it instead.
 import { getJob, canDeleteJob, markJobDeleted, CUSTOMER_DELETABLE } from '@/lib/orders/jobs';
 import { deleteFile } from '@/lib/blob';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   const code = String(req.query.code || '').trim().toUpperCase();
   const { token, paymentId } = req.body || {};
@@ -38,3 +38,5 @@ export default async function handler(req, res) {
   await markJobDeleted(code);
   return res.status(200).json({ ok: true });
 }
+
+export default api({ POST: handler });

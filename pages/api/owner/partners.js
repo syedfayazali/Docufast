@@ -1,10 +1,8 @@
-import { isOwner } from '@/lib/auth';
 import { getPartnerReport, setPartner, recordPayout } from '@/lib/ledger/payouts';
+import { api } from '@/lib/api';
 
 // Owner-only: weekly shop payouts (who is owed what, rates, and recording a UPI payment).
-export default async function handler(req, res) {
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
-  res.setHeader('Cache-Control', 'no-store');
+async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const r = await getPartnerReport();
@@ -26,3 +24,5 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (e) { return res.status(400).json({ error: e.message }); }
 }
+
+export default api({ ANY: handler }, { auth: 'owner' });

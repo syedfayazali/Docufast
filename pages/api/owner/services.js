@@ -1,10 +1,9 @@
-import { isOwner } from '@/lib/auth';
 import { listServices, updateService } from '@/lib/catalog/services';
+import { api } from '@/lib/api';
 
 // Owner-only: see every service (including switched-off ones) and edit name,
 // fee (paise), on/off and the list of required documents.
-export default async function handler(req, res) {
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
+async function handler(req, res) {
   if (req.method === 'GET') return res.status(200).json({ services: await listServices() });
   if (req.method === 'PATCH') {
     const { id, name, fee, active, slots } = req.body || {};
@@ -16,5 +15,6 @@ export default async function handler(req, res) {
     if (!row) return res.status(404).json({ error: 'Service not found' });
     return res.status(200).json({ ok: true, service: row });
   }
-  return res.status(405).json({ error: 'Method not allowed' });
 }
+
+export default api({ GET: handler, PATCH: handler }, { auth: 'owner' });

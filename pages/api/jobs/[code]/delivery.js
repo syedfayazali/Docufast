@@ -4,11 +4,11 @@ import { createOrder, isConfigured, verifySignature } from '@/lib/razorpay';
 import { quoteForJob, upsertDelivery, getDeliveryForJob, customerDelivery, markDeliveryPaid } from '@/lib/delivery/deliveries';
 import { DELIVERY, TOWN } from '@/lib/nearby';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
 // Home delivery for a paid print order. Only the payer (secret token from order time,
 // or the full payment id) can see the handover code or book delivery.
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   if (!(await rateLimit('delivery:' + clientIp(req), 40, 600))) return res.status(429).json({ error: 'Too many tries. Please wait a few minutes.' });
   const job = await getJob(String(req.query.code || '').trim().toUpperCase());
   if (!job) return res.status(404).json({ error: 'No order found' });
@@ -54,3 +54,5 @@ export default async function handler(req, res) {
   }
   return res.status(400).json({ error: 'Unknown action' });
 }
+
+export default api({ POST: handler });

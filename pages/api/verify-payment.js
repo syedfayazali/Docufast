@@ -4,9 +4,9 @@
 import { verifySignature } from '@/lib/razorpay';
 import { listJobsByRazorpayOrder, markPaid, getJob, publicView } from '@/lib/orders/jobs';
 import { markDeliveryPaid } from '@/lib/delivery/deliveries';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
 
@@ -33,3 +33,5 @@ export default async function handler(req, res) {
   for (const j of found) updated.push(await getJob(j.code));
   return res.status(200).json({ ok: true, job: publicView(updated[0]), jobs: updated.map(publicView) });
 }
+
+export default api({ POST: handler });

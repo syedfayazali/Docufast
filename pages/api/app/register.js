@@ -6,13 +6,13 @@ import { isConfigured } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
 import { getPlan, planAmount, termMonths, TRIAL_DAYS } from '@/lib/plans';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
 // A signed-in owner without a shop registers it and starts the AutoPay subscription (7-day trial
 // or pay now). The shop itself is created only once Razorpay confirms.
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   const s = await appSession(req);
   if (!s) return res.status(401).json({ error: 'Please sign in again.' });
   if (s.shop_id) return res.status(409).json({ error: 'You already have a shop.' });
@@ -45,3 +45,5 @@ export default async function handler(req, res) {
     return res.status(502).json({ error: 'Could not start the subscription. Please try again.' });
   }
 }
+
+export default api({ POST: handler });

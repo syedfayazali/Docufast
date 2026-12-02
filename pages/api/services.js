@@ -1,8 +1,8 @@
 import { listServices } from '@/lib/catalog/services';
+import { api } from '@/lib/api';
 
 // Public: the document checklists the owner has switched on.
-export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   try {
     const rows = await listServices({ onlyActive: true });
     res.setHeader('Cache-Control', 'no-store');
@@ -16,3 +16,5 @@ export default async function handler(req, res) {
     return res.status(200).json({ services: [], tools: null }); // the page must work without services
   }
 }
+
+export default api({ GET: handler });

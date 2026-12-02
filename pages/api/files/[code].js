@@ -5,12 +5,12 @@
 import { Readable } from 'stream';
 import { getJob, logFileAccess } from '@/lib/orders/jobs';
 import { privateEnabled, readPrivate, verifyFileLink, isBlobUrl } from '@/lib/privateBlob';
+import { api } from '@/lib/api';
 
 // Big scans take a while to stream to the shop; raise the function time limit.
 export const config = { api: { responseLimit: false }, maxDuration: 60 };
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   const { code, e, s } = req.query;
   if (!verifyFileLink(code, e, s)) return res.status(403).json({ error: 'Link expired or invalid' });
@@ -46,3 +46,5 @@ export default async function handler(req, res) {
   }
   return res.status(404).json({ error: 'File not found' });
 }
+
+export default api({ GET: handler });

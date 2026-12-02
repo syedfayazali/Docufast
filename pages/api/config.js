@@ -5,10 +5,11 @@ import { resolveShop, getShopPublicStatus } from '@/lib/shops/shops';
 import { normalizePrices } from '@/lib/pricing';
 import { DELIVERY, TOWN } from '@/lib/nearby';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
 // Public settings for the customer page. With ?shop=<slug> it also returns
 // that shop's price list so the page shows the same numbers the server bills.
-export default async function handler(req, res) {
+async function handler(req, res) {
   const proto = req.headers['x-forwarded-proto'] || 'https';
   const host = req.headers['x-forwarded-host'] || req.headers.host;
   const out = { baseUrl: settings.baseUrl() || (/vercel\.app$/.test(host || '') ? 'https://print.docufastindia.com' : `${proto}://${host}`), privateUploads: privateEnabled() };
@@ -31,3 +32,5 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json(out);
 }
+
+export default api({ ANY: handler });

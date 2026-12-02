@@ -1,13 +1,11 @@
-import { authStaff } from '@/lib/staff';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { listShopEmails, createEmailCode, normEmail, linkShopEmailWithCode, unlinkShopEmail } from '@/lib/identity/appUsers';
 import { sendLoginCode } from '@/lib/mail';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
 // Emails that can open THIS shop's portal (email code or Google). Linking needs a code sent to that email.
-export default async function handler(req, res) {
-  const auth = await authStaff(req);
-  if (!auth.shop) return res.status(auth.status || 401).json({ error: auth.error });
+async function handler(req, res, auth) {
   const id = auth.shop.id;
   res.setHeader('Cache-Control', 'no-store');
   const email = normEmail((req.body || {}).email);
@@ -30,5 +28,6 @@ export default async function handler(req, res) {
     await unlinkShopEmail(id, email);
     return res.status(200).json({ ok: true, emails: (await listShopEmails(id)).map(e => e.email) });
   }
-  return res.status(405).json({ error: 'Method not allowed' });
 }
+
+export default api({ DELETE: handler, GET: handler, POST: handler, PUT: handler }, { auth: 'shop' });

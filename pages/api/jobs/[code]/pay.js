@@ -1,8 +1,8 @@
 import { getJob, markPaid, publicView } from '@/lib/orders/jobs';
 import { markDeliveryPaidForJob } from '@/lib/delivery/deliveries';
 import { settings } from '@/lib/settings';
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+import { api } from '@/lib/api';
+async function handler(req, res) {
   if (!settings.mockPaymentsAllowed()) return res.status(403).json({ error: 'Test payments are disabled' });
   const job = await getJob(req.query.code);
   if (!job) return res.status(404).json({ error: 'Job not found' });
@@ -13,3 +13,5 @@ export default async function handler(req, res) {
   const updated = await getJob(job.code);
   return res.status(200).json({ job: publicView(updated) });
 }
+
+export default api({ POST: handler });

@@ -1,7 +1,8 @@
 import { getShopLogoBySlug } from '@/lib/shops/profile';
+import { api } from '@/lib/api';
 
 // Public shop logo. The URL carries ?v=<version>, so a new logo gets a new URL and this can cache for long.
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).end();
   const logo = await getShopLogoBySlug(req.query.slug).catch(() => null);
   if (!logo) return res.status(404).end();
@@ -12,3 +13,5 @@ export default async function handler(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   return res.status(200).send(logo.data);
 }
+
+export default api({ ANY: handler });

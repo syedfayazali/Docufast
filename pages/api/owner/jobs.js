@@ -1,9 +1,10 @@
-import { isOwner, isLegacyAgentKey } from '@/lib/auth';
+import { isLegacyAgentKey } from '@/lib/auth';
 import { listRecentJobs, publicView } from '@/lib/orders/jobs';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
+async function handler(req, res) {
   const jobs = (await listRecentJobs({ limit: 200 })).map(publicView);
   return res.status(200).json({ jobs });
 }
+
+export default api({ GET: handler }, { auth: 'owner' });

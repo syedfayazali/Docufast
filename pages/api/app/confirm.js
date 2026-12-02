@@ -1,10 +1,10 @@
 import { completeSignup } from '@/lib/subscriptions/plans';
 import { verifySubscriptionSignature } from '@/lib/razorpay';
+import { api } from '@/lib/api';
 
 // Called by the in-app payment window after Razorpay approves the AutoPay. The webhook does
 // the same; whichever arrives first creates the shop, and the signed-in e-mail owns it.
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   const b = req.body || {};
   if (!verifySubscriptionSignature({ razorpay_payment_id: b.razorpay_payment_id, razorpay_subscription_id: b.razorpay_subscription_id, razorpay_signature: b.razorpay_signature }))
     return res.status(400).json({ error: 'Payment signature verification failed' });
@@ -16,3 +16,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Setting up your shop is taking a moment. The app will finish it automatically.' });
   }
 }
+
+export default api({ POST: handler });

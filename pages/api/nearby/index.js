@@ -1,8 +1,9 @@
 import { listNearbyShops } from '@/lib/shops/listing';
 import { publicCors } from '@/lib/cors';
+import { api } from '@/lib/api';
 
 // Public: shops listed in "Print near you". Location (if given) only sorts the list; it is not stored.
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (publicCors(req, res)) return;
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   const from = req.query.lat && req.query.lng ? { lat: req.query.lat, lng: req.query.lng } : null;
@@ -15,3 +16,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Could not load shops right now.' });
   }
 }
+
+export default api({ ANY: handler });

@@ -1,11 +1,9 @@
-import { isOwner } from '@/lib/auth';
 import { listJobsForExport } from '@/lib/orders/jobs';
 import { getOwnerReport } from '@/lib/owner/owner';
 import { csvHead, csvRow } from '@/lib/csv';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
+async function handler(req, res) {
 
   if (req.query.format === 'csv') {
     const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
@@ -22,3 +20,5 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json(await getOwnerReport(req.query.days));
 }
+
+export default api({ GET: handler }, { auth: 'owner' });

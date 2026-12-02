@@ -13,6 +13,7 @@ import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 //   Other — returns null (user must enter manually)
 
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
+import { api } from '@/lib/api';
 
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 // sizeLimit is small on purpose now — this endpoint no longer accepts raw
@@ -39,8 +40,7 @@ async function bufferFromRequest(req) {
   throw Object.assign(new Error('Missing blobUrl'), { status: 400 });
 }
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   if (!(await rateLimit('det:' + clientIp(req), 60, 600))) return res.status(429).json({ error: 'Too many requests. Please wait a few minutes.' });
   try {
@@ -72,3 +72,5 @@ export default async function handler(req, res) {
     return res.status(err.status || 500).json({ error: err.message, pages: null });
   }
 }
+
+export default api({ POST: handler });

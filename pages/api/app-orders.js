@@ -1,9 +1,10 @@
 import { listAppOrders, listAppLive } from '@/lib/orders/appOrders';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { api } from '@/lib/api';
 
 // The DocuFast India app shows a user's print orders. The private reference is the
 // user's own secret (random, 64 characters), sent in the body, never in the URL.
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -21,3 +22,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Could not load your prints right now.' });
   }
 }
+
+export default api({ ANY: handler });

@@ -1,4 +1,5 @@
 import { getShopPhoto } from '@/lib/shops/listing';
+import { api } from '@/lib/api';
 
 // Public shop photo (shown in "Print near you"). Photos never change once added, so they cache for long.
 // ?w=320|480|800 returns a smaller copy for cards and galleries (the original when resizing is unavailable).
@@ -9,7 +10,7 @@ async function loadSharp() {
   return sharpMod;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).end();
   const id = parseInt(req.query.id, 10);
   if (!(id > 0)) return res.status(404).end();
@@ -32,3 +33,5 @@ export default async function handler(req, res) {
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   return res.status(200).send(body);
 }
+
+export default api({ ANY: handler });

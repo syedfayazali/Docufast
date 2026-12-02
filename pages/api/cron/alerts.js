@@ -7,8 +7,9 @@ import { dbQuery } from '@/lib/core/db';
 import { rateLimit } from '@/lib/core/rateLimit';
 import { sendAlert } from '@/lib/mail';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   const secret = settings.cronSecret();
   const given = (req.headers.authorization || '').replace(/^Bearer /, '') || String(req.query.key || '');
   if (!secret || given !== secret) return res.status(401).json({ error: 'Unauthorized' });
@@ -47,3 +48,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'failed' });
   }
 }
+
+export default api({ ANY: handler });

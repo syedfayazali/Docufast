@@ -1,11 +1,10 @@
-import { isOwner, pinProblem } from '@/lib/auth';
+import { pinProblem } from '@/lib/auth';
 import { listDeliveries, assignDelivery, cancelDelivery } from '@/lib/delivery/deliveries';
 import { listExecutives, addExecutive, setExecutiveActive, setRiderShare, recordRiderPayout } from '@/lib/delivery/riders';
+import { api } from '@/lib/api';
 
 // DocuFast team: delivery executives and the delivery board.
-export default async function handler(req, res) {
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
-  res.setHeader('Cache-Control', 'no-store');
+async function handler(req, res) {
   if (req.method === 'GET') {
     const [deliveries, executives] = await Promise.all([listDeliveries(), listExecutives()]);
     return res.status(200).json({ deliveries, executives });
@@ -35,3 +34,5 @@ export default async function handler(req, res) {
   }
   return res.status(400).json({ error: 'Unknown action' });
 }
+
+export default api({ ANY: handler }, { auth: 'owner' });

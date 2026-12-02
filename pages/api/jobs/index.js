@@ -13,9 +13,9 @@ export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 import { maskAadhaar } from '@/lib/mask';
 import { checkCheckoutDelivery, insertCheckoutDelivery, markDeliveryPaidForJob } from '@/lib/delivery/deliveries';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   try {
     // Each order reads the uploaded file and opens a payment order, so cap how fast one address can create them.
@@ -155,3 +155,5 @@ async function createJobAndRespond({ res, testMode, appRef, delivery, filename, 
   if (dl.quote) await insertCheckoutDelivery({ orderRef: code, jobCode: code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
   return res.status(201).json({ code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token, razorpayEnabled: false });
 }
+
+export default api({ POST: handler });

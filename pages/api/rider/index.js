@@ -1,12 +1,12 @@
 import { riderId, createRiderSession, riderCookie, pinProblem } from '@/lib/auth';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { checkExecutiveLogin, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery, listOpenOffers, acceptDelivery, setRiderDuty, updateRiderLocation, updateRiderProfile, changeRiderPin, riderEarnings } from '@/lib/delivery/riders';
+import { api } from '@/lib/api';
 
 // Rider app: sign in with mobile + PIN; go on duty; see and accept paid deliveries;
 // collect after the shop prints; share location while carrying an order; finish with
 // the customer's 4-digit code; see earnings and payouts.
-export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+async function handler(req, res) {
   const b = req.body || {};
   if (req.method === 'POST' && b.action === 'login') {
     if (!(await rateLimit('rider:' + clientIp(req), 10, 600))) return res.status(429).json({ error: 'Too many tries. Please wait 10 minutes.' });
@@ -53,3 +53,5 @@ export default async function handler(req, res) {
   } catch (e) { return res.status(400).json({ error: e.message }); }
   return res.status(400).json({ error: 'Unknown action' });
 }
+
+export default api({ ANY: handler });

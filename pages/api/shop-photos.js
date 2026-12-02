@@ -1,11 +1,11 @@
 import { isOwner } from '@/lib/auth';
 import { authStaff } from '@/lib/staff';
 import { listShopPhotos, addShopPhoto, deleteShopPhoto } from '@/lib/shops/listing';
+import { api } from '@/lib/api';
 export const config = { api: { bodyParser: { sizeLimit: '1.5mb' } } };
 
 // Shop photos: the shop manages its own (code + PIN); the DocuFast owner can manage any shop's.
-export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+async function handler(req, res) {
   let shopId = null;
   if (isOwner(req)) shopId = String(req.query.shopId || (req.body || {}).shopId || '') || null;
   if (!shopId) {
@@ -22,5 +22,6 @@ export default async function handler(req, res) {
     const ok = await deleteShopPhoto(shopId, (req.body || {}).id);
     return res.status(ok ? 200 : 404).json({ ok });
   }
-  return res.status(405).json({ error: 'Method not allowed' });
 }
+
+export default api({ DELETE: handler, GET: handler, POST: handler });

@@ -1,10 +1,10 @@
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { createEmailCode, normEmail } from '@/lib/identity/appUsers';
 import { sendLoginCode } from '@/lib/mail';
+import { api } from '@/lib/api';
 
 // Step 1 of sign-in: e-mail a 6-digit code. The answer never says whether the address is known.
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   const email = normEmail(req.body && req.body.email);
   if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
   if (!(await rateLimit('otp:' + email, 4, 900)) || !(await rateLimit('otpip:' + clientIp(req), 12, 900)))
@@ -18,3 +18,5 @@ export default async function handler(req, res) {
   }
   return res.status(200).json({ ok: true });
 }
+
+export default api({ POST: handler });

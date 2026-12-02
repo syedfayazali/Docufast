@@ -1,11 +1,11 @@
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { getJob, canDeleteJob } from '@/lib/orders/jobs';
 import { addReview, addOrderRating, getReviewForJob } from '@/lib/reviews/reviews';
+import { api } from '@/lib/api';
 
 // Reviews come only from the person who paid: they prove it with the secret kept on
 // their phone at order time, or with the full Razorpay payment id.
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   if (!(await rateLimit('review:' + clientIp(req), 20, 600))) return res.status(429).json({ error: 'Too many tries. Please wait a few minutes.' });
   const job = await getJob(String(req.query.code || '').trim().toUpperCase());
   if (!job) return res.status(404).json({ error: 'No order found' });
@@ -16,3 +16,5 @@ export default async function handler(req, res) {
   if (r.error) return res.status(400).json({ error: r.error, shopReviewed: !!r.shopReviewed });
   return res.status(201).json({ ok: true });
 }
+
+export default api({ POST: handler });

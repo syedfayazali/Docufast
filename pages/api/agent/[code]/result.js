@@ -1,12 +1,12 @@
 import { getPlan } from '@/lib/plans';
-import { isOwner, isLegacyAgentKey } from '@/lib/auth';
+import { isLegacyAgentKey } from '@/lib/auth';
 import { getJob } from '@/lib/orders/jobs';
 import { checkAndBindMachine } from '@/lib/printing/printers';
 import { markPrinted, markPrintFailed } from '@/lib/printing/queue';
 import { getShopByApiKey } from '@/lib/shops/shops';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   const agentKey = req.headers['x-agent-key'];
   const isLegacy = isLegacyAgentKey(agentKey);
@@ -41,3 +41,5 @@ export default async function handler(req, res) {
   }
   return res.status(200).json({ ok: true });
 }
+
+export default api({ POST: handler });

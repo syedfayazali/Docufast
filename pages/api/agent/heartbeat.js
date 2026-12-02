@@ -1,4 +1,4 @@
-import { isOwner, isLegacyAgentKey } from '@/lib/auth';
+import { isLegacyAgentKey } from '@/lib/auth';
 // Each shop's agent calls this on startup and periodically thereafter.
 // It identifies itself with the shop's api_key (x-agent-key header),
 // registers its printer by name, and gets back a printerId to stamp on jobs.
@@ -12,9 +12,9 @@ import { registerPrinter, heartbeatPrinter, checkAndBindMachine, recordAgentInfo
 import { countWaitingJobs } from '@/lib/printing/queue';
 import { getShopByApiKey } from '@/lib/shops/shops';
 import { getPlan } from '@/lib/plans';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   const agentKey = req.headers['x-agent-key'];
   const machineId = req.headers['x-machine-id'] || null;
@@ -58,3 +58,5 @@ export default async function handler(req, res) {
   const waiting = shopId ? await countWaitingJobs(shopId).catch(() => 0) : 0;
   return res.status(200).json({ ok: true, ts: Date.now(), waiting });
 }
+
+export default api({ POST: handler });

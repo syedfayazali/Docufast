@@ -1,8 +1,9 @@
 import { getPublicShop } from '@/lib/shops/listing';
 import { publicCors } from '@/lib/cors';
+import { api } from '@/lib/api';
 
 // Public: one listed shop with its prices and reviews.
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (publicCors(req, res)) return;
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   try {
@@ -15,3 +16,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Could not load this shop right now.' });
   }
 }
+
+export default api({ ANY: handler });

@@ -1,11 +1,9 @@
-import { authStaff } from '@/lib/staff';
 import { getShopProfile, setShopName, setShopLogo, removeShopLogo } from '@/lib/shops/profile';
+import { api } from '@/lib/api';
 export const config = { api: { bodyParser: { sizeLimit: '600kb' } } };
 
 // A shop sets its OWN display name and logo. Keyed to the signed-in shop only.
-export default async function handler(req, res) {
-  const auth = await authStaff(req);
-  if (!auth.shop) return res.status(auth.status || 401).json({ error: auth.error });
+async function handler(req, res, auth) {
   const id = auth.shop.id;
   res.setHeader('Cache-Control', 'no-store');
   try {
@@ -16,3 +14,5 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (e) { return res.status(400).json({ error: e.message }); }
 }
+
+export default api({ ANY: handler }, { auth: 'shop' });

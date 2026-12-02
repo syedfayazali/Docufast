@@ -1,16 +1,14 @@
-import { authStaff } from '@/lib/staff';
 import { createPlanOrder, getShopPlanRow, setSubscriptionStatus } from '@/lib/subscriptions/plans';
 import { createOrder, isConfigured, cancelRzpSubscription } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
 import { PLANS, billingState, getPlan, planAmount, termMonths, yearlyPrice } from '@/lib/plans';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
 // A shop pays for its own plan. GET shows where it stands; POST starts a payment for the
 // plan and term chosen (price is set here, never by the browser): mode "auto" (default) is a
 // recurring AutoPay subscription, mode "once" is a single payment. DELETE stops auto-renew.
-export default async function handler(req, res) {
-  const auth = await authStaff(req);
-  if (!auth.shop) return res.status(auth.status || 401).json({ error: auth.error });
+async function handler(req, res, auth) {
   const shop = await getShopPlanRow(auth.shop.id);
   res.setHeader('Cache-Control', 'no-store');
   const autoOn = !!shop.rzp_sub_id && shop.sub_status === 'active';
@@ -55,5 +53,6 @@ export default async function handler(req, res) {
       return res.status(502).json({ error: 'Could not stop auto-renew right now. Please try again or contact DocuFast India.' });
     }
   }
-  return res.status(405).json({ error: 'Method not allowed' });
 }
+
+export default api({ DELETE: handler, GET: handler, POST: handler }, { auth: 'shop' });

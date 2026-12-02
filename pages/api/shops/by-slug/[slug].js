@@ -1,10 +1,10 @@
 import { getShopBySlug } from '@/lib/shops/shops';
+import { api } from '@/lib/api';
 
 // Public, read-only lookup — used by the signage/poster page to show a shop's
 // display name next to its QR code. Only ever returns non-sensitive fields
 // (never api_key), so it's safe to call without authentication.
-export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   const { slug } = req.query;
   if (!slug) return res.status(400).json({ error: 'Missing slug' });
@@ -18,3 +18,5 @@ export default async function handler(req, res) {
     city: shop.city || null,
   });
 }
+
+export default api({ GET: handler });

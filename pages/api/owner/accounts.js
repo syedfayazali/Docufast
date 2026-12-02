@@ -1,9 +1,8 @@
-import { isOwner } from '@/lib/auth';
 import { listAccounts, createAccount, updateAccount, rotateAccountCode, recordAccountPayment, getAccountStatement } from '@/lib/accounts/accounts';
+import { api } from '@/lib/api';
 
 // Owner-only business accounts: create (code shown once), limits, payments, statement (JSON or CSV).
-export default async function handler(req, res) {
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
+async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       if (req.query.statement) {
@@ -32,3 +31,5 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   } catch (e) { return res.status(400).json({ error: e.message }); }
 }
+
+export default api({ ANY: handler }, { auth: 'owner' });

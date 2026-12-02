@@ -1,12 +1,12 @@
 import { completeSignup, takeSignupCredentials } from '@/lib/subscriptions/plans';
 import { verifySignature, verifySubscriptionSignature } from '@/lib/razorpay';
+import { api } from '@/lib/api';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // After paying: Razorpay's signature proves the payment, the shop is created (or already was,
 // via the webhook), and the login details are shown ONCE.
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   const b = req.body || {};
   const razorpay_payment_id = b.razorpay_payment_id, razorpay_signature = b.razorpay_signature;
   const razorpay_order_id = b.razorpay_subscription_id || b.razorpay_order_id;   // a subscription id works the same way
@@ -29,3 +29,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'We received your payment but could not finish setting up. We will call you shortly.' });
   }
 }
+
+export default api({ POST: handler });

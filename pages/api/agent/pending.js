@@ -1,4 +1,4 @@
-import { isOwner, isLegacyAgentKey } from '@/lib/auth';
+import { isLegacyAgentKey } from '@/lib/auth';
 import { listRecentUnpaidRazorpayJobs, markPaid, findExpiredPrintedBlobs, clearJobBlob } from '@/lib/orders/jobs';
 import { checkAndBindMachine } from '@/lib/printing/printers';
 import { listPendingPrintJobs, assignPrinter, claimUnassignedJobs } from '@/lib/printing/queue';
@@ -9,6 +9,7 @@ import { deleteFile } from '@/lib/blob';
 import { privateEnabled, signFileLink } from '@/lib/privateBlob';
 import { requestOrigin } from '@/lib/baseUrl';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
 // Per-shop throttle for the Razorpay reconcile below (best effort — resets
 // on cold start, which only means one extra check).
@@ -50,8 +51,7 @@ async function purgePrinted(shopId) {
   } catch (err) { console.error('purgePrinted failed:', err.message); }
 }
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   const agentKey = req.headers['x-agent-key'];
   const printerId = req.headers['x-printer-id'] || null;
@@ -111,3 +111,5 @@ export default async function handler(req, res) {
     })),
   });
 }
+
+export default api({ GET: handler });

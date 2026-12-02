@@ -4,13 +4,13 @@ import { createOrder, isConfigured } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
 import { getPlan, planAmount, termMonths, TRIAL_DAYS } from '@/lib/plans';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
 // Public: a shop owner buys a plan from the landing page. Nothing is created until
 // Razorpay confirms the payment; the price is set here, never by the browser.
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   if (!isConfigured()) return res.status(503).json({ error: 'Online payment is not available right now. Please request a free trial instead.' });
   if (!(await rateLimit('buy:' + clientIp(req), 8, 600))) return res.status(429).json({ error: 'Too many tries. Please wait a few minutes.' });
 
@@ -50,3 +50,5 @@ export default async function handler(req, res) {
     return res.status(502).json({ error: 'Payment setup failed. Please try again.' });
   }
 }
+
+export default api({ POST: handler });

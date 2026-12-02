@@ -1,10 +1,10 @@
-import { isOwner, isLegacyAgentKey } from '@/lib/auth';
+import { isLegacyAgentKey } from '@/lib/auth';
 import { getJob } from '@/lib/orders/jobs';
 import { retryPrint, reprintJob } from '@/lib/printing/queue';
 import { authStaff } from '@/lib/staff';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   const agentKey = req.headers['x-agent-key'];
   const isLegacy = isLegacyAgentKey(agentKey);
@@ -32,3 +32,5 @@ export default async function handler(req, res) {
   await retryPrint(req.query.code);
   return res.status(200).json({ ok: true });
 }
+
+export default api({ POST: handler });

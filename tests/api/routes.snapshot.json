@@ -1,0 +1,452 @@
+{
+ "/api/accounts/check": {
+  "GET": 405,
+  "POST": 404,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/analytics": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/collect": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/export": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/jobs": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/jobs/ZZZZZZ/retry": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/payouts": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/admin/plan": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 401
+ },
+ "/api/admin/plan-verify": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/profile": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/admin/reviews": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 401,
+  "DELETE": 405
+ },
+ "/api/admin/settings": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 401,
+  "DELETE": 405
+ },
+ "/api/admin/signin-emails": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 401
+ },
+ "/api/agent/ZZZZZZ/result": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/agent/heartbeat": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/agent/pending": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/app-orders": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/app/auth/google": {
+  "GET": 405,
+  "POST": 404,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/app/auth/request": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/app/auth/verify": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/app/confirm": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/app/logout": {
+  "GET": 405,
+  "POST": 200,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/app/me": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/app/register": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/blob-upload-token": {
+  "GET": 503,
+  "POST": 503,
+  "PATCH": 503,
+  "DELETE": 503
+ },
+ "/api/config": {
+  "GET": 200,
+  "POST": 200,
+  "PATCH": 200,
+  "DELETE": 200
+ },
+ "/api/coupons/check": {
+  "GET": 405,
+  "POST": 500,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/cron/alerts": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/cron/cleanup": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/delivery-quote": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/detect-pages": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/files/ZZZZZZ": {
+  "GET": 403,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/jobs": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/jobs/ZZZZZZ": {
+  "GET": 404,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/jobs/ZZZZZZ/delete": {
+  "GET": 405,
+  "POST": 403,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/jobs/ZZZZZZ/delivery": {
+  "GET": 405,
+  "POST": 404,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/jobs/ZZZZZZ/pay": {
+  "GET": 405,
+  "POST": 404,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/jobs/ZZZZZZ/receipt": {
+  "GET": 404,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/jobs/ZZZZZZ/review": {
+  "GET": 405,
+  "POST": 404,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/jobs/batch": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/jobs/counter": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/nearby": {
+  "GET": 200,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/nearby/nope-slug": {
+  "GET": 404,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/accounts": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/owner/audit": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/coupons": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 405
+ },
+ "/api/owner/delivery": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/owner/free-accounts": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/owner/jobs": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/leads": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 401,
+  "DELETE": 405
+ },
+ "/api/owner/login": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/logout": {
+  "GET": 405,
+  "POST": 200,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/partners": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/owner/password": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/refund": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/reports": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/services": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 401,
+  "DELETE": 405
+ },
+ "/api/owner/session": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/shops": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/stats": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/owner/subscriptions": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/portal-config": {
+  "GET": 200,
+  "POST": 200,
+  "PATCH": 200,
+  "DELETE": 200
+ },
+ "/api/rider": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/services": {
+  "GET": 200,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/shop-logo/nope-slug": {
+  "GET": 404,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/shop-photo/nope-id": {
+  "GET": 404,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/shop-photos": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 401
+ },
+ "/api/shops/by-slug/nope-slug": {
+  "GET": 404,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/shops/nope-id": {
+  "GET": 405,
+  "POST": 405,
+  "PATCH": 401,
+  "DELETE": 401
+ },
+ "/api/software/checkout": {
+  "GET": 405,
+  "POST": 503,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/software/confirm": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/software/plans": {
+  "GET": 200,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/software/signup": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/verify-payment": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/webhooks/razorpay": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ }
+}

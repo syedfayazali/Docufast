@@ -1,12 +1,12 @@
 import { createShopLead } from '@/lib/owner/owner';
 import { planIds } from '@/lib/plans';
+import { api } from '@/lib/api';
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
 // Public: a shop owner asks for a free trial from the landing page.
 // It only records a lead for the owner to follow up; nothing is created or charged here.
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   const b = req.body || {};
   if (b.website) return res.status(200).json({ ok: true });   // honeypot: real people leave this blank
 
@@ -32,3 +32,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Could not save your request. Please try again.' });
   }
 }
+
+export default api({ POST: handler });

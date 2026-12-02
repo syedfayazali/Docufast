@@ -11,6 +11,7 @@
 import { handleUpload as handleUploadPrivate } from 'blob2/client';
 import { privateEnabled, privateToken } from '@/lib/privateBlob';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { api } from '@/lib/api';
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25MB — generous for any real print job
 
@@ -21,7 +22,7 @@ const ALLOWED_TYPES = [
   'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp', 'image/tiff',
 ];
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     // Once the private store is connected, every upload goes there; a client
     // cannot opt out by leaving off ?private=1.
@@ -49,3 +50,5 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: error.message });
   }
 }
+
+export default api({ ANY: handler });

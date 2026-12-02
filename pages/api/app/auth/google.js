@@ -1,12 +1,12 @@
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { createAppSession, normEmail, upsertAppUser } from '@/lib/identity/appUsers';
 import { settings } from '@/lib/settings';
+import { api } from '@/lib/api';
 
 // "Continue with Google" for the shop portal. Google gives the browser a signed ID token;
 // we ask Google to check it, then require it was issued for OUR client ID and the email is verified.
 // Only works when GOOGLE_CLIENT_ID is set. Same session type as the emailed-code sign-in.
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   const clientId = settings.googleClientId();
   if (!clientId) return res.status(404).json({ error: 'Google sign-in is not set up' });
   if (!(await rateLimit('gsi:' + clientIp(req), 20, 900))) return res.status(429).json({ error: 'Too many tries. Please wait a few minutes.' });
@@ -30,3 +30,5 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json({ ok: true, token, email: user.email, hasShop: true });
 }
+
+export default api({ POST: handler });

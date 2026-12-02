@@ -4,9 +4,9 @@ import { getShopToday } from '@/lib/shops/stats';
 import { authStaff } from '@/lib/staff';
 import { browserPush, shopChannel, ownerChannel } from '@/lib/wake';
 import { deliveryFlags } from '@/lib/delivery/deliveries';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   // Shop dashboard: authenticate with shop's own API key
   const shopKey = req.headers['x-shop-key'];
@@ -39,3 +39,5 @@ export default async function handler(req, res) {
   const push = browserPush(shopApiKey ? shopChannel(shopApiKey) : ownerChannel());
   return res.status(200).json({ jobs, revenueToday: revenue, shopName, shopSlug, today, push });
 }
+
+export default api({ GET: handler });

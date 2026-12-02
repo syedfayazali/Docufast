@@ -1,11 +1,11 @@
 import { rateLimit, rateLimitBlocked, clientIp } from '@/lib/core/rateLimit';
 import { getJob, getJobStatusExtras } from '@/lib/orders/jobs';
+import { api } from '@/lib/api';
 
 // Customer receipt data. Only for orders that were actually paid. This is a
 // payment receipt, NOT a tax invoice (the business has no GSTIN), and the page
 // says so. The payment id is shortened to its last 4 characters.
-export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   const guessKey = 'guess:' + clientIp(req);
   if (await rateLimitBlocked(guessKey, 30)) return res.status(429).json({ error: 'Too many wrong codes. Please wait a few minutes.' });
   const job = await getJob(String(req.query.code || '').trim().toUpperCase());
@@ -43,3 +43,5 @@ export default async function handler(req, res) {
     },
   });
 }
+
+export default api({ GET: handler });

@@ -1,10 +1,9 @@
-import { isOwner } from '@/lib/auth';
 import { createFreeAccount, listFreeAccounts } from '@/lib/owner/owner';
+import { api } from '@/lib/api';
 
 // Owner-only: accounts that never need a subscription. "owner" = your own shop (Pro, no end date);
 // "test" = a Pro account for N days to try or demo the app. Both sign in to the desktop app by email code.
-export default async function handler(req, res) {
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
+async function handler(req, res) {
   try {
     if (req.method === 'GET') return res.status(200).json({ accounts: await listFreeAccounts() });
     if (req.method === 'POST') {
@@ -18,3 +17,5 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (e) { return res.status(400).json({ error: e.message }); }
 }
+
+export default api({ ANY: handler }, { auth: 'owner' });

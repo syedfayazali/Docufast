@@ -1,6 +1,7 @@
 import { browserPush, jobChannel } from '@/lib/wake';
 import { rateLimit, rateLimitBlocked, clientIp } from '@/lib/core/rateLimit';
 import { getJob, publicView, getJobStatusExtras, getJobHistory, wakeShopForJob } from '@/lib/orders/jobs';
+import { api } from '@/lib/api';
 
 // While a customer watches a paid order that hasn't printed, re-send the shop's "new order"
 // ping every ~15s, in case the first one was missed. (Per server instance; harmless if repeated.)
@@ -9,8 +10,7 @@ const NUDGE_AFTER_MS = 12 * 1000, NUDGE_EVERY_MS = 15 * 1000;
 
 // Customer-facing status. `stage` is the one word the UI keys off:
 //   unpaid | counter (pay at the shop, prints on arrival) | waiting (paid, shop's computer offline) | queued | printed | problem | expired
-export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
   const code = String(req.query.code || '').trim().toUpperCase();
   // Guessing order codes is limited: only WRONG codes count, so real customers are never affected.
   const guessKey = 'guess:' + clientIp(req);
@@ -47,3 +47,5 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json({ job: view, stage, history, fileDeleted: !!job.deleted_at, push: browserPush(jobChannel(code)), ...extras });
 }
+
+export default api({ GET: handler });

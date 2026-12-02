@@ -25,6 +25,7 @@ import { verifyWebhookSignature } from '@/lib/razorpay';
 import { listJobsByRazorpayOrder, markPaid } from '@/lib/orders/jobs';
 import { finalizePlanOrder, completeSignup, applySubscriptionCharge, setSubscriptionStatus } from '@/lib/subscriptions/plans';
 import { markDeliveryPaid } from '@/lib/delivery/deliveries';
+import { api } from '@/lib/api';
 
 function readRawBody(req) {
   return new Promise((resolve, reject) => {
@@ -35,8 +36,7 @@ function readRawBody(req) {
   });
 }
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function handler(req, res) {
 
   const rawBody = await readRawBody(req);
   const signature = req.headers['x-razorpay-signature'];
@@ -116,3 +116,5 @@ export default async function handler(req, res) {
   // failing on event types we don't care about.
   return res.status(200).json({ ok: true });
 }
+
+export default api({ POST: handler });

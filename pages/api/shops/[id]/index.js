@@ -1,14 +1,13 @@
-import { isOwner, pinProblem } from '@/lib/auth';
+import { pinProblem } from '@/lib/auth';
 import { linkEmailToShop, normEmail } from '@/lib/identity/appUsers';
 import { resetShopMachine } from '@/lib/printing/printers';
 import { toggleShop, setShopVerified, rotateShopKey, setShopPrices, setShopRetention, getShopById, deleteShop } from '@/lib/shops/shops';
 import { setStaffPin } from '@/lib/shops/staffPin';
 import { validatePrices } from '@/lib/pricing';
 import { setShopListing } from '@/lib/shops/listing';
+import { api } from '@/lib/api';
 
-export default async function handler(req, res) {
-  if (req.method !== 'PATCH' && req.method !== 'DELETE') return res.status(405).json({ error: 'Method not allowed' });
-  if (!isOwner(req)) return res.status(401).json({ error: 'Unauthorized' });
+async function handler(req, res) {
   const { id } = req.query;
 
   if (req.method === 'DELETE') {
@@ -87,3 +86,5 @@ export default async function handler(req, res) {
   await toggleShop(id, !!active);
   return res.status(200).json({ ok: true });
 }
+
+export default api({ PATCH: handler, DELETE: handler }, { auth: 'owner' });
