@@ -67,7 +67,7 @@ final class Bridge {
                         IppPrinter.Caps c = p.caps();
                         ev.put("ok", c.usable()).put("printer", new JSONObject().put("host", host).put("port", port).put("path", p.path)
                                 .put("name", c.name).put("status", c.status()).put("pdf", c.pdf()).put("duplex", c.duplex).put("color", c.color));
-                        if (!c.usable()) ev.put("error", "This printer can't print from a phone (it accepts neither PDF nor PWG raster).");
+                        if (!c.usable()) ev.put("error", "This printer can't print from a phone. It accepts: " + c.formatList() + ". Send this message to DocuFast support.");
                         event(ev); return;
                     } catch (Exception e) { last = e; }
                 }

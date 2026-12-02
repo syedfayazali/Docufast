@@ -1,5 +1,6 @@
 # Builds the two Android apps (DF Rider and DF Shop) on GitHub's computers.
-# Download the APKs from the run's "Artifacts" box: Actions tab > latest "Android apps" run.
+# Phone download (no sign-in): https://github.com/syedfayazali/Docufast/releases/tag/android-test
+# Also in the run's "Artifacts" box: Actions tab > latest "Android apps" run.
 # These are test builds (debug signed): install them straight on a phone.
 # Play Store builds are signed on your own PC in Android Studio (see android-apps/BUILD.md).
 name: Android apps
@@ -8,6 +9,9 @@ on:
   push:
     paths: ['android-apps/**', '.github/workflows/android.yml']
   workflow_dispatch:
+
+permissions:
+  contents: write   # to put the APKs on the "android-test" download page
 
 jobs:
   build:
@@ -33,3 +37,9 @@ jobs:
         with:
           name: DF-Android-apps
           path: android-apps/out/*.apk
+      - name: Put them on the download page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view android-test >/dev/null 2>&1 || gh release create android-test --prerelease --title "DF Rider & DF Shop test apps" --notes "Latest test builds. Download on the phone and install."
+          gh release upload android-test out/DF-Rider.apk out/DF-Shop.apk --clobber

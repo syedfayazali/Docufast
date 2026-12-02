@@ -34,7 +34,19 @@ android {
 
     buildFeatures { buildConfig true }
 
+    // Test builds (shopDebug / riderDebug and the GitHub builds) all use this public test key,
+    // so a new test APK installs over the old one. It is NOT the Play Store key.
+    signingConfigs {
+        debug {
+            storeFile file("debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+
     buildTypes {
+        debug { signingConfig signingConfigs.debug }
         release {
             minifyEnabled false
         }

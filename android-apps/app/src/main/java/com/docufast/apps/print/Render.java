@@ -30,33 +30,33 @@ public final class Render {
 
     /** Draws every page of a PDF (or a photo) onto A4 at the printer's resolution and writes PWG raster. */
     public static File toPwg(File src, String kind, IppPrinter.Plan plan, String sheetBack, boolean exactSize, File out) throws IOException {
-        int dpi = plan.dpi, W = Math.round(A4_W_IN * dpi), H = Math.round(A4_H_IN * dpi);
+        int dpi = plan.dpi / Math.max(1, plan.scale), W = Math.round(A4_W_IN * dpi), H = Math.round(A4_H_IN * dpi);
+        boolean apple = "image/urf".equals(plan.format);
         Bitmap page = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         try (OutputStream o = new BufferedOutputStream(new FileOutputStream(out), 256 * 1024)) {
-            PwgRaster pwg = new PwgRaster(o, plan.color, dpi);
             if ("pdf".equals(kind)) {
                 try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(src, ParcelFileDescriptor.MODE_READ_ONLY);
                      PdfRenderer r = new PdfRenderer(fd)) {
                     int n = r.getPageCount();
+                    PwgRaster pwg = new PwgRaster(o, plan.color, plan.dpi, apple, n, plan.scale);
                     for (int i = 0; i < n; i++) {
                         try (PdfRenderer.Page p = r.openPage(i)) {
                             page.eraseColor(Color.WHITE);
                             p.render(page, null, fit(p.getWidth(), p.getHeight(), W, H, dpi, exactSize), PdfRenderer.Page.RENDER_MODE_FOR_PRINT);
                         }
                         PwgRaster.Page side = rows(page);
-                        if (plan.duplex && i % 2 == 1) side = PwgRaster.backSide(side, sheetBack);
+                        if (plan.duplex && i % 2 == 1) side = PwgRaster.backSide(side, apple ? plan.sheetBack : sheetBack);
                         pwg.page(side, plan.duplex, n, A4);
                     }
                 }
             } else {
                 drawPhoto(src, page, W, H);
-                pwg.page(rows(page), false, 1, A4);
+                new PwgRaster(o, plan.color, plan.dpi, apple, 1, plan.scale).page(rows(page), false, 1, A4);
             }
         } finally { page.recycle(); }
         return out;
     }
 
-    /** A photo (JPEG/PNG/...) as a one-page A4 PDF, for printers that take PDF but not that picture type. */
     public static File photoToPdf(File src, File out) throws IOException {
         PdfDocument doc = new PdfDocument();
         try {

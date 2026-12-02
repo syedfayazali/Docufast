@@ -34,13 +34,19 @@ public final class IppPrinter {
         public String name = "Wi-Fi printer";
         public final List<String> formats = new ArrayList<>();
         public boolean pwgGray, pwgColor, duplex, color;
-        public int pwgDpi = 300, copiesMax = 1, state = 3;   // printer-state: 3 idle, 4 printing, 5 stopped
+        public int pwgDpi = 300, copiesMax = 1, state = 3;
+        public boolean urfGray, urfColor;                     // Apple Raster (AirPrint) W8 / SRGB24
+        public int urfDpi = 300;
+        public String urfSheetBack = "normal";   // printer-state: 3 idle, 4 printing, 5 stopped
         public String sheetBack = "normal";
         public final List<String> reasons = new ArrayList<>();
         public boolean pdf() { return formats.contains("application/pdf"); }
         public boolean jpeg() { return formats.contains("image/jpeg"); }
         public boolean pwg() { return formats.contains("image/pwg-raster"); }
-        public boolean usable() { return pdf() || pwg(); }
+        public boolean urf() { return formats.contains("image/urf") && (urfGray || urfColor); }
+        public boolean usable() { return pdf() || pwg() || urf(); }
+        /** What the printer said it accepts, for messages. */
+        public String formatList() { return formats.isEmpty() ? "nothing" : String.join(", ", formats); }
         /** "ready", "busy", or a plain problem such as "Out of paper". */
         public String status() { String p = problem(reasons); return p != null ? p : state == 5 ? "Printer stopped" : state == 4 ? "busy" : "ready"; }
     }
@@ -49,7 +55,7 @@ public final class IppPrinter {
         Ipp.Request rq = new Ipp.Request(Ipp.GET_PRINTER_ATTRIBUTES, IDS.getAndIncrement(), uri())
                 .strs(Ipp.KEYWORD, "requested-attributes", "printer-make-and-model", "printer-info", "printer-name",
                         "document-format-supported", "pwg-raster-document-type-supported", "pwg-raster-document-resolution-supported",
-                        "pwg-raster-document-sheet-back", "sides-supported", "print-color-mode-supported", "color-supported",
+                        "pwg-raster-document-sheet-back", "urf-supported", "sides-supported", "print-color-mode-supported", "color-supported",
                         "copies-supported", "printer-state", "printer-state-reasons");
         Ipp.Response r = send(rq.bytes(), null);
         if (!r.ok()) throw new IOException("Printer refused the request (status 0x" + Integer.toHexString(r.status) + ")");
@@ -68,6 +74,22 @@ public final class IppPrinter {
             if (c.pwgDpi <= 0) c.pwgDpi = 300;
         }
         String sb = r.string("pwg-raster-document-sheet-back"); if (sb != null) c.sheetBack = sb;
+        // urf-supported: keywords like V1.4, W8, SRGB24, RS300-600, DM1 (Apple Raster abilities)
+        int urfBest = 0;
+        for (Object o : r.all("urf-supported")) {
+            String k = String.valueOf(o).trim().toUpperCase();
+            if (k.equals("W8")) c.urfGray = true;
+            else if (k.equals("SRGB24")) c.urfColor = true;
+            else if (k.startsWith("RS")) {
+                for (String d : k.substring(2).split("-")) {
+                    int v; try { v = Integer.parseInt(d.trim()); } catch (Exception e) { continue; }
+                    if (v == 300 || (urfBest != 300 && (urfBest == 0 || v < urfBest))) urfBest = v;
+                }
+            }
+            else if (k.equals("DM2")) c.urfSheetBack = "flipped";
+            else if (k.equals("DM3")) c.urfSheetBack = "rotated";
+        }
+        if (urfBest > 0) c.urfDpi = urfBest;
         c.duplex = r.has("sides-supported", "two-sided-long-edge");
         c.color = r.has("print-color-mode-supported", "color") || Boolean.TRUE.equals(first(r, "color-supported"));
         c.copiesMax = r.rangeMax("copies-supported", 1);
@@ -83,7 +105,9 @@ public final class IppPrinter {
         public boolean color, duplex;
         public int copiesByPrinter;    // copies the printer makes (the "copies" attribute)
         public int copiesByUs;         // times we repeat the document ourselves
-        public int dpi;
+        public int dpi;                // resolution the printer gets
+        public int scale = 1;          // we draw at dpi/scale and enlarge while sending
+        public String sheetBack = "normal";
     }
     /** kind: "pdf" or "jpeg" or "image" (other picture types). */
     public static Plan plan(Caps c, String kind, int copies, boolean wantColor, boolean wantDuplex) throws IOException {
@@ -91,14 +115,20 @@ public final class IppPrinter {
         if ("pdf".equals(kind) && c.pdf()) p.format = "application/pdf";
         else if ("jpeg".equals(kind) && c.jpeg()) p.format = "image/jpeg";
         else if (c.pwg() && (c.pwgGray || c.pwgColor)) { p.format = "image/pwg-raster"; p.raster = true; }
+        else if (c.urf()) { p.format = "image/urf"; p.raster = true; }
         else if (c.pdf()) p.format = "application/pdf";       // pictures go as a PDF we make
-        else throw new IOException("This printer can't print from a phone (it accepts neither PDF nor PWG raster).");
-        p.color = wantColor && c.color && (!p.raster || c.pwgColor);
-        if (p.raster && !p.color && !c.pwgGray) p.color = true;  // colour-only raster printer: grey pages in colour
+        else throw new IOException("This printer can't print from a phone. It accepts: " + c.formatList() + ".");
+        boolean urf = "image/urf".equals(p.format);
+        boolean rasterColor = urf ? c.urfColor : c.pwgColor, rasterGray = urf ? c.urfGray : c.pwgGray;
+        p.color = wantColor && (c.color || (urf && c.urfColor)) && (!p.raster || rasterColor);
+        if (p.raster && !p.color && !rasterGray) p.color = true;  // colour-only raster printer: grey pages in colour
         p.duplex = wantDuplex && c.duplex;
         int n = Math.max(1, copies);
         if (c.copiesMax >= n) { p.copiesByPrinter = n; p.copiesByUs = 1; } else { p.copiesByPrinter = 1; p.copiesByUs = n; }
-        p.dpi = c.pwgDpi;
+        p.dpi = urf ? c.urfDpi : c.pwgDpi;
+        p.sheetBack = urf ? c.urfSheetBack : c.sheetBack;
+        // never draw above 300 dpi on the phone: a 600-dpi A4 page would need ~140 MB
+        if (p.dpi > 300 && p.dpi % 2 == 0) p.scale = p.dpi % 300 == 0 ? p.dpi / 300 : 2;
         return p;
     }
 

@@ -38,41 +38,65 @@ public final class PwgRaster {
     }
 
     private final OutputStream out;
-    private final boolean color;
-    private final int dpi;
+    private final boolean color, apple;
+    private final int dpi, scale;
 
-    public PwgRaster(OutputStream out, boolean color, int dpi) throws IOException {
-        this.out = out; this.color = color; this.dpi = dpi;
-        out.write(new byte[] { 'R', 'a', 'S', '2' });
+    /** PWG raster at dpi, pages drawn at the same size. */
+    public PwgRaster(OutputStream out, boolean color, int dpi) throws IOException { this(out, color, dpi, false, 0, 1); }
+
+    /**
+     * apple: write Apple Raster ("URF", AirPrint printers) instead of PWG raster; pages: pages in the
+     * job (Apple Raster needs it first). scale: pages are drawn at dpi/scale and every pixel is sent
+     * scale x scale times, so a 600-dpi-only printer needs no 600-dpi picture in the phone's memory.
+     */
+    public PwgRaster(OutputStream out, boolean color, int dpi, boolean apple, int pages, int scale) throws IOException {
+        this.out = out; this.color = color; this.dpi = dpi; this.apple = apple; this.scale = Math.max(1, scale);
+        if (apple) { out.write(new byte[] { 'U', 'N', 'I', 'R', 'A', 'S', 'T', 0 }); byte[] n = new byte[4]; u32(n, 0, pages); out.write(n); }
+        else out.write(new byte[] { 'R', 'a', 'S', '2' });
     }
 
     /** One side of a sheet. duplex: printing two-sided; total: total pages in the job (0 = unknown). */
     public void page(Page p, boolean duplex, int total, String pageSizeName) throws IOException {
-        int w = p.width(), h = p.height();
+        int w = p.width(), h = p.height(), W = w * scale, H = h * scale;
         int bpp = color ? 3 : 1;
-        out.write(header(w, h, bpp, duplex, total, pageSizeName));
-        int[] cur = new int[w], next = new int[w];
-        byte[] line = new byte[w * bpp];
+        out.write(apple ? appleHeader(W, H, bpp, duplex) : header(W, H, bpp, duplex, total, pageSizeName));
+        int[] cur = new int[w], next = new int[w], wide = scale == 1 ? null : new int[W];
+        byte[] line = new byte[W * bpp];
         int y = 0;
         p.row(0, cur);
         while (y < h) {
-            // count identical lines after this one (one record covers at most 256 lines)
-            int repeat = 0;
+            // count identical rows after this one
+            int run = 1;
             boolean nextDiffers = false;
-            while (y + repeat + 1 < h && repeat < 255) {
-                p.row(y + repeat + 1, next);
+            while (y + run < h && run < 256) {
+                p.row(y + run, next);
                 if (!same(cur, next)) { nextDiffers = true; break; }
-                repeat++;
+                run++;
             }
-            out.write(repeat);
-            pack(cur, line, bpp);
-            writeLine(line, w, bpp);
-            y += repeat + 1;
+            if (wide != null) { for (int i = 0; i < W; i++) wide[i] = cur[i / scale]; pack(wide, line, bpp); } else pack(cur, line, bpp);
+            for (int left = run * scale; left > 0; ) {      // one record covers at most 256 lines
+                int n = Math.min(256, left);
+                out.write(n - 1);
+                writeLine(line, W, bpp);
+                left -= n;
+            }
+            y += run;
             if (y < h) {
                 if (nextDiffers) { int[] t = cur; cur = next; next = t; }   // already read
                 else p.row(y, cur);
             }
         }
+    }
+
+    /** Apple Raster page header (32 bytes): bits per pixel, colour space, duplex, quality, size, resolution. */
+    private byte[] appleHeader(int w, int h, int bpp, boolean duplex) {
+        byte[] hd = new byte[32];
+        hd[0] = (byte) (bpp * 8);
+        hd[1] = (byte) (color ? 1 : 0);         // 1 = sRGB, 0 = sGray
+        hd[2] = (byte) (duplex ? 3 : 1);        // 1 = one-sided, 3 = two-sided long edge
+        hd[3] = 4;                              // normal quality
+        u32(hd, 12, w); u32(hd, 16, h); u32(hd, 20, dpi);
+        return hd;
     }
 
     private static boolean same(int[] a, int[] b) { for (int i = 0; i < a.length; i++) if (a[i] != b[i]) return false; return true; }
