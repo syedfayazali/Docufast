@@ -1,6 +1,6 @@
 // Several files, one payment. Each file still becomes its own print job with its own code (so it
 // prints, tracks and refunds on its own), but they share one Razorpay order and one total.
-import { createJob, createAccountJob, newDeleteToken, lookupAccount, getJob, publicView, rateLimit, clientIp, markPaid } from '@/lib/db';
+import { createJob, createAccountJob, newDeleteToken, lookupAccount, getJob, publicView, rateLimit, clientIp, markPaid, markPrinted } from '@/lib/db';
 import { isOwner } from '@/lib/auth';
 import { generateCode } from '@/lib/pricing';
 import { quoteBatch, MAX_BATCH_FILES } from '@/lib/quote';
@@ -85,9 +85,9 @@ export default async function handler(req, res) {
     if ((req.body || {}).testMode === true && isOwner(req)) {
       for (const j of jobs) { await createJob({ ...j, paymentProvider: 'test' }); }
       if (dl.quote) await insertCheckoutDelivery({ orderRef: jobs[0].code, jobCode: jobs[0].code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
-      for (const j of jobs) await markPaid(j.code, 'test_free');
+      for (const j of jobs) { await markPaid(j.code, 'test_free'); await markPrinted(j.code); }   // never sent to the shop PC
       await markDeliveryPaidForJob(await getJob(jobs[0].code), 'test_free');
-      return res.status(201).json({ batch: true, testPaid: true, amount: q.total + deliveryFee, tokens, jobs: summary().map(x => ({ ...x, status: 'paid' })) });
+      return res.status(201).json({ batch: true, testPaid: true, amount: q.total + deliveryFee, tokens, jobs: summary().map(x => ({ ...x, status: 'printed' })) });
     }
 
     if (isConfigured()) {

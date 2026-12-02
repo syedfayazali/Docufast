@@ -1,4 +1,4 @@
-import { createJob, createAccountJob, newDeleteToken, lookupAccount, getJob, publicView, rateLimit, clientIp, markPaid } from '@/lib/db';
+import { createJob, createAccountJob, newDeleteToken, lookupAccount, getJob, publicView, rateLimit, clientIp, markPaid, markPrinted } from '@/lib/db';
 import { isOwner } from '@/lib/auth';
 import { generateCode } from '@/lib/pricing';
 import { quoteOrder } from '@/lib/quote';
@@ -119,6 +119,7 @@ async function createJobAndRespond({ res, testMode, appRef, delivery, filename, 
     await createJob({ ...baseJob, paymentProvider: 'test' });
     if (dl.quote) await insertCheckoutDelivery({ orderRef: code, jobCode: code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
     await markPaid(code, 'test_free');
+    await markPrinted(code);   // never sent to the shop PC: no paper used
     const job = await getJob(code);
     await markDeliveryPaidForJob(job, 'test_free');
     return res.status(201).json({ code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token, testPaid: true, job: publicView(job) });

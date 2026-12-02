@@ -340,7 +340,7 @@ loadConfig().then(c => {
   if (c.testMode) {
     testMode = true;
     const b = document.createElement('div'); b.className = 'test-banner';
-    b.innerHTML = '<b>TEST MODE</b> No money is charged. You are signed in to the owner dashboard on this browser. Sign out there to order as a real customer.';
+    b.innerHTML = '<b>TEST MODE</b> No money is charged and nothing is printed. You are signed in to the owner dashboard on this browser. Sign out there to order as a real customer.';
     document.body.prepend(b);
     payBtn.dataset.test = '1'; payBtn.textContent = payLabel();
   }
