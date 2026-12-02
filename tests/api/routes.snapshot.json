@@ -157,7 +157,7 @@
  },
  "/api/coupons/check": {
   "GET": 405,
-  "POST": 500,
+  "POST": 200,
   "PATCH": 405,
   "DELETE": 405
  },

@@ -1,10 +1,8 @@
 import { isLegacyAgentKey } from '@/lib/auth';
-import { ensureSchema } from '@/lib/core/db';
 import { listShops, createShop } from '@/lib/shops/shops';
 import { api } from '@/lib/api';
 
 async function handler(req, res) {
-  await ensureSchema();
 
   if (req.method === 'GET') {
     const shops = await listShops();
