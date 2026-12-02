@@ -83,6 +83,12 @@
   "PATCH": 401,
   "DELETE": 401
  },
+ "/api/admin/push-token": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 401
+ },
  "/api/admin/reviews": {
   "GET": 401,
   "POST": 405,
@@ -347,6 +353,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/owner/push-test": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/owner/refund": {
   "GET": 405,
   "POST": 401,
@@ -394,6 +406,12 @@
   "POST": 200,
   "PATCH": 200,
   "DELETE": 200
+ },
+ "/api/push-config": {
+  "GET": 200,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
  },
  "/api/rider": {
   "GET": 401,

@@ -21,7 +21,7 @@ final class Notifs {
         s.setDescription("Shown while the app shares location or prints orders");
         m.createNotificationChannel(s);
         m.createNotificationChannel(loud(c, OFFERS, "New delivery offers", "offer"));
-        m.createNotificationChannel(loud(c, ORDERS, "Orders printed", "order"));
+        m.createNotificationChannel(loud(c, ORDERS, "New orders", "order"));
         m.createNotificationChannel(loud(c, PROBLEMS, "Printing problems", "problem"));
     }
     private static NotificationChannel loud(Context c, String id, String name, String sound) {

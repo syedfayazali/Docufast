@@ -43,8 +43,21 @@ To try on your own phone first: pick `riderDebug` / `shopDebug`, plug in the pho
 
 Works with printers that print over IPP (AirPrint / Mopria). Most Wi-Fi printers from 2015 on do.
 
+## Push alerts (Firebase, free)
+
+New orders and printing problems ring DF Shop; new delivery offers ring DF Rider, even with the app closed.
+
+- Firebase project: **docufast-de101** (free Spark plan). Apps registered: `in.docufast.partner`, `in.docufast.rider`.
+- The server sends alerts **without any key file**: Vercel's own sign-in (OIDC) is trusted by Google
+  (workload identity pool `vercel`, only for the Vercel project `docufast`), and the account
+  `docufast-push@docufast-de101.iam.gserviceaccount.com` may only send alerts.
+- The apps get Firebase's public client settings from `/api/push-config`. One value is set by the owner in
+  Vercel: `FIREBASE_ANDROID_API_KEY` = Google Cloud console → APIs & Services → Credentials →
+  "Android key (auto created by Firebase)" → Show key. (Public by design: it ships inside every app.)
+- Check: owner signed in, open `/api/owner/push-test` (GET = phones signed up, POST = send a test alert).
+
 ## Code map
 
-- `app/src/main/java/com/docufast/apps/` — `MainActivity` (the window), `Bridge` (what the website can ask the app), `RiderService`, `PrintService`, `PrintJobs`, `Notifs`, `Net`, `Store`, `BootReceiver`
+- `app/src/main/java/com/docufast/apps/` — `MainActivity` (the window), `Bridge` (what the website can ask the app), `RiderService`, `PrintService`, `PrintJobs`, `Notifs`, `Net`, `Store`, `BootReceiver`, `App`, `Push` + `PushService` (alerts)
 - `.../print/` — `Ipp` (printer protocol), `IppPrinter`, `PwgRaster`, `Render` (PDF/photo → pages), `Discovery` (finds printers)
 - `test/` — `run_engine_tests.sh` checks the print engine against a fake printer (no phone needed)

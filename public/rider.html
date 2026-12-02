@@ -279,7 +279,9 @@ async function load() {
     if (fresh.length) { window.DFSound && DFSound.play('offer'); navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); toast('New delivery near you', 'new'); }
   }
   seenOffers = new Set(ids);
-  state = r.data; paint();
+  const first = !state; state = r.data; paint();
+  // DF Rider Android app: alerts for new offers on this phone, even with the app closed
+  if (first) { try { window.DFNative && window.DFNative.enablePush && window.DFNative.enablePush(); } catch {} }
   window.dfIcons && window.dfIcons(document.body);
 }
 function hideOffer(id) { hidden.add(id); paint(); }
@@ -353,7 +355,7 @@ $('loginForm').addEventListener('submit', async e => {
   if (!r.ok) { $('loginMsg').textContent = r.data.error || 'Could not sign in.'; $('loginMsg').style.display = 'block'; return; }
   $('pin').value = ''; $('loginMsg').style.display = 'none'; load();
 });
-$('outBtn').onclick = async () => { await api('POST', { action: 'logout' }); stopLocation(); load(); };
+$('outBtn').onclick = async () => { try { window.DFNative && window.DFNative.disablePush && window.DFNative.disablePush(); } catch {} await new Promise(r => setTimeout(r, 400)); await api('POST', { action: 'logout' }); state = null; stopLocation(); load(); };
 
 load();
 setInterval(() => { if (document.visibilityState === 'visible' && !$('doneOverlay').classList.contains('show')) load(); }, 8000);

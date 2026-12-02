@@ -30,6 +30,7 @@ function pdf(pages) {
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out);
 }
+export const PUSH_FILE = '/tmp/df-test-files/push.log';   // test pushes land here instead of Google
 export const fileUrl = name => `https://test.blob.vercel-storage.com/${name}`;
 
 export async function start() {
@@ -39,10 +40,10 @@ export async function start() {
   await admin.query(`CREATE DATABASE ${dbName}`);
   dbUrl = `${base}/${dbName}`;
   mkdirSync(FILES, { recursive: true });
-  writeFileSync(FILES + '/one.pdf', pdf(1)); writeFileSync(FILES + '/three.pdf', pdf(3));
+  writeFileSync(FILES + '/one.pdf', pdf(1)); writeFileSync(PUSH_FILE, ''); writeFileSync(FILES + '/three.pdf', pdf(3));
 
   const env = { ...process.env, NODE_ENV: 'development', DATABASE_URL: dbUrl, OWNER_KEY, SESSION_SECRET: 'test-session-' + randomBytes(8).toString('hex'),
-    DF_TEST_FILES: FILES, FILE_LINK_SECRET: 'test-file-links-' + randomBytes(6).toString('hex'), RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', BREVO_API_KEY: '', RESEND_API_KEY: '', SUPABASE_URL: '', USE_SUPABASE: '', PRIVATE_BLOB_READ_WRITE_TOKEN: '', NEXT_TELEMETRY_DISABLED: '1' };
+    DF_TEST_FILES: FILES, DF_TEST_PUSH_FILE: PUSH_FILE, FILE_LINK_SECRET: 'test-file-links-' + randomBytes(6).toString('hex'), RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', BREVO_API_KEY: '', RESEND_API_KEY: '', SUPABASE_URL: '', USE_SUPABASE: '', PRIVATE_BLOB_READ_WRITE_TOKEN: '', NEXT_TELEMETRY_DISABLED: '1' };
   server = spawn('npx', ['next', 'dev', '-p', String(PORT)], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
   for (let i = 0; i < 120; i++) {

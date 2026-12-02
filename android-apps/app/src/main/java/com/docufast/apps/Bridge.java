@@ -26,15 +26,22 @@ final class Bridge {
         a.runOnUiThread(() -> a.riderTracking(on));
     }
 
+    /** The rider page after sign-in: alerts for new delivery offers on this phone. */
+    @JavascriptInterface public void enablePush() { if (!shop()) Push.register(a); }
+    /** The rider page before sign-out. */
+    @JavascriptInterface public void disablePush() { if (!shop()) Push.unregister(a); }
+
     // ---- DF Shop ----
     /** The portal hands over its sign-in headers so phone printing can work with the app closed. */
     @JavascriptInterface public void setShopAuth(String headersJson) {
         if (!shop() || obj(headersJson) == null) return;
         Store.put(a, Store.SHOP_AUTH, headersJson);
         if (PrintService.wanted(a)) PrintService.start(a);
+        Push.register(a);   // alerts for new orders and printing problems, even with the app closed
     }
     @JavascriptInterface public void clearShopAuth() {
         if (!shop()) return;
+        Push.unregister(a);   // uses the sign-in, so before it is cleared
         Store.put(a, Store.SHOP_AUTH, null);
         Store.flag(a, Store.PHONE_PRINTING, false);
         PrintService.stop(a);

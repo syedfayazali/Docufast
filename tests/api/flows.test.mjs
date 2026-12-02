@@ -1,7 +1,10 @@
 // End-to-end flows through the public API. Run: npm run test:api
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, stop, actor, sql, fileUrl, OWNER_KEY } from './harness.mjs';
+import { readFileSync } from 'node:fs';
+import { start, stop, actor, sql, fileUrl, OWNER_KEY, PUSH_FILE } from './harness.mjs';
+const pushes = () => readFileSync(PUSH_FILE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+const SHOP_PHONE = 'fcm-shop-phone-token-' + 'a'.repeat(40), RIDER_PHONE = 'fcm-rider-phone-token-' + 'b'.repeat(40);
 
 const S = {};   // shared state between steps (tests run in order)
 const owner = actor();
@@ -50,6 +53,19 @@ test('public config and Print near you show the shop', async () => {
 });
 
 // ---------------------------------------------------------------- pickup order: create, pay, print, collect
+test('shop phone signs up for push alerts; bad tokens refused', async () => {
+  assert.equal((await shopStaff().post('/api/admin/push-token', { token: 'x' })).status, 400);
+  assert.equal((await actor().post('/api/admin/push-token', { token: SHOP_PHONE })).status, 401);
+  const r = await shopStaff().post('/api/admin/push-token', { token: SHOP_PHONE, app: 'android-shop 1.0' });
+  assert.equal(r.status, 200, r.text);
+  assert.equal((await shopStaff().post('/api/owner/push-test')).status, 401, 'only the owner sends test alerts');
+  const t = await owner.post('/api/owner/push-test');
+  assert.equal(t.status, 200, t.text); assert.equal(t.body.sent, 1);
+  assert.ok(pushes().some(p => p.token === SHOP_PHONE && p.title === 'DocuFast test alert'));
+  const cfg = await actor().get('/api/push-config');
+  assert.equal(cfg.status, 200); assert.equal(cfg.body.enabled, false, 'no app key set in tests');
+});
+
 test('customer orders a 3-page B&W print; price comes from the shop', async () => {
   const cust = actor(); S.cust = cust;
   const r = await cust.post('/api/jobs', { filename: 'notes.pdf', blobUrl: fileUrl('three.pdf'), pages: 1, copies: 2, colorMode: 'bw', shopSlug: 'test-shop', consent: true });
@@ -69,8 +85,12 @@ test('unpaid orders are not sent to the shop PC', async () => {
 });
 
 test('after payment the shop PC gets it, prints it, and status shows printed', async () => {
+  const before = pushes().length;
   const pay = await actor().post(`/api/jobs/${S.pickup.code}/pay`);
   assert.equal(pay.status, 200, pay.text);
+  const rang = pushes().slice(before).filter(p => p.token === SHOP_PHONE && p.channel === 'orders');
+  assert.equal(rang.length, 1, 'shop phone rang once for the paid order');
+  assert.match(rang[0].title, /New order · ₹12/); assert.match(rang[0].body, new RegExp(S.pickup.code));
   const p = await actor().get('/api/agent/pending', agentHeaders());
   const j = p.body.jobs.find(x => x.code === S.pickup.code);
   assert.ok(j, 'paid job reaches the shop PC');
@@ -160,8 +180,14 @@ test('owner test order: free, never printed; a customer cannot ask for test mode
 test('a failed print shows the problem and the shop can retry it', async () => {
   const o = await order(actor()); await pay(o.code);
   await actor().get('/api/agent/pending', agentHeaders());
+  const before = pushes().length;
   const f = await actor().post(`/api/agent/${o.code}/result`, { success: false, error: 'Paper jam' }, agentHeaders());
   assert.equal(f.status, 200, f.text);
+  await actor().get('/api/agent/pending', agentHeaders());
+  await actor().post(`/api/agent/${o.code}/result`, { success: false, error: 'Paper jam' }, agentHeaders());   // automatic retry fails too
+  const probs = pushes().slice(before).filter(p => p.channel === 'problems');
+  assert.equal(probs.length, 1, 'one alert per problem, not per retry');
+  assert.match(probs[0].title, new RegExp("Couldn't print " + o.code)); assert.match(probs[0].body, /Paper jam/);
   assert.match((await status(o.code)).job.printError || '', /Paper jam/);
   const rt = await shopStaff().post(`/api/admin/jobs/${o.code}/retry`);
   assert.equal(rt.status, 200, rt.text);
@@ -265,9 +291,14 @@ test('owner adds a rider; rider signs in, goes on duty and sees the paid order',
   assert.equal((await actor().post('/api/rider', { action: 'login', phone: RIDER.phone, pin: '999999' })).status, 401);
   assert.equal((await rider.post('/api/rider', { action: 'login', ...RIDER })).status, 200);
   assert.equal((await rider.post('/api/rider', { action: 'duty', on: true })).status, 200);
+  assert.equal((await rider.post('/api/rider', { action: 'push', token: RIDER_PHONE, app: 'android-rider 1.0' })).status, 200);
   let me = await rider.get('/api/rider');
   assert.ok(!me.body.offers.some(o => o.code === S.dl.code), 'unpaid delivery is not offered');
+  const before = pushes().length;
   await pay(S.dl.code);
+  const offerPush = pushes().slice(before).find(p => p.token === RIDER_PHONE);
+  assert.ok(offerPush && offerPush.channel === 'offers', 'rider phone rang for the paid delivery');
+  assert.match(offerPush.title, new RegExp('New delivery · ₹' + (Math.round(S.dl.fee * 80 / 100) / 100)));
   me = await rider.get('/api/rider');
   const offer = me.body.offers.find(o => o.code === S.dl.code);
   assert.ok(offer, 'paid delivery offered to riders on duty');

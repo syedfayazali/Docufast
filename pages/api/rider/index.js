@@ -2,6 +2,7 @@ import { riderId, createRiderSession, riderCookie, pinProblem } from '@/lib/auth
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { checkExecutiveLogin, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery, listOpenOffers, acceptDelivery, setRiderDuty, updateRiderLocation, updateRiderProfile, changeRiderPin, riderEarnings } from '@/lib/delivery/riders';
 import { api } from '@/lib/api';
+import { savePushToken, dropPushToken } from '@/lib/notify/push';
 
 // Rider app: sign in with mobile + PIN; go on duty; see and accept paid deliveries;
 // collect after the shop prints; share location while carrying an order; finish with
@@ -53,6 +54,10 @@ async function handler(req, res) {
       }
       case 'pickup': { const r = await markPickedUp(me.id, b.id); return res.status(r.ok ? 200 : 409).json(r); }
       case 'deliver': { const r = await completeDelivery(me.id, b.id, b.otp); return res.status(r.ok ? 200 : 400).json(r); }
+      case 'push': {   // DF Rider app: alerts for new offers on this phone (on) or not (off)
+        if (b.on === false) await dropPushToken(b.token); else await savePushToken('rider', me.id, b.token, b.app);
+        return res.status(200).json({ ok: true });
+      }
       case 'profile': await updateRiderProfile(me.id, b); return res.status(200).json({ ok: true });
       case 'pin': {
         const bad = pinProblem(b.newPin); if (bad) return res.status(400).json({ error: bad });
