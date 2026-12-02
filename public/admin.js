@@ -329,6 +329,7 @@ function jobCard(job, kind) {
   if (job.serviceName) { const sv = document.createElement('div'); sv.className = 'jmeta'; sv.style.fontWeight = '700'; sv.style.color = 'var(--navy)'; sv.textContent = job.serviceName; div.append(sv); }
   div.append(file, meta);
   const cash = '₹' + (job.amount / 100).toFixed(2);
+  if (job.isTest) { const t = document.createElement('div'); t.className = 'jtag'; t.style.cssText = 'background:#EDE7FF;color:#4C2BB5;'; t.textContent = 'TEST ORDER · no money'; div.insertBefore(t, div.children[1] || null); }
   if (kind === 'hold') {
     const t = document.createElement('div'); t.className = 'jtag'; t.textContent = 'PAY AT COUNTER · waiting for customer'; div.insertBefore(t, div.children[1] || null);
     const b = document.createElement('button'); b.className = 'retry-btn go-btn'; b.textContent = 'Customer here — print';

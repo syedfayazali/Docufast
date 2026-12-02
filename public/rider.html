@@ -191,7 +191,7 @@ function toast(text, kind) {
 
 function offerCard(o) {
   return `<section class="offer" aria-label="New delivery request">
-    <span class="tag">NEW DELIVERY</span>
+    <span class="tag">NEW DELIVERY</span>${o.test ? ' <span class="tag" style="background:#EDE7FF;color:#4C2BB5;">TEST · no pay</span>' : ''}
     <div class="pay">${inr(o.pay)} <small>for you</small></div>
     <div class="sub">${o.toShopKm != null ? o.toShopKm + ' km to the shop · ' : ''}${o.km} km to deliver · ${o.files} document${o.files > 1 ? 's' : ''}</div>
     <div class="route"><div class="rail"><i></i><span></span><i class="d"></i></div><div class="stops">

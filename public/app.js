@@ -99,7 +99,7 @@ async function compressImageIfNeeded(file) {
   return new File([compressedBlob], newName, { type: 'image/jpeg' });
 }
 
-function payLabel() { return state.account ? 'Bill to ' + state.account.name + ' & print' : (delivery && delivery.on() ? 'Pay & get it delivered' : 'Pay & print'); }
+function payLabel() { if (payBtn && payBtn.dataset.test) return 'Place test order (free)'; return state.account ? 'Bill to ' + state.account.name + ' & print' : (delivery && delivery.on() ? 'Pay & get it delivered' : 'Pay & print'); }
 const state = { exact: false, account: null, file: null, blobUrl: null, pages: 1, copies: 1, colorMode: 'bw', duplex: 'single', service: null, coupon: null };
 
 const dropzone = document.getElementById('dropzone');
@@ -333,7 +333,18 @@ function updatePrice() {
 }
 
 // --- Pay at counter: shown when the shop allows it, for pickup orders up to its limit ---
-loadConfig().then(c => { counterCfg = c.counter || null; syncCounter(); });
+let testMode = false;
+loadConfig().then(c => {
+  counterCfg = c.counter || null; syncCounter();
+  // Signed in to the owner dashboard in this browser: every order here is a free test order.
+  if (c.testMode) {
+    testMode = true;
+    const b = document.createElement('div'); b.className = 'test-banner';
+    b.innerHTML = '<b>TEST MODE</b> No money is charged. You are signed in to the owner dashboard on this browser. Sign out there to order as a real customer.';
+    document.body.prepend(b);
+    payBtn.dataset.test = '1'; payBtn.textContent = payLabel();
+  }
+});
 function syncCounter(total) {
   if (typeof total === 'number') counterTotal = total;
   const box = document.getElementById('counterBox');
@@ -393,6 +404,7 @@ async function startOrder(mode) {
         exactSize: state.exact ? true : undefined,
         appRef,
         delivery: delivery ? delivery.payload() : undefined,
+        testMode: testMode || undefined,
       }),
     });
     createData = await res.json();
@@ -404,6 +416,7 @@ async function startOrder(mode) {
     return;
   }
 
+  if (createData.testPaid) { showTicket(createData.job); pollUntilPrinted(createData.job.code); return; }
   if (mode === 'counter' && !createData.accountBilled) {
     try {
       const d = await holdAtCounter([createData.code], { [createData.code]: createData.deleteToken });

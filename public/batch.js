@@ -207,6 +207,7 @@ export function initBatch(ctx) {
         accountCode: ctx.state.account ? ctx.state.account.code : undefined,
         appRef: ctx.appRef,
         delivery: ctx.delivery ? ctx.delivery.payload() : undefined,
+        testMode: document.querySelector('.test-banner') ? true : undefined,
       }) });
       data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not create the order');
@@ -219,6 +220,7 @@ export function initBatch(ctx) {
         return b.ticket(d.jobs);
       } catch (err) { alert(err.message); reset(); return; }
     }
+    if (data.testPaid) return b.ticket(data.jobs);
     if (data.accountBilled) return b.ticket(data.jobs.map(j => ({ ...j, status: 'paid' })));
     if (data.razorpayEnabled) return razorpay(data);
     payBtn.textContent = 'Confirming (mock)…';

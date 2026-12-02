@@ -310,3 +310,6 @@ button.primary.filling.indet::before{background:repeating-linear-gradient(-45deg
 .shop-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}.shop-line b{color:var(--navy-deep,#0A2E6E);font-weight:700}
 .shop-logo{width:34px;height:34px;border-radius:9px;object-fit:cover;border:1px solid var(--rule,#E3E7EF);background:#fff;flex:0 0 auto}
 .status-logo{display:block;width:56px;height:56px;border-radius:14px;object-fit:cover;margin:0 auto 8px;border:1px solid #E3E7EF;background:#fff}
+
+.test-banner{position:sticky;top:0;z-index:50;background:#7A2E0E;color:#fff;font-size:12.5px;line-height:1.45;padding:8px 14px;text-align:center}
+.test-banner b{background:#FFA800;color:#0B1B3F;border-radius:6px;padding:1px 6px;margin-right:6px;font-size:11.5px;letter-spacing:.04em}

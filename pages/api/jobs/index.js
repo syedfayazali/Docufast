@@ -1,4 +1,5 @@
-import { createJob, createAccountJob, newDeleteToken, lookupAccount, getJob, publicView, rateLimit, clientIp } from '@/lib/db';
+import { createJob, createAccountJob, newDeleteToken, lookupAccount, getJob, publicView, rateLimit, clientIp, markPaid } from '@/lib/db';
+import { isOwner } from '@/lib/auth';
 import { generateCode } from '@/lib/pricing';
 import { quoteOrder } from '@/lib/quote';
 import { createOrder, isConfigured } from '@/lib/razorpay';
@@ -7,7 +8,7 @@ import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 import { maskAadhaar } from '@/lib/mask';
-import { checkCheckoutDelivery, insertCheckoutDelivery } from '@/lib/local';
+import { checkCheckoutDelivery, insertCheckoutDelivery, markDeliveryPaidForJob } from '@/lib/local';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -34,7 +35,8 @@ export default async function handler(req, res) {
     }
 
     const appRef = /^[A-Za-z0-9_-]{24,80}$/.test(String((req.body || {}).appRef || '')) ? String(req.body.appRef) : null;
-    return createJobAndRespond({ res, appRef, delivery: (req.body || {}).delivery || null, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true });
+    const testMode = (req.body || {}).testMode === true && isOwner(req);   // owner's test orders: no money
+    return createJobAndRespond({ res, testMode, appRef, delivery: (req.body || {}).delivery || null, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true });
 
   } catch (err) {
     console.error('Unhandled error in /api/jobs:', err.message, err.stack);
@@ -42,7 +44,7 @@ export default async function handler(req, res) {
   }
 }
 
-async function createJobAndRespond({ res, appRef, delivery, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent }) {
+async function createJobAndRespond({ res, testMode, appRef, delivery, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent }) {
   // Auto-detect page count from file bytes server-side — this is the
   // authoritative count used for billing, regardless of what the client sent.
   const claimed = Math.min(100000, Math.max(1, parseInt(pages, 10) || 1));
@@ -109,6 +111,17 @@ async function createJobAndRespond({ res, appRef, delivery, filename, blobUrl, b
     if (made.over) return res.status(402).json({ error: 'This order is over the account credit limit. Please pay online or contact the shop.' });
     const job = await getJob(code);
     return res.status(201).json({ code, amount, deleteToken: deleteToken.token, accountBilled: true, accountName: acc.name, job: publicView(job) });
+  }
+
+  // Test mode (signed in to the owner dashboard on this browser): the order is paid at no cost
+  // and goes through the real flow — shop PC, rider, tracking — so it can be tried end to end.
+  if (testMode) {
+    await createJob({ ...baseJob, paymentProvider: 'test' });
+    if (dl.quote) await insertCheckoutDelivery({ orderRef: code, jobCode: code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
+    await markPaid(code, 'test_free');
+    const job = await getJob(code);
+    await markDeliveryPaidForJob(job, 'test_free');
+    return res.status(201).json({ code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token, testPaid: true, job: publicView(job) });
   }
 
   if (isConfigured()) {

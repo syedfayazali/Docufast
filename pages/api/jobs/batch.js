@@ -1,10 +1,11 @@
 // Several files, one payment. Each file still becomes its own print job with its own code (so it
 // prints, tracks and refunds on its own), but they share one Razorpay order and one total.
-import { createJob, createAccountJob, newDeleteToken, lookupAccount, getJob, publicView, rateLimit, clientIp } from '@/lib/db';
+import { createJob, createAccountJob, newDeleteToken, lookupAccount, getJob, publicView, rateLimit, clientIp, markPaid } from '@/lib/db';
+import { isOwner } from '@/lib/auth';
 import { generateCode } from '@/lib/pricing';
 import { quoteBatch, MAX_BATCH_FILES } from '@/lib/quote';
 import { createOrder, isConfigured } from '@/lib/razorpay';
-import { checkCheckoutDelivery, insertCheckoutDelivery } from '@/lib/local';
+import { checkCheckoutDelivery, insertCheckoutDelivery, markDeliveryPaidForJob } from '@/lib/local';
 import { readBytes } from '@/lib/privateBlob';
 import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
@@ -78,6 +79,15 @@ export default async function handler(req, res) {
         if (made.over) return res.status(402).json({ error: 'This order is over the account credit limit. Please pay online or contact the shop.' });
       }
       return res.status(201).json({ batch: true, accountBilled: true, accountName: acc.name, amount: q.total, tokens, jobs: summary() });
+    }
+
+    // Owner's test orders: paid at no cost, then the real flow (shop PC, rider, tracking).
+    if ((req.body || {}).testMode === true && isOwner(req)) {
+      for (const j of jobs) { await createJob({ ...j, paymentProvider: 'test' }); }
+      if (dl.quote) await insertCheckoutDelivery({ orderRef: jobs[0].code, jobCode: jobs[0].code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
+      for (const j of jobs) await markPaid(j.code, 'test_free');
+      await markDeliveryPaidForJob(await getJob(jobs[0].code), 'test_free');
+      return res.status(201).json({ batch: true, testPaid: true, amount: q.total + deliveryFee, tokens, jobs: summary().map(x => ({ ...x, status: 'paid' })) });
     }
 
     if (isConfigured()) {

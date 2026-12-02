@@ -1,4 +1,5 @@
 import { privateEnabled } from '@/lib/privateBlob';
+import { isOwner } from '@/lib/auth';
 import { resolveShop, getShopPublicStatus, shopLogoUrl } from '@/lib/db';
 import { normalizePrices } from '@/lib/pricing';
 import { DELIVERY, TOWN } from '@/lib/nearby';
@@ -23,6 +24,8 @@ export default async function handler(req, res) {
   } catch {
     out.prices = normalizePrices(null);
   }
+  // Signed in to the owner dashboard on this browser: orders here are free test orders.
+  out.testMode = isOwner(req);
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json(out);
 }
