@@ -1,0 +1,326 @@
+// End-to-end flows through the public API. Run: npm run test:api
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { start, stop, actor, sql, fileUrl, OWNER_KEY } from './harness.mjs';
+
+const S = {};   // shared state between steps (tests run in order)
+const owner = actor();
+const SHOP_PIN = '482913';
+const shopStaff = () => actor({ 'x-staff-slug': 'test-shop', 'x-staff-pin': SHOP_PIN });
+const agentHeaders = () => ({ 'x-agent-key': S.apiKey, 'x-machine-id': 'test-pc-1' });
+
+before(start, { timeout: 180000 });
+after(stop);
+
+// ---------------------------------------------------------------- setup through the owner API
+test('owner signs in; wrong password is refused', async () => {
+  assert.equal((await actor().post('/api/owner/login', { password: 'nope' })).status, 401);
+  const r = await owner.post('/api/owner/login', { password: OWNER_KEY });
+  assert.equal(r.status, 200, r.text);
+});
+
+test('owner creates a shop, sets its PIN, prices, location and hours', async () => {
+  const r = await owner.post('/api/owner/shops', { name: 'Test Print Shop', slug: 'test-shop', city: 'Mahabubnagar', address: 'Main Road' });
+  assert.equal(r.status, 201, r.text);
+  S.shopId = r.body.shop.id; S.apiKey = r.body.shop.api_key;
+  assert.ok(S.shopId && S.apiKey);
+  assert.equal((await owner.patch(`/api/shops/${S.shopId}`, { staffPin: SHOP_PIN })).status, 200);
+  const pr = await owner.patch(`/api/shops/${S.shopId}`, { prices: { bw: 200, color: 1000, duplexBw: 150, duplexColor: null } });
+  assert.equal(pr.status, 200, pr.text);
+  const li = await owner.patch(`/api/shops/${S.shopId}`, { listing: { lat: 16.7488, lng: 78.0035, area: 'Main Road', open_time: '00:00', close_time: '24:00', phone: '9000000001', listed: true } });
+  assert.equal(li.status, 200, li.text);
+});
+
+test('the shop PC registers its printer', async () => {
+  const r = await actor().post('/api/agent/heartbeat', { printerName: 'HP LaserJet' }, agentHeaders());
+  assert.equal(r.status, 200, r.text);
+  const bad = await actor().post('/api/agent/heartbeat', { printerName: 'x' }, { 'x-agent-key': 'wrong', 'x-machine-id': 'm' });
+  assert.equal(bad.status, 401);
+});
+
+test('public config and Print near you show the shop', async () => {
+  const c = await actor().get('/api/config?shop=test-shop');
+  assert.equal(c.status, 200, c.text);
+  const near = await actor().get('/api/nearby?lat=16.75&lng=78.0');
+  assert.equal(near.status, 200, near.text);
+  const list = near.body.shops || near.body;
+  assert.ok(list.some(s => s.slug === 'test-shop'), 'shop listed nearby');
+  const one = await actor().get('/api/nearby/test-shop');
+  assert.equal(one.status, 200, one.text);
+});
+
+// ---------------------------------------------------------------- pickup order: create, pay, print, collect
+test('customer orders a 3-page B&W print; price comes from the shop', async () => {
+  const cust = actor(); S.cust = cust;
+  const r = await cust.post('/api/jobs', { filename: 'notes.pdf', blobUrl: fileUrl('three.pdf'), pages: 1, copies: 2, colorMode: 'bw', shopSlug: 'test-shop', consent: true });
+  assert.equal(r.status, 201, r.text);
+  assert.equal(r.body.amount, 3 * 2 * 200, 'price uses the real page count (3), not the 1 the client claimed');
+  assert.equal(r.body.razorpayEnabled, false);
+  S.pickup = { code: r.body.code, token: r.body.deleteToken };
+  const st = await actor().get(`/api/jobs/${S.pickup.code}`);
+  assert.equal(st.body.job.pages, 3);
+  assert.equal(st.body.job.status, 'pending_payment');
+});
+
+test('unpaid orders are not sent to the shop PC', async () => {
+  const p = await actor().get('/api/agent/pending', agentHeaders());
+  assert.equal(p.status, 200, p.text);
+  assert.ok(!p.body.jobs.some(j => j.code === S.pickup.code));
+});
+
+test('after payment the shop PC gets it, prints it, and status shows printed', async () => {
+  const pay = await actor().post(`/api/jobs/${S.pickup.code}/pay`);
+  assert.equal(pay.status, 200, pay.text);
+  const p = await actor().get('/api/agent/pending', agentHeaders());
+  const j = p.body.jobs.find(x => x.code === S.pickup.code);
+  assert.ok(j, 'paid job reaches the shop PC');
+  assert.equal(j.copies, 2);
+  const done = await actor().post(`/api/agent/${S.pickup.code}/result`, { success: true }, agentHeaders());
+  assert.equal(done.status, 200, done.text);
+  const again = await actor().post(`/api/agent/${S.pickup.code}/result`, { success: true }, agentHeaders());
+  assert.equal(again.status, 200, 'repeat report is harmless');
+  const st = await actor().get(`/api/jobs/${S.pickup.code}`);
+  assert.equal(st.status, 200, st.text);
+  assert.equal(st.body.job.status, 'printed');
+  assert.ok(st.body.job.printedAt);
+});
+
+test('shop portal: PIN sign-in sees the order; wrong PIN refused; collect marks handed over', async () => {
+  assert.equal((await actor({ 'x-staff-slug': 'test-shop', 'x-staff-pin': '000000' }).get('/api/admin/jobs')).status, 401);
+  assert.equal((await actor().get('/api/admin/jobs')).status, 401);
+  const staff = shopStaff();
+  const b = await staff.get('/api/admin/jobs');
+  assert.equal(b.status, 200, b.text);
+  assert.ok(b.body.jobs.some(j => j.code === S.pickup.code));
+  const c = await staff.post('/api/admin/collect', { code: S.pickup.code });
+  assert.equal(c.status, 200, c.text);
+});
+
+// ---------------------------------------------------------------- helpers for the next flows
+async function order(cust, extra = {}) {
+  const r = await cust.post('/api/jobs', { filename: 'one.pdf', blobUrl: fileUrl('one.pdf'), pages: 1, copies: 1, colorMode: 'bw', shopSlug: 'test-shop', consent: true, ...extra });
+  assert.equal(r.status, 201, r.text);
+  return { code: r.body.code, token: r.body.deleteToken, amount: r.body.amount, body: r.body };
+}
+const pay = code => actor().post(`/api/jobs/${code}/pay`);
+async function printAll() {
+  const p = await actor().get('/api/agent/pending', agentHeaders());
+  for (const j of p.body.jobs) await actor().post(`/api/agent/${j.code}/result`, { success: true }, agentHeaders());
+  return p.body.jobs.map(j => j.code);
+}
+const status = async code => (await actor().get(`/api/jobs/${code}`)).body;
+
+// ---------------------------------------------------------------- pay at counter
+test('pay at counter: order waits on hold, not printed until the shop takes the money', async () => {
+  const c = actor(); const o = await order(c);
+  const h = await c.post('/api/jobs/counter', { code: o.code, token: o.token });
+  assert.equal(h.status, 200, h.text);
+  assert.equal((await status(o.code)).job.status, 'on_hold');
+  assert.equal((await status(o.code)).job.payAtCounter, true);
+  const p = await actor().get('/api/agent/pending', agentHeaders());
+  assert.ok(!p.body.jobs.some(j => j.code === o.code), 'on-hold order not printed');
+  const wrong = await actor().post('/api/jobs/counter', { code: o.code, token: 'not-the-token' });
+  assert.equal(wrong.status, 400, 'only the person who ordered can put it on hold');
+  const rel = await shopStaff().post('/api/admin/collect', { code: o.code });
+  assert.equal(rel.status, 200, rel.text);
+  assert.ok((await printAll()).includes(o.code), 'released order goes to the printer');
+});
+
+// ---------------------------------------------------------------- several files in one payment
+test('multi-file order is one payment with the right total', async () => {
+  const r = await actor().post('/api/jobs/batch', { shopSlug: 'test-shop', consent: true, items: [
+    { filename: 'a.pdf', blobUrl: fileUrl('one.pdf'), pages: 1, copies: 1, colorMode: 'bw' },
+    { filename: 'b.pdf', blobUrl: fileUrl('three.pdf'), pages: 3, copies: 2, colorMode: 'color' },
+  ] });
+  assert.equal(r.status, 201, r.text);
+  assert.equal(r.body.amount, 1 * 200 + 3 * 2 * 1000);
+});
+
+// ---------------------------------------------------------------- owner test mode
+test('owner test order: free, never printed; a customer cannot ask for test mode', async () => {
+  const t = await order(owner, { testMode: true });
+  assert.equal(t.body.testPaid, true);
+  assert.equal((await status(t.code)).job.isTest, true);
+  const p = await actor().get('/api/agent/pending', agentHeaders());
+  assert.ok(!p.body.jobs.some(j => j.code === t.code), 'test order never reaches the shop PC');
+  const sneaky = await order(actor(), { testMode: true });
+  assert.ok(!sneaky.body.testPaid, 'testMode ignored for non-owners');
+});
+
+// ---------------------------------------------------------------- printing problems
+test('a failed print shows the problem and the shop can retry it', async () => {
+  const o = await order(actor()); await pay(o.code);
+  await actor().get('/api/agent/pending', agentHeaders());
+  const f = await actor().post(`/api/agent/${o.code}/result`, { success: false, error: 'Paper jam' }, agentHeaders());
+  assert.equal(f.status, 200, f.text);
+  assert.match((await status(o.code)).job.printError || '', /Paper jam/);
+  const rt = await shopStaff().post(`/api/admin/jobs/${o.code}/retry`);
+  assert.equal(rt.status, 200, rt.text);
+  assert.ok((await printAll()).includes(o.code));
+  assert.equal((await status(o.code)).job.status, 'printed');
+});
+
+test('customer can delete their file with the order secret only', async () => {
+  const o = await order(actor()); await pay(o.code); await printAll();
+  assert.equal((await actor().post(`/api/jobs/${o.code}/delete`, { token: 'wrong' })).status, 403);
+  const d = await actor().post(`/api/jobs/${o.code}/delete`, { token: o.token });
+  assert.equal(d.status, 200, d.text);
+  assert.equal((await status(o.code)).fileDeleted, true);
+});
+
+// ---------------------------------------------------------------- home delivery with a rider
+const HOME = { name: 'Syed', phone: '9876543210', address: 'Flat 12, Near Clock Tower', lat: 16.7600, lng: 78.0120 };
+const RIDER = { phone: '9123456780', pin: '246813' };
+const rider = actor();
+
+test('delivery quote and order: fee added to the total', async () => {
+  const q = await actor().post('/api/delivery-quote', { shopSlug: 'test-shop', lat: HOME.lat, lng: HOME.lng });
+  assert.equal(q.status, 200, q.text);
+  S.cust2 = actor();
+  const o = await order(S.cust2, { delivery: HOME });
+  assert.ok(o.body.deliveryFee > 0);
+  assert.equal(o.body.amount, 200 + o.body.deliveryFee);
+  S.dl = { ...o, fee: o.body.deliveryFee };
+  const bad = await S.cust2.post('/api/jobs', { filename: 'one.pdf', blobUrl: fileUrl('one.pdf'), pages: 1, copies: 1, colorMode: 'bw', shopSlug: 'test-shop', delivery: { ...HOME, phone: '12' } });
+  assert.equal(bad.status, 400);
+});
+
+test('owner adds a rider; rider signs in, goes on duty and sees the paid order', async () => {
+  const a = await owner.post('/api/owner/delivery', { action: 'addExecutive', name: 'Imran', ...RIDER });
+  assert.equal(a.status, 200, a.text);
+  assert.equal((await actor().post('/api/rider', { action: 'login', phone: RIDER.phone, pin: '999999' })).status, 401);
+  assert.equal((await rider.post('/api/rider', { action: 'login', ...RIDER })).status, 200);
+  assert.equal((await rider.post('/api/rider', { action: 'duty', on: true })).status, 200);
+  let me = await rider.get('/api/rider');
+  assert.ok(!me.body.offers.some(o => o.code === S.dl.code), 'unpaid delivery is not offered');
+  await pay(S.dl.code);
+  me = await rider.get('/api/rider');
+  const offer = me.body.offers.find(o => o.code === S.dl.code);
+  assert.ok(offer, 'paid delivery offered to riders on duty');
+  assert.equal(offer.pay, Math.round(S.dl.fee * 80 / 100), 'rider gets 80% of the delivery fee');
+  S.offer = offer;
+});
+
+test('first rider to accept gets it; customer sees the rider and the code', async () => {
+  const acc = await rider.post('/api/rider', { action: 'accept', id: S.offer.id });
+  assert.equal(acc.status, 200, acc.text);
+  const twice = await rider.post('/api/rider', { action: 'accept', id: S.offer.id });
+  assert.notEqual(twice.status, 200, 'cannot accept twice');
+  const g = await S.cust2.post(`/api/jobs/${S.dl.code}/delivery`, { action: 'get', token: S.dl.token });
+  assert.equal(g.status, 200, g.text);
+  const d = g.body.delivery;
+  assert.match(String(d.otp), /^\d{4}$/);
+  assert.equal(d.executive.name, 'Imran');
+  S.otp = String(d.otp);
+  const stranger = await actor().post(`/api/jobs/${S.dl.code}/delivery`, { action: 'get', token: 'nope' });
+  assert.ok(stranger.status >= 400 || !stranger.body?.delivery?.otp, 'code shown only to the payer');
+});
+
+test('rider picks up after printing, shares location, and must use the right code', async () => {
+  assert.ok((await printAll()).includes(S.dl.code));
+  const up = await rider.post('/api/rider', { action: 'pickup', id: S.offer.id });
+  assert.equal(up.status, 200, up.text);
+  assert.equal((await rider.post('/api/rider', { action: 'location', lat: 16.755, lng: 78.008 })).status, 200);
+  const g = await S.cust2.post(`/api/jobs/${S.dl.code}/delivery`, { action: 'get', token: S.dl.token });
+  assert.equal(g.body.delivery.status, 'picked_up');
+  assert.ok(g.body.delivery.map?.rider, 'customer sees the rider on the map');
+  const wrongCode = S.otp === '0000' ? '1111' : '0000';
+  assert.notEqual((await rider.post('/api/rider', { action: 'deliver', id: S.offer.id, otp: wrongCode })).status, 200);
+  const ok = await rider.post('/api/rider', { action: 'deliver', id: S.offer.id, otp: S.otp });
+  assert.equal(ok.status, 200, ok.text);
+  const me = await rider.get('/api/rider');
+  assert.equal(me.body.earnings.today.amount, S.offer.pay);
+  const after = await S.cust2.post(`/api/jobs/${S.dl.code}/delivery`, { action: 'get', token: S.dl.token });
+  assert.equal(after.body.delivery.status, 'delivered');
+  assert.ok(!after.body.delivery.map?.rider, 'rider location hidden after delivery');
+});
+
+test('signed-out rider is refused', async () => {
+  assert.equal((await actor().get('/api/rider')).status, 401);
+});
+
+// ---------------------------------------------------------------- reviews, order ratings, app order lists
+const APP_REF = 'apptestref_' + 'x'.repeat(30);
+test('app orders: listed by the private app reference; live card shows orders in progress', async () => {
+  const c = actor(); S.appCust = c;
+  const a = await order(c, { appRef: APP_REF }); await pay(a.code);
+  const live = await actor().post('/api/app-orders', { ref: APP_REF, live: true });
+  if (live.status === 200 && live.body.live) assert.ok(live.body.live.some(o => o.code === a.code));
+  await printAll();
+  const b = await order(c, { appRef: APP_REF }); await pay(b.code); await printAll();
+  S.revA = a; S.revB = b;
+  const list = await actor().post('/api/app-orders', { ref: APP_REF });
+  assert.equal(list.status, 200, list.text);
+  const codes = list.body.orders.map(o => o.code);
+  assert.ok(codes.includes(a.code) && codes.includes(b.code));
+  assert.equal((await actor().post('/api/app-orders', {})).status, 400);
+});
+
+test('reviews: only the payer, once per shop; later orders get a private order rating', async () => {
+  const rv = (o, body) => actor().post(`/api/jobs/${o.code}/review`, { token: o.token, ...body });
+  assert.equal((await actor().post(`/api/jobs/${S.revA.code}/review`, { token: 'x', rating: 5 })).status, 403);
+  const first = await rv(S.revA, { rating: 5, body: 'Fast and clean', name: 'Syed' });
+  assert.equal(first.status, 201, first.text);
+  const second = await rv(S.revB, { rating: 4 });
+  if (second.status === 400 && second.body.shopReviewed !== undefined) {
+    // once-per-shop rule (present in current code)
+    assert.equal(second.body.shopReviewed, true);
+    const or = await rv(S.revB, { kind: 'order', rating: 4, body: 'Good' });
+    assert.equal(or.status, 201, or.text);
+  }
+  const shop = await actor().get('/api/nearby/test-shop');
+  assert.equal(shop.body.reviews ?? shop.body.shop?.reviews, 1, 'one public review');
+  const sr = await shopStaff().get('/api/admin/reviews');
+  assert.equal(sr.status, 200, sr.text);
+  assert.equal(sr.body.reviews.length, 1);
+});
+
+// ---------------------------------------------------------------- shop portal settings
+test('shop settings: prices, counter, hours, name', async () => {
+  const st = shopStaff();
+  const g = await st.get('/api/admin/settings');
+  assert.equal(g.status, 200, g.text);
+  assert.equal(g.body.prices.bw, 200);
+  assert.equal((await st.patch('/api/admin/settings', { prices: { bw: 300, color: 1000 } })).status, 200);
+  assert.equal((await actor().post('/api/jobs', { filename: 'one.pdf', blobUrl: fileUrl('one.pdf'), pages: 1, copies: 1, colorMode: 'bw', shopSlug: 'test-shop' })).body.amount, 300);
+  assert.equal((await st.patch('/api/admin/settings', { prices: { bw: 200, color: 1000, duplexBw: 150 } })).status, 200);
+  assert.equal((await st.patch('/api/admin/settings', { counter: { on: true, max: '300', auto: '0' } })).status, 200);
+  const hrs = await st.patch('/api/admin/settings', { hours: { open: '09:00', close: '21:00' } });
+  if (hrs.status !== 400 || !/Nothing to change/.test(hrs.text)) {
+    assert.equal(hrs.status, 200, hrs.text);
+    assert.equal((await st.patch('/api/admin/settings', { hours: { open: '09:00', close: '' } })).status, 400);
+    assert.equal((await st.patch('/api/admin/settings', { hours: { open: '00:00', close: '24:00' } })).status, 200);
+  }
+  const n = await st.patch('/api/admin/profile', { name: 'Test Print Shop & Xerox' });
+  assert.equal(n.status, 200, n.text);
+  assert.notEqual((await st.patch('/api/admin/profile', { name: 'DocuFast Official' })).status, 200, 'cannot take the DocuFast name');
+  for (const p of ['/api/admin/analytics', '/api/admin/payouts', '/api/admin/profile', '/api/admin/signin-emails', '/api/admin/plan']) {
+    const r = await st.get(p);
+    assert.ok(r.status === 200, `${p} → ${r.status} ${r.text.slice(0, 200)}`);
+  }
+});
+
+// ---------------------------------------------------------------- owner pages and sign-in everywhere
+const OWNER_GETS = ['/api/owner/stats', '/api/owner/reports', '/api/owner/partners', '/api/owner/delivery', '/api/owner/jobs', '/api/owner/accounts',
+  '/api/owner/coupons', '/api/owner/services', '/api/owner/leads', '/api/owner/subscriptions', '/api/owner/free-accounts', '/api/owner/audit', '/api/owner/shops', '/api/owner/session'];
+test('owner pages load for the owner', async () => {
+  for (const p of OWNER_GETS.map(p => p === '/api/owner/audit' ? `${p}?code=${S.pickup.code}` : p)) {
+    const r = await owner.get(p);
+    assert.ok(r.status === 200, `${p} → ${r.status} ${r.text.slice(0, 200)}`);
+  }
+});
+test('owner pages refuse everyone else, including a signed-in shop', async () => {
+  for (const p of OWNER_GETS.filter(p => p !== '/api/owner/session')) {
+    assert.equal((await actor().get(p)).status, 401, `${p} without sign-in`);
+    assert.equal((await shopStaff().get(p)).status, 401, `${p} with a shop PIN`);
+  }
+});
+test('shop pages refuse a missing or wrong sign-in', async () => {
+  for (const p of ['/api/admin/jobs', '/api/admin/settings', '/api/admin/reviews', '/api/admin/payouts', '/api/admin/analytics', '/api/admin/profile']) {
+    assert.equal((await actor().get(p)).status, 401, p);
+    assert.equal((await actor({ 'x-staff-slug': 'test-shop', 'x-staff-pin': '135791' }).get(p)).status, 401, p + ' wrong PIN');
+  }
+});
+test('scheduled jobs need the cron secret', async () => {
+  for (const p of ['/api/cron/cleanup', '/api/cron/alerts']) assert.equal((await actor().get(p)).status, 401, p);
+});
