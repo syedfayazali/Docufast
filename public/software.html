@@ -43,7 +43,7 @@
         <a class="btn btn-gold" id="dlHero" href="https://github.com/syedfayazali/Docufast-Desktop/releases/latest/download/DocuFast-Setup.exe"><span>Download for Windows &middot; <span data-trial>7</span>-day free trial</span></a>
         <button class="btn btn-ghost" type="button" id="watchBtn"><i class="ic" data-ic="play"></i><span>Watch the 48-second ad</span></button>
       </div>
-      <p class="fine">Free for 7 days. Only a refundable ₹5 AutoPay check today.</p>
+      <p class="fine">Free for 30 days. Only a refundable ₹5 AutoPay check today.</p>
       <div class="trust">
         <span><i class="ic" data-ic="lock"></i> Payments through Razorpay</span>
         <span><i class="ic" data-ic="shield"></i> Files deleted after printing</span>
@@ -184,9 +184,9 @@
       <div class="part-arrow" aria-hidden="true"><i class="ic" data-ic="arrowRight"></i></div>
       <div class="part rv"><span class="n">2</span><h3>The DocuFast cloud</h3><p>Takes the UPI payment, keeps the file private, and tells your shop PC the moment an order is paid.</p><em>We run this for you</em></div>
       <div class="part-arrow" aria-hidden="true"><i class="ic" data-ic="arrowRight"></i></div>
-      <div class="part rv"><span class="n">3</span><h3>Your shop PC and printer</h3><p>A small Windows app prints each paid order on the printer you already have, and shows the live board.</p><em>We install it with you on a call</em></div>
+      <div class="part rv"><span class="n">3</span><h3>Your shop PC or phone, and printer</h3><p>The Windows app, or the DF Shop Android app with a Wi-Fi printer, prints each paid order by itself and shows the live board.</p><em>We set it up with you</em></div>
     </div>
-    <div class="need rv"><b>To start you need:</b> a Windows PC connected to your printer, an internet connection, and one call with us.</div>
+    <div class="need rv"><b>To start you need:</b> a Windows PC connected to your printer, <b>or just an Android phone and a Wi-Fi printer</b> (no PC), an internet connection, and one call with us.</div>
   </div>
 </section>
 
@@ -228,9 +228,10 @@
     <span class="eyebrow rv">Pricing</span>
     <h2 class="rv">Simple plans, monthly or yearly</h2>
     <p class="lead rv">Try it free for <span data-trial>7</span> days. No long-term contract.</p>
-    <div class="termtog rv" id="termTog" role="tablist" aria-label="Billing period"><button type="button" class="on" data-term="monthly">Monthly</button><button type="button" data-term="yearly">Yearly <i>2 months free</i></button></div>
+    <div class="termtog rv" id="termTog" role="tablist" aria-label="Billing period"><button type="button" class="on" data-term="monthly">Monthly</button><button type="button" data-term="yearly">Yearly <i>save more</i></button></div>
     <div class="plans" id="plans" aria-live="polite"><div class="plan"><p class="bl">Loading plans…</p></div></div>
-    <p class="note">Prices are per shop. Yearly means you pay for 10 months and get 12. Not sure which plan fits? Pick one now and we will advise you on the call.</p>
+    <p class="note">Prices are per shop. <b>0% commission on your own customers</b>; orders that come from the DocuFast app pay a small 5% fee (never more than ₹10). Not sure which plan fits? Pick one now and we will advise you on the call.</p>
+    <div class="plans extras" id="extras" aria-live="polite"></div>
   </div>
 </section>
 
@@ -239,8 +240,9 @@
     <span class="eyebrow">Questions</span>
     <h2>Before you start</h2>
     <div class="faq">
-      <details><summary>What do I need in my shop?</summary><p>A Windows PC connected to your printer, an internet connection, and a phone that accepts UPI. You install the DocuFast app on the PC once.</p></details>
-      <details><summary>Which printers work?</summary><p>The app prints through Windows, so printers that print normally from your PC are supported. We check your printer with you during setup.</p></details>
+      <details><summary>What do I need in my shop?</summary><p>Either a Windows PC connected to your printer, or an Android phone and a Wi-Fi printer (no PC needed). Plus an internet connection. We can set it up in your shop for a one-time ₹999.</p></details>
+      <details><summary>Which printers work?</summary><p>From a PC: any printer that prints normally from Windows. From a phone: Wi-Fi printers that support phone printing (AirPrint or Mopria), which most Wi-Fi printers from the last 10 years do. We check your printer with you during setup.</p></details>
+      <details><summary>Do you take a commission?</summary><p>No commission on your own customers (your QR code, walk-ins, pay-at-counter). Only orders that come to you from the DocuFast app pay 5%, never more than ₹10 an order. Online payments carry the payment gateway’s own 2.36% fee.</p></details>
       <details><summary>What happens to my customers' documents?</summary><p>Customers give consent before uploading. Files are stored privately, opened only for printing, and deleted after printing, with a short reprint window you can set per shop.</p></details>
       <details><summary>Do customers need to install anything?</summary><p>No. They scan your QR code and use their phone's browser. The page works in English, Telugu and Hindi.</p></details>
       <details><summary>What if my internet drops?</summary><p>Customers cannot place new orders while the internet is down, because payment needs it. Orders already paid wait in the queue and print when your PC is back online.</p></details>
@@ -282,11 +284,11 @@
           <div class="fld"><label for="email">Email</label><input id="email" name="email" type="email" required maxlength="120" autocomplete="email"></div>
         </div>
         <div class="fld"><label>Plan</label><div class="planpick" id="planPick"></div></div>
-        <div class="fld"><label>Billing</label><div class="planpick" id="termPick"><label><input type="radio" name="termRadio" value="monthly" checked><span>Monthly<small>pay each month</small></span></label><label><input type="radio" name="termRadio" value="yearly"><span>Yearly<small>2 months free</small></span></label></div></div>
+        <div class="fld"><label>Billing</label><div class="planpick" id="termPick"><label><input type="radio" name="termRadio" value="monthly" checked><span>Monthly<small>pay each month</small></span></label><label><input type="radio" name="termRadio" value="yearly"><span>Yearly<small>save up to 37%</small></span></label></div></div>
         <div class="fld"><label for="note">Anything we should know? <i>(optional)</i></label><textarea id="note" name="note" maxlength="400"></textarea></div>
         <p class="msg err" id="formMsg" role="alert"></p>
-        <button class="btn btn-gold" id="trialBtn" type="button" style="width:100%;">Start 7-day free trial</button>
-        <p class="hint" id="trialNote" style="margin:6px 0 10px;text-align:center;">Razorpay verifies your AutoPay with a <b>₹5 charge that is refunded</b>. Your plan's first real charge happens only after 7 days. Cancel before then from your dashboard and pay nothing.</p>
+        <button class="btn btn-gold" id="trialBtn" type="button" style="width:100%;">Start 30-day free trial</button>
+        <p class="hint" id="trialNote" style="margin:6px 0 10px;text-align:center;">Razorpay verifies your AutoPay with a <b>₹5 charge that is refunded</b>. Your plan's first real charge happens only after 30 days. Cancel before then from your dashboard and pay nothing.</p>
         <button class="btn btn-ghost" id="buyBtn" type="button" style="width:100%;">Subscribe with AutoPay</button>
         <button class="btn btn-ghost" id="submitBtn" type="submit" style="width:100%;margin-top:10px;">Or ask us to call you</button>
         <p class="hint" style="margin-top:10px;">Secure payment by Razorpay. Your plan renews automatically each month or year, and you can stop it any time from your shop dashboard. Your shop code, PIN and printer key are shown right after payment.</p>

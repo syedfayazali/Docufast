@@ -21,11 +21,15 @@
         return '<div class="plan' + (p.featured ? ' featured' : '') + '">' + (p.featured ? '<span class="tag">Most popular</span>' : '') +
           '<h3>' + esc(p.name) + '</h3><p class="bl">' + esc(p.blurb) + '</p>' +
           '<div class="price">₹' + price.toLocaleString('en-IN') + ' <small>/ ' + (yearly ? 'year' : 'month') + '</small></div>' +
-          '<p class="bl" style="margin:-4px 0 12px;">' + (yearly ? '<b>2 months free</b> — just ₹' + Math.round(p.yearly / 12).toLocaleString('en-IN') + ' a month' : 'or <b>₹' + p.yearly.toLocaleString('en-IN') + ' / year</b> — 2 months free') + '</p><ul>' +
+          '<p class="bl" style="margin:-4px 0 12px;">' + (yearly ? '<b>Save ' + p.savePct + '%</b> — just ₹' + Math.round(p.yearly / 12).toLocaleString('en-IN') + ' a month' : 'or <b>₹' + p.yearly.toLocaleString('en-IN') + ' / year</b> — save ' + p.savePct + '%') + '</p><ul>' +
           p.features.map(function (f) { return '<li>' + CHECK + '<span>' + esc(f) + '</span></li>'; }).join('') +
           '</ul><a class="btn ' + (p.featured ? 'btn-navy' : 'btn-ghost') + '" href="#trial" data-pick="' + p.id + '">Choose ' + esc(p.name) + '</a></div>';
       }).join('');
       paint(plansEl);
+      var ex = $('#extras');
+      if (ex && d.extras) ex.innerHTML = d.extras.map(function (x) {
+        return '<div class="plan extra"><h3>' + esc(x.name) + '</h3><div class="price">₹' + x.price.toLocaleString('en-IN') + ' <small>' + (x.months ? '/ 30 days' : 'one time') + '</small></div><p class="bl">' + esc(x.blurb) + '</p></div>';
+      }).join('');
     }
     renderPlans();
     $('#termTog').addEventListener('click', function (e) {

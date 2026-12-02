@@ -253,6 +253,7 @@ async function loadPlan() {
     planData = await res.json();
     const b = planData.billing;
     if (b.state === 'free') { card.style.display = 'none'; return; }   // own shop: no plan
+    paintExtras();
     const label = { trial: 'Free trial', active: 'Plan active', grace: 'Plan ended — renew now', expired: 'Plan paused — renew to take orders' }[b.state];
     const until = new Date(b.until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     document.getElementById('planTitle').textContent = `${label} · ${b.plan.toUpperCase()}`;
@@ -264,7 +265,7 @@ async function loadPlan() {
       const auto = planData.auto.on;
       pick.disabled = auto;
       document.getElementById('payMonthly').textContent = auto ? `Auto-renew is ON (${planData.auto.term})` : `Subscribe ${rsn(p.monthly)} / month · AutoPay`;
-      document.getElementById('payYearly').textContent = auto ? 'Stop auto-renew' : `Subscribe ${rsn(p.yearly)} / year · AutoPay (2 free)`;
+      document.getElementById('payYearly').textContent = auto ? 'Stop auto-renew' : `Subscribe ${rsn(p.yearly)} / year · AutoPay (save ${Math.round((1 - p.yearly / (p.monthly * 12)) * 100)}%)`;
       document.getElementById('payMonthly').disabled = auto;
       document.getElementById('payOnce').style.display = auto ? 'none' : '';
     };
@@ -282,6 +283,41 @@ async function loadPlan() {
     bar.style.display = soon ? 'block' : 'none';
     bar.onclick = () => document.querySelector('#viewTabs [data-view=settings]').click();
   } catch { /* plan card is optional */ }
+}
+function paintExtras() {
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const box = document.getElementById('extrasList');
+  if (!planData.extras?.length || !planData.payEnabled) return;
+  const fu = planData.featuredUntil ? new Date(planData.featuredUntil) : null;
+  const fmt = d => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  box.innerHTML = planData.extras.map(x => {
+    const on = x.id === 'featured' && fu;
+    const what = x.id === 'featured' ? (on ? `Featured until ${fmt(fu)}. Buying again adds 30 more days.` : x.blurb) : x.blurb;
+    const btn = x.id === 'featured' ? (on ? `Add 30 days · ${rsn(x.price)}` : `Get Featured · ${rsn(x.price)} / 30 days`) : `Book setup · ${rsn(x.price)} once`;
+    return `<div class="extra${on ? ' on' : ''}"><div><b>${esc(x.name)}${on ? ' <span class="xon">ON</span>' : ''}</b><small>${esc(what)}</small></div>
+      <button class="btn${x.id === 'featured' ? ' primary' : ''}" type="button" data-extra="${x.id}">${btn}</button></div>`;
+  }).join('');
+  box.querySelectorAll('[data-extra]').forEach(b => b.onclick = () => buyExtra(b.dataset.extra));
+  document.getElementById('extrasCard').style.display = 'block';
+}
+async function buyExtra(id) {
+  const msg = document.getElementById('extrasMsg'); msg.textContent = '';
+  const res = await fetch('/api/admin/plan', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ extra: id }) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { msg.textContent = d.error || 'Could not start payment.'; return; }
+  if (!window.Razorpay) { msg.textContent = 'Payment window could not load. Check your internet and try again.'; return; }
+  new window.Razorpay({
+    key: d.razorpayKeyId, name: 'DocuFast India', description: d.description, amount: d.amount, currency: 'INR', order_id: d.razorpayOrderId,
+    handler: async response => {
+      msg.textContent = 'Confirming payment…';
+      const v = await fetch('/api/admin/plan-verify', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(response) });
+      const vd = await v.json().catch(() => ({}));
+      msg.textContent = !v.ok ? (vd.error || 'We received your payment but could not confirm it yet. It will show up shortly; contact us if not.')
+        : id === 'featured' ? 'Thank you! Your shop is now Featured in the DocuFast app.' : 'Thank you! We will call you to book the setup visit.';
+      loadPlan();
+    },
+    theme: { color: '#0B2160' },
+  }).open();
 }
 async function stopAuto() {
   if (!confirm('Stop auto-renew? Your plan keeps working until its end date, then it pauses unless you renew.')) return;

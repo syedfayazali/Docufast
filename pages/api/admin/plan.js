@@ -1,7 +1,7 @@
 import { createPlanOrder, getShopPlanRow, setSubscriptionStatus } from '@/lib/subscriptions/plans';
 import { createOrder, isConfigured, cancelRzpSubscription } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
-import { PLANS, billingState, getPlan, planAmount, termMonths, yearlyPrice } from '@/lib/plans';
+import { EXTRAS, PLANS, billingState, getExtra, getPlan, planAmount, termMonths, yearlyPrice } from '@/lib/plans';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
 
@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 // recurring AutoPay subscription, mode "once" is a single payment. DELETE stops auto-renew.
 async function handler(req, res, auth) {
   const shop = await getShopPlanRow(auth.shop.id);
+  const featuredUntil = shop.featured_until && new Date(shop.featured_until) > new Date() ? shop.featured_until : null;
   res.setHeader('Cache-Control', 'no-store');
   const autoOn = !!shop.rzp_sub_id && shop.sub_status === 'active';
 
@@ -18,11 +19,26 @@ async function handler(req, res, auth) {
       billing: billingState(shop), payEnabled: isConfigured(),
       auto: { on: autoOn, status: shop.sub_status || null, term: shop.sub_term || null },
       plans: PLANS.map(p => ({ id: p.id, name: p.name, monthly: p.price, yearly: yearlyPrice(p), maxPrinters: p.maxPrinters })),
+      extras: Object.values(EXTRAS), featuredUntil,
     });
   }
   if (req.method === 'POST') {
     if (!isConfigured()) return res.status(503).json({ error: 'Online payment is not available right now. Please contact DocuFast India.' });
-    const { plan, term, mode } = req.body || {};
+    const { plan, term, mode, extra } = req.body || {};
+    // A paid extra (Featured listing / phone printing setup): always a single payment.
+    const x = extra ? getExtra(extra) : null;
+    if (extra) {
+      if (!x) return res.status(400).json({ error: 'Unknown item.' });
+      const amountPaise = x.price * 100;
+      try {
+        const { orderId } = await createOrder({ amountPaise, receipt: x.id + '-' + Date.now().toString(36) });
+        await createPlanOrder({ orderId, shopId: shop.id, plan: x.id, months: x.months || 1, amountPaise });
+        return res.status(201).json({ autopay: false, razorpayKeyId: settings.razorpayKeyId(), razorpayOrderId: orderId, amount: amountPaise, description: x.name, shopName: shop.name });
+      } catch (e) {
+        console.error('extra payment failed:', e?.error?.description || e.message);
+        return res.status(502).json({ error: 'Payment setup failed. Please try again.' });
+      }
+    }
     const p = getPlan(plan);
     if (!p || !['monthly', 'yearly'].includes(term)) return res.status(400).json({ error: 'Choose a plan and monthly or yearly.' });
     const amountPaise = planAmount(p, term) * 100;

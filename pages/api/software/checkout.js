@@ -34,7 +34,7 @@ async function handler(req, res) {
     // Preferred: a real recurring subscription (UPI AutoPay / card mandate). The first
     // charge happens now and the plan renews itself each period until cancelled.
     let subId = null;
-    const startAt = trial ? Math.floor(Date.now() / 1000) + TRIAL_DAYS * 86400 + 3600 : null;   // +1h so the trial is a full 7 days
+    const startAt = trial ? Math.floor(Date.now() / 1000) + TRIAL_DAYS * 86400 + 3600 : null;   // +1h so the trial is a full TRIAL_DAYS days
     try { subId = await newSubscription(plan, term, { shop: shopName, phone }, startAt); }
     catch (e) { console.error('subscription create failed, falling back to one-time payment:', e?.error?.description || e.message); }
     if (!subId && trial) return res.status(502).json({ error: 'Could not set up the free trial right now. Please try again, or request a callback.' });   // a trial is only ever given with AutoPay

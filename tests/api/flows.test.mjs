@@ -439,32 +439,58 @@ test('shop settings: prices, counter, hours, name', async () => {
 });
 
 // ---------------------------------------------------------------- shop payouts (the money ledger)
+test('Featured listing: owner turns it on, customers see a labelled slot, off again', async () => {
+  const plan = await shopStaff().get('/api/admin/plan');
+  assert.equal(plan.status, 200, plan.text);
+  assert.deepEqual(plan.body.extras.map(x => [x.id, x.price]), [['featured', 299], ['setup', 999]]);
+  assert.equal(plan.body.featuredUntil, null);
+  await sql(`UPDATE printers SET last_seen = now()`);
+  const on = await owner.post('/api/owner/subscriptions', { shopId: S.shopId, action: 'featured', days: 30 });
+  assert.equal(on.status, 200, on.text);
+  const subs = await owner.get('/api/owner/subscriptions');
+  assert.ok(subs.body.shops.find(x => x.id === S.shopId).featuredUntil, 'owner sees the end date');
+  const near = await actor().get('/api/nearby?lat=16.75&lng=78.0');
+  const me = (near.body.shops || near.body).find(x => x.slug === 'test-shop');
+  assert.equal(me.canPrint, true, 'test shop is online here');
+  assert.equal(me.featured, true, 'can print and within 3 km: shown as Featured');
+  const far = await actor().get('/api/nearby?lat=16.80&lng=78.0');          // ~6 km away: no paid slot
+  assert.equal((far.body.shops || far.body).find(x => x.slug === 'test-shop').featured, false);
+  const one = await actor().get('/api/nearby/test-shop');
+  assert.equal((one.body.shop || one.body).featured, undefined, 'the label is only for the Featured slot');
+  assert.equal((await owner.post('/api/owner/subscriptions', { shopId: S.shopId, action: 'featured', days: 0 })).status, 200);
+  const off = await actor().get('/api/nearby?lat=16.75&lng=78.0');
+  assert.equal((off.body.shops || off.body).find(x => x.slug === 'test-shop').featured, false);
+  assert.equal((await shopStaff().post('/api/admin/plan', { extra: 'nope' })).status, 503, 'no Razorpay in tests');
+});
+
 test('payouts: shop statement = online orders minus fee and commission, minus counter commission, minus payouts', async () => {
   const on = await owner.patch('/api/owner/partners', { shopId: S.shopId, payoutsOn: true });
   assert.equal(on.status, 200, on.text);
   await new Promise(r => setTimeout(r, 50));
   // Orders as Razorpay / the counter would leave them (payments can't run in tests).
-  const add = (code, amount, provider, status = 'printed') => sql(
-    `INSERT INTO jobs (code, filename, pages, copies, color_mode, amount, payment_provider, status, shop_id, printed_at)
-     VALUES ($1,'x.pdf',1,1,'bw',$2,$3,$4,$5, CASE WHEN $4='printed' THEN now() END)`, [code, amount, provider, status, S.shopId]);
-  await add('LEDG01', 6000, 'razorpay');            // ₹60  -> shop 5580
-  await add('LEDG02', 50000, 'razorpay');           // ₹500 -> shop 48000 (commission capped at ₹10)
-  await add('LEDG03', 6000, 'counter');             // cash at counter -> owes ₹3 back
-  await add('LEDG04', 9000, 'razorpay', 'refunded'); // refunded: not counted
-  await add('LEDG05', 9000, 'test');                // owner test order: not counted
+  const add = (code, amount, provider, status = 'printed', appRef = null) => sql(
+    `INSERT INTO jobs (code, filename, pages, copies, color_mode, amount, payment_provider, status, shop_id, printed_at, app_ref)
+     VALUES ($1,'x.pdf',1,1,'bw',$2,$3,$4,$5, CASE WHEN $4='printed' THEN now() END, $6)`, [code, amount, provider, status, S.shopId, appRef]);
+  // Commission only on orders from the DocuFast app (app_ref set); gateway fee 2.36% on every online order.
+  await add('LEDG01', 6000, 'razorpay', 'printed', 'APPT1');   // ₹60 app order   -> fee 142, comm 300, shop 5558
+  await add('LEDG02', 50000, 'razorpay');                      // ₹500 own QR order -> fee 1180, no comm, shop 48820
+  await add('LEDG03', 6000, 'counter', 'printed', 'APPT2');    // app order paid at the counter -> owes ₹3 back
+  await add('LEDG06', 6000, 'counter');                        // own customer at the counter -> owes nothing
+  await add('LEDG04', 9000, 'razorpay', 'refunded');           // refunded: not counted
+  await add('LEDG05', 9000, 'test');                           // owner test order: not counted
   const st = await shopStaff().get('/api/admin/payouts');
   assert.equal(st.status, 200, st.text);
-  assert.equal(st.body.earned, 5580 + 48000 - 300);
-  assert.equal(st.body.due, 53280);
-  assert.equal(st.body.total.fees, 120 + 1000);
-  assert.equal(st.body.total.comm, 300 + 1000 + 300);
+  assert.equal(st.body.earned, 5558 + 48820 - 300);
+  assert.equal(st.body.due, 54078);
+  assert.equal(st.body.total.fees, 142 + 1180);
+  assert.equal(st.body.total.comm, 300 + 0 + 300);
   const paid = await owner.post('/api/owner/partners', { shopId: S.shopId, amount: 100, utr: 'UTR123456789' });
   assert.equal(paid.status, 200, paid.text);
-  assert.equal((await shopStaff().get('/api/admin/payouts')).body.due, 53280 - 10000);
+  assert.equal((await shopStaff().get('/api/admin/payouts')).body.due, 54078 - 10000);
   const again = await owner.post('/api/owner/partners', { shopId: S.shopId, amount: 100, utr: 'UTR123456789' });
   assert.notEqual(again.status, 200, 'the same UTR cannot be recorded twice');
   const report = await owner.get('/api/owner/partners');
-  assert.equal(report.body.shops.find(x => x.id === S.shopId).due, 43280);
+  assert.equal(report.body.shops.find(x => x.id === S.shopId).due, 44078);
 });
 
 // ---------------------------------------------------------------- owner pages and sign-in everywhere

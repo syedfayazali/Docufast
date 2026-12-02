@@ -5,17 +5,21 @@ import { DEFAULT_RATES, pctOf, onlineOrderSplit, counterCommission, riderPay } f
 
 const shop = { feePct: DEFAULT_RATES.gatewayFeePct, commPct: DEFAULT_RATES.commissionPct, commCapPaise: DEFAULT_RATES.commissionCapPaise };
 
-test('₹60 online order: ₹1.20 gateway fee, ₹3 commission, shop gets ₹55.80', () => {
-  assert.deepEqual(onlineOrderSplit(6000, shop), { fee: 120, comm: 300, shop: 5580 });
+test('₹60 app order: ₹1.42 gateway fee (2.36%), ₹3 commission, shop gets ₹55.58', () => {
+  assert.deepEqual(onlineOrderSplit(6000, shop), { fee: 142, comm: 300, shop: 5558 });
 });
-test('₹500 online order: commission is capped at ₹10', () => {
-  assert.deepEqual(onlineOrderSplit(50000, shop), { fee: 1000, comm: 1000, shop: 48000 });
+test('₹500 app order: commission is capped at ₹10', () => {
+  assert.deepEqual(onlineOrderSplit(50000, shop), { fee: 1180, comm: 1000, shop: 47820 });
+});
+test("shop's own customer (not from the app): no commission, only the gateway fee", () => {
+  assert.deepEqual(onlineOrderSplit(6000, { ...shop, fromApp: false }), { fee: 142, comm: 0, shop: 5858 });
+  assert.equal(counterCommission(6000, { counterPct: 5, commCapPaise: 1000, fromApp: false }), 0);
 });
 test('commission cap starts exactly at ₹200 (5% of ₹200 = ₹10)', () => {
   assert.equal(onlineOrderSplit(20000, shop).comm, 1000);
   assert.equal(onlineOrderSplit(19900, shop).comm, 995);
 });
-test('pay at counter: ₹60 order owes DocuFast ₹3; big orders capped at ₹10', () => {
+test('pay at counter: ₹60 app order owes DocuFast ₹3; big orders capped at ₹10', () => {
   assert.equal(counterCommission(6000, { counterPct: 5, commCapPaise: 1000 }), 300);
   assert.equal(counterCommission(100000, { counterPct: 5, commCapPaise: 1000 }), 1000);
 });
@@ -31,8 +35,10 @@ test('rounding: half a paisa rounds up, like the database', () => {
 });
 test('shop share + fee + commission always adds back to the order amount', () => {
   for (let a = 0; a <= 100000; a += 37) {
-    const s = onlineOrderSplit(a, shop);
-    assert.equal(s.shop + s.fee + s.comm, a);
-    assert.ok(s.shop >= 0);
+    for (const fromApp of [true, false]) {
+      const s = onlineOrderSplit(a, { ...shop, fromApp });
+      assert.equal(s.shop + s.fee + s.comm, a);
+      assert.ok(s.shop >= 0);
+    }
   }
 });

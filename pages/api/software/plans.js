@@ -1,4 +1,4 @@
-import { PLANS, TRIAL_DAYS, yearlyPrice } from '@/lib/plans';
+import { PLANS, TRIAL_DAYS, EXTRAS, yearlyPrice, yearlySavePct } from '@/lib/plans';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
 
@@ -6,6 +6,6 @@ import { api } from '@/lib/api';
 export default api({
   GET: (req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=300');
-    return { plans: PLANS.map(p => ({ ...p, yearly: yearlyPrice(p) })), trialDays: TRIAL_DAYS, whatsapp: (settings.supportWhatsapp() || '').replace(/\D/g, '') || null };
+    return { plans: PLANS.map(p => ({ ...p, yearly: yearlyPrice(p), savePct: yearlySavePct(p) })), extras: Object.values(EXTRAS), trialDays: TRIAL_DAYS, whatsapp: (settings.supportWhatsapp() || '').replace(/\D/g, '') || null };
   },
 });
