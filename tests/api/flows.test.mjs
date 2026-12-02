@@ -300,6 +300,35 @@ test('shop settings: prices, counter, hours, name', async () => {
   }
 });
 
+// ---------------------------------------------------------------- shop payouts (the money ledger)
+test('payouts: shop statement = online orders minus fee and commission, minus counter commission, minus payouts', async () => {
+  const on = await owner.patch('/api/owner/partners', { shopId: S.shopId, payoutsOn: true });
+  assert.equal(on.status, 200, on.text);
+  await new Promise(r => setTimeout(r, 50));
+  // Orders as Razorpay / the counter would leave them (payments can't run in tests).
+  const add = (code, amount, provider, status = 'printed') => sql(
+    `INSERT INTO jobs (code, filename, pages, copies, color_mode, amount, payment_provider, status, shop_id, printed_at)
+     VALUES ($1,'x.pdf',1,1,'bw',$2,$3,$4,$5, CASE WHEN $4='printed' THEN now() END)`, [code, amount, provider, status, S.shopId]);
+  await add('LEDG01', 6000, 'razorpay');            // ₹60  -> shop 5580
+  await add('LEDG02', 50000, 'razorpay');           // ₹500 -> shop 48000 (commission capped at ₹10)
+  await add('LEDG03', 6000, 'counter');             // cash at counter -> owes ₹3 back
+  await add('LEDG04', 9000, 'razorpay', 'refunded'); // refunded: not counted
+  await add('LEDG05', 9000, 'test');                // owner test order: not counted
+  const st = await shopStaff().get('/api/admin/payouts');
+  assert.equal(st.status, 200, st.text);
+  assert.equal(st.body.earned, 5580 + 48000 - 300);
+  assert.equal(st.body.due, 53280);
+  assert.equal(st.body.total.fees, 120 + 1000);
+  assert.equal(st.body.total.comm, 300 + 1000 + 300);
+  const paid = await owner.post('/api/owner/partners', { shopId: S.shopId, amount: 100, utr: 'UTR123456789' });
+  assert.equal(paid.status, 200, paid.text);
+  assert.equal((await shopStaff().get('/api/admin/payouts')).body.due, 53280 - 10000);
+  const again = await owner.post('/api/owner/partners', { shopId: S.shopId, amount: 100, utr: 'UTR123456789' });
+  assert.notEqual(again.status, 200, 'the same UTR cannot be recorded twice');
+  const report = await owner.get('/api/owner/partners');
+  assert.equal(report.body.shops.find(x => x.id === S.shopId).due, 43280);
+});
+
 // ---------------------------------------------------------------- owner pages and sign-in everywhere
 const OWNER_GETS = ['/api/owner/stats', '/api/owner/reports', '/api/owner/partners', '/api/owner/delivery', '/api/owner/jobs', '/api/owner/accounts',
   '/api/owner/coupons', '/api/owner/services', '/api/owner/leads', '/api/owner/subscriptions', '/api/owner/free-accounts', '/api/owner/audit', '/api/owner/shops', '/api/owner/session'];
