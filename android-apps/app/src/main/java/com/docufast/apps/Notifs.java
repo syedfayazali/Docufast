@@ -13,7 +13,7 @@ import android.net.Uri;
 final class Notifs {
     private Notifs() {}
     // "2" ids: Android never changes a channel's sound once made, so new sounds need new channels.
-    static final String STATUS = "status", OFFERS = "offers2", ORDERS = "orders2", PROBLEMS = "problems2";
+    static final String STATUS = "status", OFFERS = "offers2", ORDERS = "orders2", PROBLEMS = "problems2", DONE = "done", ATTENTION = "attention";
     private static final String[] OLD = { "offers", "orders", "problems" };
 
     static void ensure(Context c) {
@@ -26,6 +26,8 @@ final class Notifs {
         m.createNotificationChannel(loud(c, OFFERS, "New delivery offers (rings until you answer)", "offer"));
         m.createNotificationChannel(loud(c, ORDERS, "New orders", "order"));
         m.createNotificationChannel(loud(c, PROBLEMS, "Printing problems", "problem"));
+        m.createNotificationChannel(loud(c, DONE, "Printed", "printed"));
+        m.createNotificationChannel(loud(c, ATTENTION, "Phone printing stopped", "stopped"));
     }
     private static NotificationChannel loud(Context c, String id, String name, String sound) {
         NotificationChannel ch = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH);

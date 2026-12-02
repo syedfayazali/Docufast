@@ -11,9 +11,9 @@ const SAMPLES = {
   1: { kind: 'shop', channel: CH.orders, title: 'TEST · New order · ₹24', body: '2 files to print · TEST01 · Delivery' },
   2: { kind: 'shop', channel: CH.problems, title: "TEST · Couldn't print TEST01", body: 'Paper jam. Fix the printer and press Retry in Orders.' },
   3: { kind: 'shop', channel: CH.orders, title: 'DocuFast test alert', body: 'Push alerts work on this phone.' },
-  4: { kind: 'shop', channel: CH.orders, title: 'TEST · Printed TEST01', body: 'resume.pdf' },
+  4: { kind: 'shop', channel: CH.done, title: 'TEST · Printed TEST01', body: 'resume.pdf' },
   5: { kind: 'shop', channel: CH.problems, title: "TEST · Couldn't print TEST01", body: 'Out of paper. It will be tried again; you can also press Retry in Orders.' },
-  6: { kind: 'shop', channel: CH.problems, title: 'TEST · Phone printing stopped', body: 'Open DF Shop and sign in again to keep printing orders.' },
+  6: { kind: 'shop', channel: CH.attention, title: 'TEST · Phone printing stopped', body: 'Open DF Shop and sign in again to keep printing orders.' },
   // 8 rings like a real offer (until Accept / Reject, max 90 s); 10 stops it as if another rider took it
   8: { kind: 'rider', dataOnly: true, ttl: 90, data: { type: 'offer', id: 'test', code: 'TEST' + Date.now().toString(36).slice(-4).toUpperCase(),
        title: 'TEST · New delivery · ₹32 for you', body: 'Pick up at DocuFast India, BK Reddy Colony · 2.4 km. First to accept gets it.' } },

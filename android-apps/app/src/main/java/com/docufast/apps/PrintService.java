@@ -111,7 +111,7 @@ public class PrintService extends Service {
                 JSONObject res = new JSONObject().put("success", problem == null);
                 if (problem != null) res.put("error", problem);
                 Net.call("POST", "/api/admin/phone-print/" + code + "/result", res, auth);
-                if (problem == null) Notifs.alert(this, Notifs.ORDERS, 1000 + (code.hashCode() & 0xFFF), "Printed " + code, job.optString("filename"));
+                if (problem == null) Notifs.alert(this, Notifs.DONE, 1000 + (code.hashCode() & 0xFFF), "Printed " + code, job.optString("filename"));
                 else Notifs.alert(this, Notifs.PROBLEMS, 2000 + (code.hashCode() & 0xFFF), "Couldn't print " + code, problem + ". It will be tried again; you can also press Retry in Orders.");
             }
         } finally {
@@ -121,7 +121,7 @@ public class PrintService extends Service {
     }
 
     private void signedOut() {
-        Notifs.alert(this, Notifs.PROBLEMS, 3, "Phone printing stopped", "Open DF Shop and sign in again to keep printing orders.");
+        Notifs.alert(this, Notifs.ATTENTION, 3, "Phone printing stopped", "Open DF Shop and sign in again to keep printing orders.");
         Store.flag(this, Store.PHONE_PRINTING, false);
         stopSelf();
     }

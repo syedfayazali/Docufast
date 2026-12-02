@@ -193,6 +193,11 @@ window.dfNativeEvent = ev => {
   if (typeof ev === 'string') { try { ev = JSON.parse(ev); } catch { return; } }
   if (ev && ev.type === 'offer') { toast(ev.message || (ev.ok ? 'Accepted' : 'Could not accept'), ev.ok ? 'new' : 'fail'); load(); }
 };
+// A new offer rings on repeat (like the app) until accepted, taken, touched, or 90 s pass.
+let stopRingFn = null;
+function stopRing() { if (stopRingFn) { stopRingFn(); stopRingFn = null; } }
+function ringOffer() { stopRing(); if (window.DFSound) stopRingFn = DFSound.ring('offer', 90000); }
+document.addEventListener('pointerdown', stopRing);
 function toast(text, kind) {
   const t = $('toast'); t.className = 'toast t-' + (kind || 'new'); t.textContent = text;
   void t.offsetWidth; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 5000);
@@ -281,9 +286,10 @@ async function load() {
   const ids = r.data.offers.map(o => o.id);
   if (seenOffers) {
     const fresh = ids.filter(id => !seenOffers.has(id));
-    if (fresh.length) { window.DFSound && DFSound.play('offer'); navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); toast('New delivery near you', 'new'); }
+    if (fresh.length) { ringOffer(); navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); toast('New delivery near you', 'new'); }
   }
   seenOffers = new Set(ids);
+  if (!ids.length) stopRing();   // taken by someone else
   const first = !state; state = r.data; paint();
   // DF Rider Android app: alerts for new offers on this phone, even with the app closed
   if (first) { try { window.DFNative && window.DFNative.enablePush && window.DFNative.enablePush(); } catch {} }
@@ -294,7 +300,7 @@ async function accept(id, btn) {
   btn.disabled = true; btn.textContent = 'Accepting…';
   const r = await api('POST', { action: 'accept', id });
   if (!r.ok) toast(r.data.error || 'Could not accept', 'fail');
-  else { window.DFSound && DFSound.play('new'); toast('Accepted. Go to the shop.', 'new'); }
+  else { stopRing(); window.DFSound && DFSound.play('accepted'); toast('Accepted. Go to the shop.', 'new'); }
   load();
 }
 async function pickup(id, btn) { btn.disabled = true; const r = await api('POST', { action: 'pickup', id }); if (!r.ok) toast(r.data.error || 'Could not update', 'fail'); load(); }
@@ -303,7 +309,7 @@ async function deliver(id, btn) {
   btn.disabled = true;
   const job = state.jobs.find(j => j.id === id);
   const r = await api('POST', { action: 'deliver', id, otp: codes[id] });
-  if (!r.ok) { codes[id] = ''; paint(); const m = $('m-' + id); if (m) m.textContent = r.data.error || 'That code is wrong.'; window.DFSound && DFSound.play('fail'); return; }
+  if (!r.ok) { codes[id] = ''; paint(); const m = $('m-' + id); if (m) m.textContent = r.data.error || 'That code is wrong.'; window.DFSound && DFSound.play('wrongcode'); return; }
   delete codes[id];
   window.DFSound && DFSound.play('delivered'); navigator.vibrate && navigator.vibrate([100, 50, 100]);
   $('doneMsg').textContent = 'Order ' + job.job_code + ' handed to ' + job.name + '.';
@@ -312,7 +318,7 @@ async function deliver(id, btn) {
   load();
 }
 $('doneBtn').onclick = () => $('doneOverlay').classList.remove('show');
-$('dutyBtn').onclick = async () => { const on = !state.me.onDuty; await api('POST', { action: 'duty', on }); if (on) { window.DFSound && DFSound.play('new'); askLocation(); } load(); };
+$('dutyBtn').onclick = async () => { const on = !state.me.onDuty; await api('POST', { action: 'duty', on }); if (on) { window.DFSound && DFSound.play('duty'); askLocation(); } load(); };
 
 // Live location: shared while on duty or carrying an order; the customer sees it only for their own order.
 let watchId = null, lastSent = 0, lastPos = null;

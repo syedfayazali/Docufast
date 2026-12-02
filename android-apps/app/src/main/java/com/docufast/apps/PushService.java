@@ -24,7 +24,7 @@ public class PushService extends FirebaseMessagingService {
         RemoteMessage.Notification n = m.getNotification();
         if (n == null) return;
         String ch = d.get("channel");
-        if (ch == null || !(ch.equals(Notifs.ORDERS) || ch.equals(Notifs.OFFERS) || ch.equals(Notifs.PROBLEMS))) ch = Notifs.ORDERS;
+        if (ch == null || !(ch.equals(Notifs.ORDERS) || ch.equals(Notifs.OFFERS) || ch.equals(Notifs.PROBLEMS) || ch.equals(Notifs.DONE) || ch.equals(Notifs.ATTENTION))) ch = Notifs.ORDERS;
         String tag = n.getTag();
         Notifs.ensure(this);
         Notifs.alert(this, ch, 5000 + ((tag != null ? tag : String.valueOf(System.currentTimeMillis())).hashCode() & 0xFFFF),
