@@ -2,6 +2,7 @@ import { createPlanSignup, hasUsedTrial, rateLimit, clientIp } from '@/lib/db';
 import { createOrder, isConfigured } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
 import { getPlan, planAmount, termMonths, TRIAL_DAYS } from '@/lib/plans';
+import { settings } from '@/lib/settings';
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
@@ -38,11 +39,11 @@ export default async function handler(req, res) {
     if (!subId && trial) return res.status(502).json({ error: 'Could not set up the free trial right now. Please try again, or request a callback.' });   // a trial is only ever given with AutoPay
     if (subId) {
       await createPlanSignup({ orderId: subId, shopName, ownerName, phone, email, city, plan: plan.id, months: termMonths(term), amountPaise, trial });
-      return res.status(201).json({ autopay: true, trial, trialDays: TRIAL_DAYS, razorpayKeyId: process.env.RAZORPAY_KEY_ID, razorpaySubscriptionId: subId, amount: amountPaise, description: trial ? `${TRIAL_DAYS}-day free trial, then ${desc}` : desc, prefill });
+      return res.status(201).json({ autopay: true, trial, trialDays: TRIAL_DAYS, razorpayKeyId: settings.razorpayKeyId(), razorpaySubscriptionId: subId, amount: amountPaise, description: trial ? `${TRIAL_DAYS}-day free trial, then ${desc}` : desc, prefill });
     }
     const { orderId } = await createOrder({ amountPaise, receipt: 'buy-' + Date.now().toString(36) });
     await createPlanSignup({ orderId, shopName, ownerName, phone, email, city, plan: plan.id, months: termMonths(term), amountPaise });
-    return res.status(201).json({ autopay: false, razorpayKeyId: process.env.RAZORPAY_KEY_ID, razorpayOrderId: orderId, amount: amountPaise, description: desc, prefill });
+    return res.status(201).json({ autopay: false, razorpayKeyId: settings.razorpayKeyId(), razorpayOrderId: orderId, amount: amountPaise, description: desc, prefill });
   } catch (e) {
     console.error('buy checkout failed:', e.message);
     return res.status(502).json({ error: 'Payment setup failed. Please try again.' });

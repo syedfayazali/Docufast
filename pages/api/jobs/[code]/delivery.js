@@ -2,6 +2,7 @@ import { getJob, canDeleteJob, rateLimit, clientIp } from '@/lib/db';
 import { createOrder, isConfigured, verifySignature } from '@/lib/razorpay';
 import { quoteForJob, upsertDelivery, getDeliveryForJob, customerDelivery, markDeliveryPaid } from '@/lib/local';
 import { DELIVERY, TOWN } from '@/lib/nearby';
+import { settings } from '@/lib/settings';
 
 // Home delivery for a paid print order. Only the payer (secret token from order time,
 // or the full payment id) can see the handover code or book delivery.
@@ -28,7 +29,7 @@ export default async function handler(req, res) {
     const pre = await quoteForJob(job, { lat: b.lat, lng: b.lng });
     if (!pre.ok) return res.status(400).json({ error: pre.error });
     if (!isConfigured()) {
-      if (process.env.NODE_ENV === 'production' && process.env.ALLOW_MOCK_PAYMENTS !== '1') return res.status(503).json({ error: 'Payments are not set up.' });
+      if (!settings.mockPaymentsAllowed()) return res.status(503).json({ error: 'Payments are not set up.' });
       const mockId = 'mock_dlv_' + job.code + '_' + Date.now();
       const r = await upsertDelivery(job, b, mockId);
       if (!r.ok) return res.status(400).json({ error: r.error });
@@ -40,7 +41,7 @@ export default async function handler(req, res) {
     catch (e) { console.error('delivery order failed:', e.message); return res.status(502).json({ error: 'Payment setup failed. Please try again.' }); }
     const r = await upsertDelivery(job, b, orderId);
     if (!r.ok) return res.status(400).json({ error: r.error });
-    return res.status(201).json({ razorpayOrderId: orderId, razorpayKeyId: process.env.RAZORPAY_KEY_ID, amount: r.delivery.fee, km: Number(r.delivery.km) });
+    return res.status(201).json({ razorpayOrderId: orderId, razorpayKeyId: settings.razorpayKeyId(), amount: r.delivery.fee, km: Number(r.delivery.km) });
   }
   if (b.action === 'verify') {
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = b;

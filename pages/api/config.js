@@ -3,13 +3,14 @@ import { isOwner } from '@/lib/auth';
 import { resolveShop, getShopPublicStatus, shopLogoUrl } from '@/lib/db';
 import { normalizePrices } from '@/lib/pricing';
 import { DELIVERY, TOWN } from '@/lib/nearby';
+import { settings } from '@/lib/settings';
 
 // Public settings for the customer page. With ?shop=<slug> it also returns
 // that shop's price list so the page shows the same numbers the server bills.
 export default async function handler(req, res) {
   const proto = req.headers['x-forwarded-proto'] || 'https';
   const host = req.headers['x-forwarded-host'] || req.headers.host;
-  const out = { baseUrl: process.env.BASE_URL || (/vercel\.app$/.test(host || '') ? 'https://print.docufastindia.com' : `${proto}://${host}`), privateUploads: privateEnabled() };
+  const out = { baseUrl: settings.baseUrl() || (/vercel\.app$/.test(host || '') ? 'https://print.docufastindia.com' : `${proto}://${host}`), privateUploads: privateEnabled() };
   try {
     const shop = await resolveShop(typeof req.query.shop === 'string' ? req.query.shop : null);
     out.prices = normalizePrices(shop?.prices);

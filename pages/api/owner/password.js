@@ -2,6 +2,7 @@
 // AND the current password, so a left-open browser can't be used to take over.
 import { verifyOwnerPassword, setOwnerPassword } from '@/lib/db';
 import { isOwner, safeEqual } from '@/lib/auth';
+import { settings } from '@/lib/settings';
 
 const MIN_LENGTH = 10;
 
@@ -14,7 +15,7 @@ export default async function handler(req, res) {
   if (typeof next !== 'string' || next.length < MIN_LENGTH) {
     return res.status(400).json({ error: `New password must be at least ${MIN_LENGTH} characters.` });
   }
-  if (safeEqual(next, process.env.OWNER_KEY)) {
+  if (safeEqual(next, settings.ownerKey())) {
     return res.status(400).json({ error: 'Choose a password different from the old shared key.' });
   }
 

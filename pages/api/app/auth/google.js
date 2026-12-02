@@ -1,11 +1,12 @@
 import { createAppSession, normEmail, rateLimit, clientIp, upsertAppUser } from '@/lib/db';
+import { settings } from '@/lib/settings';
 
 // "Continue with Google" for the shop portal. Google gives the browser a signed ID token;
 // we ask Google to check it, then require it was issued for OUR client ID and the email is verified.
 // Only works when GOOGLE_CLIENT_ID is set. Same session type as the emailed-code sign-in.
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientId = settings.googleClientId();
   if (!clientId) return res.status(404).json({ error: 'Google sign-in is not set up' });
   if (!(await rateLimit('gsi:' + clientIp(req), 20, 900))) return res.status(429).json({ error: 'Too many tries. Please wait a few minutes.' });
   const b = req.body || {};

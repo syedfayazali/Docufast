@@ -9,6 +9,7 @@ import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 import { maskAadhaar } from '@/lib/mask';
 import { checkCheckoutDelivery, insertCheckoutDelivery, markDeliveryPaidForJob } from '@/lib/local';
+import { settings } from '@/lib/settings';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -134,7 +135,7 @@ async function createJobAndRespond({ res, testMode, appRef, delivery, filename, 
         code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token,
         razorpayEnabled: true,
         razorpayOrderId: orderId,
-        razorpayKeyId: process.env.RAZORPAY_KEY_ID,
+        razorpayKeyId: settings.razorpayKeyId(),
       });
     } catch (err) {
       console.error('Razorpay/DB error:', err.message, err.stack);
@@ -144,7 +145,7 @@ async function createJobAndRespond({ res, testMode, appRef, delivery, filename, 
 
   // No Razorpay keys: the test (mock) payment is for development only. In
   // production it would let anyone print for free, so refuse instead.
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_MOCK_PAYMENTS !== '1') {
+  if (!settings.mockPaymentsAllowed()) {
     return res.status(503).json({ error: 'Online payment is not available right now. Please ask the shop.' });
   }
   await createJob({ ...baseJob, paymentProvider: 'mock' });

@@ -3,6 +3,7 @@ import { createPlanSignup, hasUsedTrial, rateLimit, clientIp, setAppUserName } f
 import { isConfigured } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
 import { getPlan, planAmount, termMonths, TRIAL_DAYS } from '@/lib/plans';
+import { settings } from '@/lib/settings';
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
@@ -33,7 +34,7 @@ export default async function handler(req, res) {
     await createPlanSignup({ orderId: subId, shopName, ownerName, phone, email: s.email, city, plan: plan.id, months: termMonths(term), amountPaise, trial, userId: s.id });
     await setAppUserName(s.id, ownerName);
     return res.status(201).json({
-      razorpayKeyId: process.env.RAZORPAY_KEY_ID, subscriptionId: subId, trial,
+      razorpayKeyId: settings.razorpayKeyId(), subscriptionId: subId, trial,
       description: trial ? `${TRIAL_DAYS}-day free trial, then ${plan.name} plan` : `${plan.name} plan`,
       prefill: { name: ownerName, email: s.email, contact: phone },
     });

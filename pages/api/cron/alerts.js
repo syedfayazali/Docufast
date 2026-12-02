@@ -5,12 +5,13 @@
 // A shop is reported at most once an hour.
 import { dbQuery, rateLimit } from '@/lib/db';
 import { sendAlert } from '@/lib/mail';
+import { settings } from '@/lib/settings';
 
 export default async function handler(req, res) {
-  const secret = process.env.CRON_SECRET;
+  const secret = settings.cronSecret();
   const given = (req.headers.authorization || '').replace(/^Bearer /, '') || String(req.query.key || '');
   if (!secret || given !== secret) return res.status(401).json({ error: 'Unauthorized' });
-  if (!process.env.ALERT_EMAIL) return res.status(200).json({ ok: true, skipped: 'ALERT_EMAIL is not set' });
+  if (!settings.alertEmail()) return res.status(200).json({ ok: true, skipped: 'ALERT_EMAIL is not set' });
   try {
     const { rows } = await dbQuery(`
       SELECT s.id, s.name,

@@ -19,11 +19,12 @@ import { findAbandonedJobs, findStaleFailedJobs, markJobExpired, clearJobBlob, f
 import { listOldPrivateBlobs, deletePrivate } from '@/lib/privateBlob';
 import { deleteFile } from '@/lib/blob';
 import { findCapturedPayment, isConfigured } from '@/lib/razorpay';
+import { settings } from '@/lib/settings';
 
 export default async function handler(req, res) {
   // Fail closed: without CRON_SECRET nobody can trigger a cleanup run.
   const auth = req.headers['authorization'];
-  if (!process.env.CRON_SECRET || auth !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!settings.cronSecret() || auth !== `Bearer ${settings.cronSecret()}`) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

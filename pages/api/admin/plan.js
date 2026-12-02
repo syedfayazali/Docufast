@@ -3,6 +3,7 @@ import { createPlanOrder, getShopPlanRow, setSubscriptionStatus } from '@/lib/db
 import { createOrder, isConfigured, cancelRzpSubscription } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
 import { PLANS, billingState, getPlan, planAmount, termMonths, yearlyPrice } from '@/lib/plans';
+import { settings } from '@/lib/settings';
 
 // A shop pays for its own plan. GET shows where it stands; POST starts a payment for the
 // plan and term chosen (price is set here, never by the browser): mode "auto" (default) is a
@@ -33,11 +34,11 @@ export default async function handler(req, res) {
         if (autoOn) return res.status(409).json({ error: 'Auto-renew is already on. Stop it first if you want to change plan.' });
         const subId = await newSubscription(p, term, { shop: shop.name });
         await createPlanOrder({ orderId: subId, shopId: shop.id, plan: p.id, months: termMonths(term), amountPaise, kind: 'sub' });
-        return res.status(201).json({ autopay: true, razorpayKeyId: process.env.RAZORPAY_KEY_ID, razorpaySubscriptionId: subId, amount: amountPaise, description, shopName: shop.name });
+        return res.status(201).json({ autopay: true, razorpayKeyId: settings.razorpayKeyId(), razorpaySubscriptionId: subId, amount: amountPaise, description, shopName: shop.name });
       }
       const { orderId } = await createOrder({ amountPaise, receipt: 'plan-' + Date.now().toString(36) });
       await createPlanOrder({ orderId, shopId: shop.id, plan: p.id, months: termMonths(term), amountPaise });
-      return res.status(201).json({ autopay: false, razorpayKeyId: process.env.RAZORPAY_KEY_ID, razorpayOrderId: orderId, amount: amountPaise, description, shopName: shop.name });
+      return res.status(201).json({ autopay: false, razorpayKeyId: settings.razorpayKeyId(), razorpayOrderId: orderId, amount: amountPaise, description, shopName: shop.name });
     } catch (e) {
       console.error('plan payment failed:', e?.error?.description || e.message);
       return res.status(502).json({ error: mode !== 'once' ? 'Auto-renew could not be started. You can pay once instead, or contact DocuFast India.' : 'Payment setup failed. Please try again.' });

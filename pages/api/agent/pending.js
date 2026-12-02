@@ -9,6 +9,7 @@ import { findCapturedPayment, isConfigured } from '@/lib/razorpay';
 import { deleteFile } from '@/lib/blob';
 import { privateEnabled, signFileLink } from '@/lib/privateBlob';
 import { requestOrigin } from '@/lib/baseUrl';
+import { settings } from '@/lib/settings';
 
 // Per-shop throttle for the Razorpay reconcile below (best effort — resets
 // on cold start, which only means one extra check).
@@ -82,7 +83,7 @@ export default async function handler(req, res) {
 
   // Orders first: a shop PC woken up for a new order gets it straight away.
   let jobs = await listPendingPrintJobs(shopId);
-  if (shopId && process.env.LEAN_POLL !== '1') {
+  if (shopId && !settings.leanPoll()) {
     // Only when there is nothing to print: rescue payments Razorpay captured that we never
     // heard about (they print on this same call), and remove expired printed files.
     if (!jobs.length && (await reconcilePayments(shopId)) > 0) jobs = await listPendingPrintJobs(shopId);

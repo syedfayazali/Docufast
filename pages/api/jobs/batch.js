@@ -10,6 +10,7 @@ import { readBytes } from '@/lib/privateBlob';
 import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
 import { maskAadhaar } from '@/lib/mask';
+import { settings } from '@/lib/settings';
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 
 const IMAGES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'tif'];
@@ -96,13 +97,13 @@ export default async function handler(req, res) {
         const { orderId } = await createOrder({ amountPaise: q.total + deliveryFee, receipt: jobs[0].code });
         for (const j of jobs) await createJob({ ...j, paymentProvider: 'razorpay', razorpayOrderId: orderId });
         if (dl.quote) await insertCheckoutDelivery({ orderRef: orderId, jobCode: jobs[0].code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: orderId });
-        return res.status(201).json({ batch: true, amount: q.total + deliveryFee, printAmount: q.total, deliveryFee, tokens, jobs: summary(), razorpayEnabled: true, razorpayOrderId: orderId, razorpayKeyId: process.env.RAZORPAY_KEY_ID });
+        return res.status(201).json({ batch: true, amount: q.total + deliveryFee, printAmount: q.total, deliveryFee, tokens, jobs: summary(), razorpayEnabled: true, razorpayOrderId: orderId, razorpayKeyId: settings.razorpayKeyId() });
       } catch (err) {
         console.error('Razorpay/DB error (batch):', err.message);
         return res.status(502).json({ error: 'Payment setup failed. Please try again.' });
       }
     }
-    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_MOCK_PAYMENTS !== '1') {
+    if (!settings.mockPaymentsAllowed()) {
       return res.status(503).json({ error: 'Online payment is not available right now. Please ask the shop.' });
     }
     for (const j of jobs) await createJob({ ...j, paymentProvider: 'mock' });
