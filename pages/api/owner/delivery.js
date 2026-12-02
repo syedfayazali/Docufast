@@ -1,5 +1,5 @@
 import { isOwner, pinProblem } from '@/lib/auth';
-import { listDeliveries, listExecutives, addExecutive, setExecutiveActive, assignDelivery, cancelDelivery } from '@/lib/local';
+import { listDeliveries, listExecutives, addExecutive, setExecutiveActive, assignDelivery, cancelDelivery, setRiderShare, recordRiderPayout } from '@/lib/local';
 
 // DocuFast team: delivery executives and the delivery board.
 export default async function handler(req, res) {
@@ -23,6 +23,8 @@ export default async function handler(req, res) {
       if (!(await assignDelivery(b.id, b.executiveId))) return res.status(409).json({ error: 'Could not assign. It may already be picked up or delivered.' });
       return res.status(200).json({ ok: true });
     }
+    if (b.action === 'share') { await setRiderShare(b.id, b.pct); return res.status(200).json({ ok: true }); }
+    if (b.action === 'payout') { await recordRiderPayout(b.id, b.amount, b.utr); return res.status(200).json({ ok: true }); }
     if (b.action === 'cancel') {
       if (!(await cancelDelivery(b.id, b.note))) return res.status(409).json({ error: 'Could not cancel.' });
       return res.status(200).json({ ok: true, note: 'Refund the delivery fee from Razorpay if the customer paid.' });

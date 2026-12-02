@@ -43,6 +43,28 @@
 .stars button{flex:1;padding:10px 0;border:1px solid var(--rule);border-radius:10px;background:#fff;font-size:20px;cursor:pointer;color:#C9CEDB;}
 .stars button.on{color:#F5A400;border-color:#F5C451;background:#FFF8E6;}
 .qline{display:flex;justify-content:space-between;font-size:14px;margin-top:10px;}
+
+/* live delivery tracking */
+.lt{margin-top:18px;border:1px solid var(--rule);border-radius:20px;background:#fff;overflow:hidden}
+.lt-map{height:230px;background:#E9EEF4;position:relative}
+.lt-map .chip{position:absolute;z-index:500;top:12px;left:50%;transform:translateX(-50%);background:#0B2559;color:#fff;border-radius:12px;padding:7px 12px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(11,27,63,.25)}
+.lt-body{padding:16px}
+.lt-eta{font-size:13px;color:var(--slate);font-weight:600}.lt-head{font-size:22px;font-weight:800;margin-top:2px;color:var(--navy-deep)}
+.lt-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}
+.lt-steps div{display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--slate)}
+.lt-steps i{height:6px;border-radius:99px;background:#E3E8EF}
+.lt-steps .d i{background:#16A34A}.lt-steps .d{color:#11703A;font-weight:700}.lt-steps .n i{background:#2563EB}.lt-steps .n{color:#1D4ED8;font-weight:700}
+.lt-code{background:#0B2559;color:#fff;border-radius:18px;padding:14px;text-align:center;margin-top:12px}
+.lt-code small{display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;color:#FFC24D}
+.lt-code .dg{display:flex;justify-content:center;gap:10px;margin:10px 0}
+.lt-code .dg span{width:52px;height:60px;border-radius:14px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-size:30px;font-weight:700}
+.lt-code p{margin:0;font-size:12.5px;color:rgba(255,255,255,.75)}
+.lt-rider{display:flex;align-items:center;gap:12px;border:1px solid var(--rule);border-radius:16px;padding:12px 14px;margin-top:12px}
+.lt-rider .av{width:46px;height:46px;border-radius:14px;background:#0B2559;color:#fff;display:grid;place-items:center;font-weight:800;flex:0 0 auto}
+.lt-rider a.call{width:46px;height:46px;border-radius:14px;background:#16A34A;color:#fff;display:grid;place-items:center;flex:0 0 auto}
+.lt-pin{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.25);border:2px solid #fff}
+.lt-rdot{width:22px;height:22px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.2),0 2px 8px rgba(0,0,0,.3)}
+.leaflet-container{font:inherit}
 </style>
 </head>
 <body>
@@ -250,14 +272,66 @@ async function renderDelivery(data) {
     $('dlvOpen').onclick = openDeliveryForm;
     return;
   }
-  const sig = JSON.stringify(d); if (sig === dlvSig) return; dlvSig = sig; dlvForm = false;
-  const idx = DSTEP.indexOf(d.status);
-  const li = (i, t, desc) => `<li class="${d.status === 'cancelled' ? '' : i < idx || d.status === 'delivered' ? 'done' : i === idx ? 'now' : ''}"><div class="dot">${i < idx || d.status === 'delivered' ? '✓' : i + 1}</div><div><div class="t">${t}</div><div class="d">${desc || ''}</div></div></li>`;
-  const ex = d.executive ? esc(d.executive.name) + (d.executive.phone ? ` · <a href="tel:${esc(d.executive.phone)}">${esc(d.executive.phone)}</a>` : '') : '';
-  box.innerHTML = `<div class="xcard"><h4>Home delivery · ${inr(d.fee)} paid</h4><div class="note" style="margin-top:2px;">${d.address ? `To ${esc(d.name)}, ${esc(d.address)} · ` : ''}about ${d.km} km</div>
-    ${d.status === 'cancelled' ? '<div class="banner err">This delivery was cancelled. Please collect from the shop. If you paid for delivery, the fee will be refunded.</div>' : `
-    <ul class="timeline">${li(0, 'Delivery booked', 'We are finding a delivery executive')}${li(1, 'Executive assigned', ex)}${li(2, 'Out for delivery', 'Picked up from the shop')}${li(3, 'Delivered', d.deliveredAt ? new Date(d.deliveredAt).toLocaleString('en-IN', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) : '')}</ul>
-    ${d.otp ? `<div class="note" style="margin-top:0;">Delivery code — tell it to the executive only when you receive your documents:</div><div class="otp">${esc(d.otp)}</div>` : ''}`}</div>`;
+  // A delivery order: the delivery card is the story; hide the collect-from-the-shop steps.
+  const isDlv = d.status !== 'cancelled';
+  ['timeline', 'banner'].forEach(id => { const el = $(id); if (el) el.style.display = isDlv ? 'none' : ''; });
+  if (isDlv && $('banner') && box.previousElementSibling !== $('banner')) $('banner').insertAdjacentElement('afterend', box);
+  const { map: live, ...rest } = d;
+  const sig = JSON.stringify(rest); if (sig !== dlvSig) { dlvSig = sig; dlvForm = false; paintDelivery(d); }
+  updateLiveMap(d);
+}
+// One card: live map (only while the rider has it), arrival time, progress, rider, handover code.
+const LT_STEP = { requested: 0, assigned: 1, picked_up: 2, delivered: 3 };
+function paintDelivery(d) {
+  const box = $('dlvBox');
+  if (d.status === 'cancelled') { box.innerHTML = '<div class="xcard"><h4>Home delivery</h4><div class="banner err">This delivery was cancelled. Please collect from the shop. If you paid for delivery, the fee will be refunded.</div></div>'; return; }
+  const at = LT_STEP[d.status] ?? 0;
+  const steps = ['Booked', 'Rider assigned', 'On the way', 'Delivered'].map((t, i) => `<div class="${i < at || d.status === 'delivered' ? 'd' : i === at ? 'n' : ''}"><i></i>${t}</div>`).join('');
+  const head = { requested: 'Finding a rider near the shop', assigned: d.executive ? d.executive.name.split(' ')[0] + ' is collecting your prints' : 'Rider is collecting your prints', picked_up: 'Out for delivery', delivered: 'Delivered to your door' }[d.status] || 'Home delivery';
+  const ex = d.executive;
+  const showMap = d.map && ['assigned', 'picked_up'].includes(d.status);
+  box.innerHTML = `<div class="lt">
+    ${showMap ? '<div class="lt-map" id="ltMap"><div class="chip" id="ltChip">Live</div></div>' : ''}
+    <div class="lt-body">
+      <div class="lt-eta" id="ltEta">${d.status === 'delivered' && d.deliveredAt ? 'Delivered at ' + new Date(d.deliveredAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : 'Home delivery · ' + inr(d.fee) + ' paid · ' + d.km + ' km'}</div>
+      <div class="lt-head">${esc(head)}</div>
+      <div class="lt-steps">${steps}</div>
+      ${d.otp && d.status !== 'delivered' ? `<div class="lt-code"><small>YOUR DELIVERY CODE</small><div class="dg">${String(d.otp).split('').map(x => `<span>${esc(x)}</span>`).join('')}</div><p>Tell the rider only when your documents are in your hand.</p></div>` : ''}
+      ${ex ? `<div class="lt-rider"><div class="av">${esc(ex.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</div><div style="flex:1;min-width:0;"><div style="font-weight:800;">${esc(ex.name)}</div><div class="note" style="margin:0;">${ex.vehicle ? esc(ex.vehicle) : 'DocuFast rider'}</div></div>${ex.phone && d.status !== 'delivered' ? `<a class="call" href="tel:${esc(ex.phone)}" aria-label="Call ${esc(ex.name)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></a>` : ''}</div>` : ''}
+      ${d.address ? `<div class="note" style="margin-top:12px;">To ${esc(d.name)}, ${esc(d.address)}</div>` : ''}
+    </div></div>`;
+  ltMap = null; ltRider = null;
+}
+// Leaflet + free OpenStreetMap tiles, loaded only when there is a map to show.
+let ltMap = null, ltRider = null, leafletP = null;
+function leaflet() {
+  if (!leafletP) leafletP = new Promise((ok, no) => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l);
+    const sc = document.createElement('script'); sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; sc.onload = () => ok(window.L); sc.onerror = no; document.head.appendChild(sc);
+  });
+  return leafletP;
+}
+async function updateLiveMap(d) {
+  const el = document.getElementById('ltMap'); if (!el || !d.map) return;
+  const m = d.map, chip = document.getElementById('ltChip');
+  if (chip) chip.textContent = m.rider ? (m.etaMin ? 'About ' + m.etaMin + ' min away' : 'Live') : 'Waiting for the rider’s location…';
+  if (m.etaMin && d.status === 'picked_up') { const eta = document.getElementById('ltEta'); if (eta) eta.textContent = 'Arriving at about ' + new Date(Date.now() + m.etaMin * 60000).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); }
+  let L; try { L = await leaflet(); } catch { return; }
+  if (!document.getElementById('ltMap')) return;
+  const pin = (bg, ch) => L.divIcon({ className: '', html: `<div class="lt-pin" style="background:${bg}">${ch}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+  if (!ltMap) {
+    ltMap = L.map('ltMap', { zoomControl: false, attributionControl: true });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(ltMap);
+    if (m.shop) L.marker([m.shop.lat, m.shop.lng], { icon: pin('#0B2559', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>') }).addTo(ltMap);
+    if (m.home) L.marker([m.home.lat, m.home.lng], { icon: pin('#EA6A1F', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10H3z"/></svg>') }).addTo(ltMap);
+    const pts = [m.shop, m.home, m.rider].filter(Boolean).map(p => [p.lat, p.lng]);
+    ltMap.fitBounds(pts, { padding: [36, 36], maxZoom: 16 });
+  }
+  if (m.rider) {
+    const ll = [m.rider.lat, m.rider.lng];
+    if (!ltRider) ltRider = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="lt-rdot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 1000 }).addTo(ltMap);
+    else ltRider.setLatLng(ll);
+  }
 }
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function openDeliveryForm() {

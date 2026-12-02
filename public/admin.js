@@ -267,33 +267,12 @@ function setSound(on) { soundOn = on; ls.set('df_sound', on ? 'on' : 'off'); pai
 paintSoundBtn();
 soundBtn.addEventListener('click', () => setSound(!soundOn));
 
-let audioCtx = null;
-// tones: [frequency Hz, start s, length s, type]
-const SOUNDS = {
-  new:  [[784, 0, .14, 'sine'], [1047, .15, .14, 'sine'], [1319, .30, .26, 'sine']],          // bright rising chime
-  hold: [[392, 0, .10, 'triangle'], [392, .22, .10, 'triangle'], [523, .44, .18, 'triangle']], // two soft knocks + note
-  fail: [[880, 0, .22, 'square'], [622, .24, .22, 'square'], [440, .48, .34, 'square']],       // falling warning
-};
 const VIBES = { new: [120, 60, 120], hold: [80, 80, 80, 80, 200], fail: [400, 100, 400] };
 function alertSound(kind) {
   if (vibrateOn && navigator.vibrate) { try { navigator.vibrate(VIBES[kind] || 120); } catch {} }
-  if (!soundOn) return;
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    (SOUNDS[kind] || SOUNDS.new).forEach(([f, at, len, type]) => {
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.frequency.value = f; o.type = type;
-      o.connect(g); g.connect(audioCtx.destination);
-      const t0 = audioCtx.currentTime + at, peak = type === 'square' ? 0.12 : 0.32;
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
-      o.start(t0); o.stop(t0 + len + 0.02);
-    });
-  } catch { /* audio unavailable — the banner still shows */ }
+  if (soundOn && window.DFSound) window.DFSound.play(kind);
 }
 function beep() { alertSound('new'); }
-// Browsers only allow sound after a tap: unlock audio on the first touch.
-document.addEventListener('pointerdown', () => { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {} }, { once: true });
 
 // Alerts: the first time we see an order in a state after the page loaded —
 // newly paid (blue chime), newly waiting at the counter (orange knocks), newly failed (red warning).
@@ -769,7 +748,22 @@ document.getElementById('sSound').checked = soundOn;
 document.getElementById('sSound').onchange = e => setSound(e.target.checked);
 document.getElementById('sVibrate').checked = vibrateOn;
 document.getElementById('sVibrate').onchange = e => { vibrateOn = e.target.checked; ls.set('df_vibrate', vibrateOn ? 'on' : 'off'); if (vibrateOn && navigator.vibrate) navigator.vibrate(120); };
-document.querySelectorAll('[data-test]').forEach(b => b.onclick = () => { const was = soundOn; soundOn = true; alertSound(b.dataset.test); soundOn = was; });
+document.querySelectorAll('[data-test]').forEach(b => b.onclick = () => window.DFSound && window.DFSound.play(b.dataset.test));
+// Sound set picker (DocuFast signature, counter bell, soft, loud)
+(function () {
+  const box = document.getElementById('soundSets'); if (!box || !window.DFSound) return;
+  const paint = () => {
+    box.textContent = '';
+    window.DFSound.sets.forEach(st => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'snd-set' + (st.id === window.DFSound.set ? ' on' : '');
+      b.innerHTML = '<span class="pl"></span><span><b></b><small></small></span>';
+      b.querySelector('b').textContent = st.label; b.querySelector('small').textContent = st.desc;
+      b.onclick = () => { window.DFSound.setSet(st.id); window.DFSound.play('new'); paint(); };
+      box.append(b);
+    });
+  };
+  paint();
+})();
 function paintNotifBtn() {
   const b = document.getElementById('notifBtn');
   if (!('Notification' in window)) { b.style.display = 'none'; return; }

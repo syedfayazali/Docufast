@@ -2,96 +2,356 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Deliveries — DocuFast India</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B2559">
+<title>DocuFast Rider</title>
 <link rel="icon" type="image/png" href="/brand-icon.png">
+<link rel="apple-touch-icon" href="/brand-icon.png">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/portal.css">
 <style>
-.xin{width:100%;padding:12px;border:1px solid var(--rule);border-radius:10px;font-size:16px;margin-top:10px;font-family:inherit;}
-.job{border:1px solid var(--rule);border-radius:14px;padding:16px;margin-top:14px;background:#fff;box-shadow:var(--shadow);}
-.job .top{display:flex;justify-content:space-between;align-items:center;gap:8px;}
-.job .code{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--navy);font-size:18px;}
-.pill{font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;background:var(--gold-tint);color:#7a5600;white-space:nowrap;}
-.pill.ok{background:#E6F4EC;color:#2E6B4F;}
-.leg{margin-top:12px;font-size:14px;line-height:1.45;}
-.leg b{display:block;font-size:12px;color:var(--slate);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;}
-.row{display:flex;gap:8px;margin-top:10px;}
-.row a{flex:1;text-align:center;padding:10px;border:1px solid var(--rule);border-radius:10px;text-decoration:none;color:var(--navy);font-weight:600;font-size:14px;}
-.otpin{font-family:'JetBrains Mono',monospace;font-size:26px;letter-spacing:.4em;text-align:center;}
-.msg{font-size:13px;margin-top:8px;color:var(--error);}
+.rl-hero{background:var(--navy);color:#fff;padding:52px 26px 90px;text-align:center}
+.rl-mark{width:72px;height:72px;border-radius:22px;background:var(--gold);display:grid;place-items:center;margin:0 auto 14px}
+.rl-hero small{display:block;font-size:12.5px;font-weight:700;letter-spacing:.14em;color:#FFC24D}
+.rl-hero h1{color:#fff;font-size:27px;font-weight:800;margin:8px 0 6px;letter-spacing:-.02em}
+.rl-hero p{margin:0;color:rgba(255,255,255,.78);font-size:14.5px}
+.rl-card{max-width:420px;margin:-60px auto 0;background:#fff;border-radius:24px;padding:22px 20px;box-shadow:0 12px 40px rgba(11,27,63,.14)}
+.duty{display:flex;align-items:center;gap:8px;height:40px;padding:0 6px 0 14px;border-radius:99px;border:0;font:700 13px Inter,sans-serif;cursor:pointer;background:#EEF0F4;color:var(--muted)}
+.duty .tr{width:44px;height:28px;border-radius:99px;background:#C3CAD7;position:relative;transition:background .2s}
+.duty .tr::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.duty.on{background:var(--green-t);color:#11703A}.duty.on .tr{background:var(--green)}.duty.on .tr::after{transform:translateX(16px)}
+.stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.stat b{display:block;font-size:20px;font-weight:800}.stat span{font-size:11.5px;color:var(--muted)}
+.offer{background:#fff;border:2px solid var(--gold);border-radius:22px;padding:16px;box-shadow:0 10px 30px rgba(255,168,0,.16);margin-top:12px;animation:cardIn .3s ease}
+.tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;padding:4px 8px;border-radius:8px;background:#FFF1C9;color:#8A5A00}
+.pay{font-size:28px;font-weight:800;color:var(--navy);margin-top:6px}.pay small{font-size:14px;font-weight:600;color:var(--muted)}
+.route{display:flex;gap:12px;margin-top:12px}
+.route .rail{display:flex;flex-direction:column;align-items:center;padding-top:5px}
+.route .rail i{width:12px;height:12px;border-radius:50%;background:var(--blue)}.route .rail i.d{border-radius:3px;background:var(--orange)}
+.route .rail span{width:2px;flex:1;margin:4px 0;background:repeating-linear-gradient(#C3CAD7 0 4px,transparent 4px 8px)}
+.route .stops{flex:1;display:flex;flex-direction:column;gap:12px}
+.lbl{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.02em}
+.big{font-size:15px;font-weight:700}.sub{font-size:12.5px;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.job{background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px;margin-top:12px}
+.steps{display:flex;gap:6px;margin-bottom:12px}.steps span{height:6px;flex:1;border-radius:99px;background:#E3E8EF}
+.steps span.b{background:var(--blue)}.steps span.o{background:var(--orange)}.steps span.g{background:var(--green)}
+.codebox{border:1.5px dashed #F2B48D;background:#FFFAF6;border-radius:18px;padding:14px;margin-top:12px}
+.digits{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.digits div{height:56px;border-radius:14px;background:#fff;border:2px solid #E3E8EF;display:grid;place-items:center;font-family:var(--mono);font-size:26px;font-weight:700;color:var(--navy)}
+.digits div.cur{border-color:var(--orange)}.digits div.f{border-color:var(--navy)}
+.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.keys button{height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 17px Inter,sans-serif;color:var(--navy-deep);cursor:pointer}
+.keys button:active{background:var(--navy-tint)}
+.donerow{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:8px}
+.donerow i.ok{width:36px;height:36px;border-radius:11px;background:var(--green-t);color:var(--green);display:grid;place-items:center;font-style:normal;font-weight:800}
+.empty{background:#fff;border:1px dashed #D6DBE4;border-radius:18px;padding:22px;text-align:center;color:var(--muted);font-size:14px;margin-top:12px}
+.empty b{display:block;color:var(--navy-deep);font-size:15px;margin-bottom:4px}
+.earn-hero{background:var(--navy);color:#fff;border-radius:22px;padding:18px}
+.earn-hero .t{font-size:13px;color:rgba(255,255,255,.72)}.earn-hero .v{font-size:40px;font-weight:800;line-height:1.1}
+.ebars{display:flex;align-items:flex-end;gap:8px;height:96px;margin-top:14px}
+.ebars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%}
+.ebars i{width:100%;border-radius:7px 7px 3px 3px;background:rgba(255,255,255,.55)}.ebars i.top{background:var(--gold)}
+.ebars span{font-size:11px;color:rgba(255,255,255,.7)}
+.paylist>div{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #EEF0F4}.paylist>div:last-child{border-bottom:0}
+.overlay{position:fixed;inset:0;z-index:80;background:var(--navy);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 24px}
+.overlay.show{display:flex;animation:cardIn .3s ease}
+.okring{width:120px;height:120px;border-radius:50%;background:rgba(22,163,74,.22);display:grid;place-items:center;margin-bottom:16px}
+.okring span{width:76px;height:76px;border-radius:50%;background:var(--green);display:grid;place-items:center}
+.tabs3{grid-template-columns:repeat(3,1fr)}
+.rider-views{max-width:560px}
+@media(min-width:900px){.rider-views{padding-left:116px;margin-left:auto;margin-right:auto}}
 </style>
 </head>
-<body>
-<header class="brand-band">
-  <div class="inner">
-    <img class="logo" src="/brand.png" alt="DocuFast India">
-    <button class="nav-link" id="outBtn" style="display:none;background:none;border:0;cursor:pointer;">Sign out</button>
+<body class="sp">
+
+<!-- SIGN IN -->
+<main id="loginView" style="display:none;">
+  <div class="rl-hero">
+    <div class="rl-mark"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0B2559" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 7M12 10L10 6H7"/></svg></div>
+    <small>DOCUFAST RIDER</small>
+    <h1>Deliver prints,<br>earn every day</h1>
+    <p>New orders, routes and your weekly earnings in one place.</p>
   </div>
-</header>
-<div class="wrap">
-  <form class="card" id="loginCard" style="display:none;">
-    <h3 style="font-size:18px;">Delivery executive sign-in</h3>
-    <input class="xin" id="phone" inputmode="numeric" autocomplete="tel" placeholder="Mobile number">
-    <input class="xin" id="pin" inputmode="numeric" type="password" maxlength="6" placeholder="6-digit PIN">
-    <div class="msg" id="loginMsg"></div>
-    <button class="primary" type="submit">Sign in</button>
+  <form class="rl-card" id="loginForm">
+    <label class="fld">Mobile number<input id="phone" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number"></label>
+    <label class="fld">6-digit PIN<input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"></label>
+    <button class="btn primary block" type="submit" style="height:54px;font-size:16px;">Start my shift</button>
+    <div class="alert err" id="loginMsg"></div>
+    <p class="hint" style="text-align:center;">Your PIN is given by the DocuFast office.</p>
   </form>
-  <div id="board" style="display:none;">
-    <h3 style="margin-top:20px;font-size:18px;" id="hello"></h3>
-    <div class="note" style="margin-top:4px;">Collect only after the shop has printed. Hand over only when the customer tells you their 4-digit code.</div>
-    <div id="jobs"></div>
-  </div>
+</main>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+  <header class="appbar">
+    <div class="who">
+      <span class="avatar" id="avatar">R</span>
+      <div class="who-txt"><div class="sub" style="font-size:12px;">DocuFast rider</div><div class="shop-title" id="myName">Rider</div></div>
+    </div>
+    <button class="duty" id="dutyBtn" type="button"><span id="dutyTxt">Off duty</span><span class="tr"></span></button>
+  </header>
+
+  <nav class="tabs tabs3" id="tabs" aria-label="Rider sections">
+    <button type="button" class="on" data-v="today"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 7M12 10L10 6H7"/></svg><span>Today</span><em class="dot" id="offerDot"></em></button>
+    <button type="button" data-v="earn"><i class="ic" data-ic="receipt"></i><span>Earnings</span></button>
+    <button type="button" data-v="me"><i class="ic" data-ic="user"></i><span>Profile</span></button>
+  </nav>
+
+  <main class="views rider-views">
+    <div class="toast" id="toast" role="status"></div>
+
+    <section id="v-today">
+      <div class="stats3">
+        <div class="stat"><b id="sToday" style="color:#11703A;">₹0</b><span>Earned today</span></div>
+        <div class="stat"><b id="sCount">0</b><span>Deliveries</span></div>
+        <div class="stat"><b id="sKm">0 km</b><span>Travelled</span></div>
+      </div>
+      <div id="offDuty" class="empty" style="display:none;"><b>You are off duty</b>Switch on duty at the top to get new orders near you.</div>
+      <div id="offers"></div>
+      <div id="active"></div>
+      <h2 style="font-size:15px;margin:18px 2px 0;" id="doneTitle"></h2>
+      <div id="done"></div>
+    </section>
+
+    <section id="v-earn" style="display:none;">
+      <div class="seg" id="earnSeg" style="margin-bottom:12px;">
+        <button type="button" data-p="today">Today</button><button type="button" class="on" data-p="week">This week</button><button type="button" data-p="month">Month</button>
+      </div>
+      <div class="earn-hero">
+        <div class="t" id="ePeriod">This week</div>
+        <div class="v" id="eAmount">₹0</div>
+        <div class="t" id="eSub"></div>
+        <div class="ebars" id="eBars"></div>
+      </div>
+      <div class="card set-card" style="margin-top:12px;display:flex;align-items:center;gap:12px;">
+        <span style="width:42px;height:42px;border-radius:13px;background:#FFF1C9;color:#8A5A00;display:grid;place-items:center;flex:0 0 auto;"><i class="ic" data-ic="tag"></i></span>
+        <div><b id="eDue" style="font-size:14.5px;">Next payout</b><div class="sub" id="eDueSub"></div></div>
+      </div>
+      <p class="hint" id="eShare" style="margin:0 2px 12px;"></p>
+      <div class="card set-card"><b>Payments received</b><div class="paylist" id="ePays"></div></div>
+    </section>
+
+    <section id="v-me" style="display:none;">
+      <div class="card set-card" style="display:flex;align-items:center;gap:14px;">
+        <span class="avatar" id="avatar2" style="width:64px;height:64px;font-size:22px;border-radius:20px;">R</span>
+        <div><div style="font-size:19px;font-weight:800;" id="meName"></div><div class="sub" id="mePhone"></div></div>
+      </div>
+      <div class="card set-card">
+        <div class="set-h"><i class="ic" data-ic="idcard"></i><div><b>Vehicle &amp; payout</b><small>Customers see your vehicle number. We pay your earnings to this UPI ID every Sunday.</small></div></div>
+        <label class="fld">Vehicle number<input id="mVehicle" placeholder="TS 06 EK 4521" autocapitalize="characters"></label>
+        <label class="fld">UPI ID<input id="mUpi" placeholder="9876543210@ybl" autocapitalize="off"></label>
+        <label class="fld">Name on the UPI account<input id="mUpiName" placeholder="As shown in your UPI app"></label>
+        <button class="btn primary" id="saveMe" type="button">Save</button><span class="msg" id="meMsg" style="margin-left:8px;"></span>
+      </div>
+      <div class="card set-card">
+        <div class="set-h"><i class="ic" data-ic="bell"></i><div><b>New order sound</b><small>Keep this page open with the volume up. Your phone also vibrates.</small></div></div>
+        <div class="snd-sets" id="soundSets"></div>
+      </div>
+      <div class="card set-card">
+        <div class="set-h"><i class="ic" data-ic="lock"></i><div><b>Change PIN</b></div></div>
+        <div class="row-wrap"><input class="sin" id="oldPin" type="password" inputmode="numeric" maxlength="6" placeholder="Current PIN" style="margin:0;flex:1;min-width:120px;"><input class="sin" id="newPin" type="password" inputmode="numeric" maxlength="6" placeholder="New PIN" style="margin:0;flex:1;min-width:120px;"><button class="btn" id="savePin" type="button">Change</button></div>
+        <div class="msg" id="pinMsg"></div>
+      </div>
+      <button class="btn block" id="outBtn" type="button" style="background:#FEECEB;color:#B42318;border-color:#FEECEB;height:48px;">Sign out</button>
+    </section>
+  </main>
 </div>
+
+<div class="overlay" id="doneOverlay">
+  <div class="okring"><span><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span></div>
+  <div style="font-size:13px;font-weight:700;letter-spacing:.14em;color:#FFC24D;">DELIVERED</div>
+  <h1 style="color:#fff;font-size:30px;font-weight:800;margin:8px 0 4px;">Nice work!</h1>
+  <div style="color:rgba(255,255,255,.78);" id="doneMsg"></div>
+  <div style="font-size:48px;font-weight:800;margin:18px 0;" id="donePay"></div>
+  <button class="btn block" type="button" id="doneBtn" style="max-width:340px;background:var(--gold);border-color:var(--gold);color:var(--navy-deep);height:54px;font-size:16px;">Ready for the next order</button>
+</div>
+
+<script src="/ui.js"></script>
+<script src="/sounds.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inr = p => '₹' + (Math.round(p) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const api = async (method, body) => {
   const r = await fetch('/api/rider', { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
 };
-const map = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-const LABEL = { assigned: 'To collect', picked_up: 'Out for delivery', delivered: 'Delivered' };
+const nav = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=two-wheeler`;
+const PH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>';
+const GO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg>';
 
-function card(j) {
-  const printed = j.print_status === 'printed';
-  let action = '';
-  if (j.status === 'assigned') action = printed
-    ? `<button class="primary" onclick="pickup('${j.id}')">I have collected it</button>`
-    : `<div class="note">Waiting for the shop to print. Refresh in a minute.</div>`;
-  if (j.status === 'picked_up') action = `<input class="xin otpin" id="otp-${j.id}" inputmode="numeric" maxlength="4" placeholder="0000"><button class="primary" onclick="deliver('${j.id}')">Delivered — check code</button><div class="msg" id="m-${j.id}"></div>`;
-  return `<div class="job"><div class="top"><span class="code">${esc(j.job_code)}</span><span class="pill ${j.status === 'delivered' ? 'ok' : ''}">${LABEL[j.status] || j.status}</span></div>
-    <div class="leg"><b>Collect from</b>${esc(j.shop_name)}${j.shop_area ? ', ' + esc(j.shop_area) : ''}<br>${esc(j.shop_address || '')}</div>
-    ${j.status !== 'delivered' ? `<div class="row"><a href="${map(j.shop_lat, j.shop_lng)}" target="_blank" rel="noopener">Shop on map</a>${j.shop_phone ? `<a href="tel:${esc(j.shop_phone)}">Call shop</a>` : ''}</div>` : ''}
-    <div class="leg"><b>Deliver to</b>${esc(j.name)} · ${j.km} km<br>${esc(j.address)}</div>
-    ${j.status !== 'delivered' ? `<div class="row"><a href="${map(j.lat, j.lng)}" target="_blank" rel="noopener">Customer on map</a><a href="tel:${esc(j.phone)}">Call customer</a></div>` : ''}
-    ${action}</div>`;
+let state = null, seenOffers = null, codes = {}, earnPeriod = 'week';
+
+function toast(text, kind) {
+  const t = $('toast'); t.className = 'toast t-' + (kind || 'new'); t.textContent = text;
+  void t.offsetWidth; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 5000);
 }
+
+function offerCard(o) {
+  return `<section class="offer" aria-label="New delivery request">
+    <span class="tag">NEW DELIVERY</span>
+    <div class="pay">${inr(o.pay)} <small>for you</small></div>
+    <div class="sub">${o.toShopKm != null ? o.toShopKm + ' km to the shop · ' : ''}${o.km} km to deliver · ${o.files} document${o.files > 1 ? 's' : ''}</div>
+    <div class="route"><div class="rail"><i></i><span></span><i class="d"></i></div><div class="stops">
+      <div><div class="lbl">COLLECT</div><div class="big">${esc(o.shop.name)}</div><div class="sub">${esc(o.shop.area || '')}${o.printed ? ' · printed, ready' : ' · printing now'}</div></div>
+      <div><div class="lbl">DELIVER</div><div class="big">${esc(o.dropArea || 'Customer')}</div><div class="sub">Full address after you accept</div></div>
+    </div></div>
+    <div class="two" style="grid-template-columns:1fr 2fr;"><button class="btn" type="button" onclick="hideOffer('${o.id}')" style="height:52px;">Not now</button>
+      <button class="btn primary" type="button" onclick="accept('${o.id}', this)" style="height:52px;font-size:16px;">Accept order</button></div>
+  </section>`;
+}
+function jobCard(j) {
+  const printed = j.print_status === 'printed';
+  if (j.status === 'assigned') return `<section class="job"><div class="steps"><span class="b"></span><span></span><span></span></div>
+    <div class="lbl" style="color:#1D4ED8;">STEP 1 OF 3 · COLLECT</div>
+    <div style="font-size:20px;font-weight:800;">${esc(j.shop_name)}</div><div class="sub">${esc([j.shop_address, j.shop_area].filter(Boolean).join(', '))}</div>
+    <div class="two"><a class="btn" href="${nav(j.shop_lat, j.shop_lng)}" target="_blank" rel="noopener">${GO} Navigate</a>${j.shop_phone ? `<a class="btn" href="tel:${esc(j.shop_phone)}">${PH} Call shop</a>` : '<span></span>'}</div>
+    <div style="background:#F7F8FB;border-radius:16px;padding:12px 14px;margin-top:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><span class="lbl">ASK FOR ORDER</span><span class="tag" style="${printed ? 'background:#E8F7EE;color:#11703A;' : ''}">${printed ? 'PRINTED, READY' : 'PRINTING…'}</span></div>
+      <div style="font-family:var(--mono);font-size:26px;font-weight:700;letter-spacing:.12em;color:var(--navy);margin-top:4px;">${esc(j.job_code)}</div>
+      <div class="sub">${j.files || 1} document${(j.files || 1) > 1 ? 's' : ''} · you earn ${inr(j.pay)}</div></div>
+    ${printed ? `<button class="btn primary block" type="button" style="height:56px;margin-top:12px;font-size:16px;" onclick="pickup('${j.id}', this)">✓ I have collected it</button>`
+      : '<div class="hint" style="text-align:center;margin-top:12px;">Wait at the shop. This turns on as soon as it is printed.</div>'}
+  </section>`;
+  const c = codes[j.id] || '';
+  return `<section class="job"><div class="steps"><span class="b"></span><span class="o"></span><span></span></div>
+    <div style="display:flex;justify-content:space-between;gap:10px;"><div style="min-width:0;"><div class="lbl" style="color:#C2540F;">STEP 2 OF 3 · DELIVER</div>
+      <div style="font-size:20px;font-weight:800;">${esc(j.name)}</div><div class="sub">${esc(j.address)}</div></div>
+      <div style="text-align:right;flex:0 0 auto;"><div style="font-size:18px;font-weight:800;">${j.km} km</div><div class="sub">${inr(j.pay)}</div></div></div>
+    <div class="two"><a class="btn" href="${nav(j.lat, j.lng)}" target="_blank" rel="noopener" style="background:var(--orange);border-color:var(--orange);color:#fff;">${GO} Navigate</a><a class="btn" href="tel:${esc(j.phone)}">${PH} Call customer</a></div>
+    <div class="codebox"><b style="font-size:14px;">At the door? Ask for the 4-digit code</b><div class="sub">It is on the customer's DocuFast app. Hand over only after it matches.</div>
+      <div class="digits">${[0, 1, 2, 3].map(i => `<div class="${i === c.length ? 'cur' : c[i] ? 'f' : ''}">${c[i] || ''}</div>`).join('')}</div>
+      <div class="keys">${['1','2','3','4','5','6','7','8','9','0'].map(k => `<button type="button" onclick="key('${j.id}','${k}')">${k}</button>`).join('')}</div>
+      <div class="msg" id="m-${j.id}" style="color:#B42318;"></div></div>
+    <button class="btn block" type="button" ${c.length === 4 ? '' : 'disabled'} style="height:56px;margin-top:12px;font-size:16px;${c.length === 4 ? 'background:var(--green);border-color:var(--green);color:#fff;' : ''}" onclick="deliver('${j.id}', this)">${c.length === 4 ? '✓ Code matches, hand over' : "Enter the customer's code"}</button>
+    ${c ? `<button class="link-btn" type="button" onclick="codes['${j.id}']='';paint()">Clear code</button>` : ''}
+  </section>`;
+}
+const hidden = new Set();
+function paint() {
+  const d = state; if (!d) return;
+  const me = d.me, e = d.earnings;
+  $('myName').textContent = me.name; $('meName').textContent = me.name; $('mePhone').textContent = '+91 ' + me.phone;
+  const ini = me.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  $('avatar').textContent = ini; $('avatar2').textContent = ini;
+  $('dutyBtn').classList.toggle('on', me.onDuty); $('dutyTxt').textContent = me.onDuty ? 'On duty' : 'Off duty';
+  $('sToday').textContent = inr(e.today.amount); $('sCount').textContent = e.today.count; $('sKm').textContent = e.today.km + ' km';
+  const active = d.jobs.filter(j => j.status !== 'delivered'), done = d.jobs.filter(j => j.status === 'delivered');
+  const offers = d.offers.filter(o => !hidden.has(o.id));
+  $('offDuty').style.display = me.onDuty || active.length ? 'none' : 'block';
+  $('offers').innerHTML = offers.map(offerCard).join('') + (me.onDuty && !offers.length && !active.length ? '<div class="empty"><b>Waiting for orders…</b>New deliveries near you appear here with a sound.</div>' : '');
+  $('active').innerHTML = active.map(jobCard).join('');
+  $('doneTitle').textContent = done.length ? 'Delivered today' : '';
+  $('done').innerHTML = done.map(j => `<div class="donerow"><i class="ok">✓</i><div style="flex:1;min-width:0;"><div class="big" style="font-size:14px;">${esc(j.name)}</div><div class="sub">From ${esc(j.shop_name)} · ${new Date(j.delivered_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</div></div><b style="color:#11703A;">+${inr(j.rider_pay ?? j.pay)}</b></div>`).join('');
+  $('offerDot').classList.toggle('show', offers.length > 0);
+  // earnings
+  const P = { today: ['Today', e.today], week: ['This week', e.week], month: ['This month', e.month] }[earnPeriod];
+  $('ePeriod').textContent = P[0]; $('eAmount').textContent = inr(P[1].amount); $('eSub').textContent = P[1].count + ' deliveries';
+  const days = []; for (let i = 6; i >= 0; i--) { const t = new Date(Date.now() + 5.5 * 3600e3 - i * 864e5).toISOString().slice(0, 10); const f = e.daily.find(x => x.d === t); days.push({ t, v: f ? f.amount : 0 }); }
+  const max = Math.max(1, ...days.map(x => x.v));
+  $('eBars').innerHTML = days.map(x => `<div><i class="${x.v === max && x.v ? 'top' : ''}" style="height:${Math.max(4, Math.round(x.v / max * 72))}px;${x.v ? '' : 'opacity:.3;'}"></i><span>${'SMTWTFS'[new Date(x.t + 'T12:00:00').getDay()]}</span></div>`).join('');
+  const sun = new Date(); sun.setDate(sun.getDate() + ((7 - sun.getDay()) % 7 || 7));
+  $('eDue').textContent = 'Next payout: ' + inr(Math.max(0, e.due));
+  $('eDueSub').textContent = me.upi ? 'Sunday, ' + sun.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ' · to ' + me.upi : 'Add your UPI ID in Profile so we can pay you';
+  $('eShare').textContent = 'You keep ' + me.sharePct + '% of every delivery fee. Paid by UPI every Sunday.';
+  $('ePays').innerHTML = e.payouts.length ? e.payouts.map(p => `<div><div><div class="big" style="font-size:14px;">${new Date(p.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div><div class="sub" style="font-family:var(--mono);">UTR ${esc(p.utr || '—')}</div></div><b style="color:#11703A;">${inr(p.amount)}</b></div>`).join('')
+    : '<div class="sub" style="padding:10px 0;">No payments yet. Your first payout shows here with its UTR.</div>';
+  if (document.activeElement !== $('mVehicle')) $('mVehicle').value = me.vehicle || '';
+  if (document.activeElement !== $('mUpi')) $('mUpi').value = me.upi || '';
+  if (document.activeElement !== $('mUpiName')) $('mUpiName').value = me.upiName || '';
+  syncLocation();
+}
+
 async function load() {
   const r = await api('GET');
-  if (r.status === 401) { $('loginCard').style.display = 'block'; $('board').style.display = 'none'; $('outBtn').style.display = 'none'; return; }
+  if (r.status === 401) { $('loginView').style.display = 'block'; $('app').style.display = 'none'; stopLocation(); return; }
   if (!r.ok) return;
-  $('loginCard').style.display = 'none'; $('board').style.display = 'block'; $('outBtn').style.display = 'inline';
-  $('hello').textContent = 'Hi ' + r.data.me.name;
-  const open = document.activeElement && document.activeElement.classList.contains('otpin');
-  if (open) return; // don't wipe a code being typed
-  $('jobs').innerHTML = r.data.jobs.length ? r.data.jobs.map(card).join('') : '<div class="card"><b>No deliveries right now.</b><div class="note">New ones appear here when the office assigns them.</div></div>';
+  $('loginView').style.display = 'none'; $('app').style.display = 'block';
+  const ids = r.data.offers.map(o => o.id);
+  if (seenOffers) {
+    const fresh = ids.filter(id => !seenOffers.has(id));
+    if (fresh.length) { window.DFSound && DFSound.play('offer'); navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); toast('New delivery near you', 'new'); }
+  }
+  seenOffers = new Set(ids);
+  state = r.data; paint();
+  window.dfIcons && window.dfIcons(document.body);
 }
-async function pickup(id) { const r = await api('POST', { action: 'pickup', id }); if (!r.ok) alert(r.data.error || 'Could not update.'); load(); }
-async function deliver(id) {
-  const otp = $('otp-' + id).value.trim();
-  const r = await api('POST', { action: 'deliver', id, otp });
-  if (!r.ok) { $('m-' + id).textContent = r.data.error || 'Could not finish.'; return; }
+function hideOffer(id) { hidden.add(id); paint(); }
+async function accept(id, btn) {
+  btn.disabled = true; btn.textContent = 'Accepting…';
+  const r = await api('POST', { action: 'accept', id });
+  if (!r.ok) toast(r.data.error || 'Could not accept', 'fail');
+  else { window.DFSound && DFSound.play('new'); toast('Accepted. Go to the shop.', 'new'); }
   load();
 }
-$('loginCard').addEventListener('submit', async e => {
+async function pickup(id, btn) { btn.disabled = true; const r = await api('POST', { action: 'pickup', id }); if (!r.ok) toast(r.data.error || 'Could not update', 'fail'); load(); }
+function key(id, k) { const c = codes[id] || ''; codes[id] = c.length >= 4 ? k : c + k; paint(); }
+async function deliver(id, btn) {
+  btn.disabled = true;
+  const job = state.jobs.find(j => j.id === id);
+  const r = await api('POST', { action: 'deliver', id, otp: codes[id] });
+  if (!r.ok) { codes[id] = ''; paint(); const m = $('m-' + id); if (m) m.textContent = r.data.error || 'That code is wrong.'; window.DFSound && DFSound.play('fail'); return; }
+  delete codes[id];
+  window.DFSound && DFSound.play('delivered'); navigator.vibrate && navigator.vibrate([100, 50, 100]);
+  $('doneMsg').textContent = 'Order ' + job.job_code + ' handed to ' + job.name + '.';
+  $('donePay').textContent = '+' + inr(job.pay);
+  $('doneOverlay').classList.add('show');
+  load();
+}
+$('doneBtn').onclick = () => $('doneOverlay').classList.remove('show');
+$('dutyBtn').onclick = async () => { const on = !state.me.onDuty; await api('POST', { action: 'duty', on }); if (on) { window.DFSound && DFSound.play('new'); askLocation(); } load(); };
+
+// Live location: shared while on duty or carrying an order; the customer sees it only for their own order.
+let watchId = null, lastSent = 0, lastPos = null;
+function askLocation() { if (!navigator.geolocation || watchId !== null) return;
+  watchId = navigator.geolocation.watchPosition(p => { lastPos = p.coords; sendLocation(); }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }); }
+function stopLocation() { if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+function sendLocation(force) {
+  if (!lastPos || (!force && Date.now() - lastSent < 15000)) return;
+  lastSent = Date.now(); api('POST', { action: 'location', lat: lastPos.latitude, lng: lastPos.longitude });
+}
+function syncLocation() {
+  const need = state && (state.me.onDuty || state.jobs.some(j => j.status === 'assigned' || j.status === 'picked_up'));
+  if (need) askLocation(); else stopLocation();
+}
+setInterval(() => sendLocation(), 15000);
+
+// tabs
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['today', 'earn', 'me'].forEach(v => $('v-' + v).style.display = v === b.dataset.v ? '' : 'none'); window.scrollTo({ top: 0 }); });
+$('earnSeg').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b) return;
+  document.querySelectorAll('#earnSeg button').forEach(x => x.classList.toggle('on', x === b)); earnPeriod = b.dataset.p; paint(); });
+// profile
+$('saveMe').onclick = async () => {
+  const r = await api('POST', { action: 'profile', vehicle: $('mVehicle').value, upi: $('mUpi').value, upiName: $('mUpiName').value });
+  $('meMsg').style.color = r.ok ? '#11703A' : '#B42318'; $('meMsg').textContent = r.ok ? 'Saved.' : (r.data.error || 'Could not save.'); if (r.ok) load();
+};
+$('savePin').onclick = async () => {
+  const r = await api('POST', { action: 'pin', oldPin: $('oldPin').value, newPin: $('newPin').value });
+  $('pinMsg').style.color = r.ok ? '#11703A' : '#B42318'; $('pinMsg').textContent = r.ok ? 'PIN changed.' : (r.data.error || 'Could not change.');
+  if (r.ok) { $('oldPin').value = ''; $('newPin').value = ''; }
+};
+(function soundPicker() {
+  const box = $('soundSets'); if (!window.DFSound) return;
+  const paintS = () => { box.innerHTML = ''; DFSound.sets.forEach(st => { const b = document.createElement('button'); b.type = 'button'; b.className = 'snd-set' + (st.id === DFSound.set ? ' on' : '');
+    b.innerHTML = '<span class="pl"></span><span><b></b><small></small></span>'; b.querySelector('b').textContent = st.label; b.querySelector('small').textContent = st.desc;
+    b.onclick = () => { DFSound.setSet(st.id); DFSound.play('offer'); paintS(); }; box.append(b); }); };
+  paintS();
+})();
+$('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   const r = await api('POST', { action: 'login', phone: $('phone').value, pin: $('pin').value });
-  if (!r.ok) { $('loginMsg').textContent = r.data.error || 'Could not sign in.'; return; }
-  $('pin').value = ''; load();
+  if (!r.ok) { $('loginMsg').textContent = r.data.error || 'Could not sign in.'; $('loginMsg').style.display = 'block'; return; }
+  $('pin').value = ''; $('loginMsg').style.display = 'none'; load();
 });
-$('outBtn').addEventListener('click', async () => { await api('POST', { action: 'logout' }); load(); });
+$('outBtn').onclick = async () => { await api('POST', { action: 'logout' }); stopLocation(); load(); };
+
 load();
-setInterval(() => { if (document.visibilityState === 'visible') load(); }, 20000);
+setInterval(() => { if (document.visibilityState === 'visible' && !$('doneOverlay').classList.contains('show')) load(); }, 8000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
 </script>
 </body>
 </html>

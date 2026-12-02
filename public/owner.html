@@ -1174,7 +1174,7 @@ function openPhotos(id) {
 }
 
 // ---- Home delivery ----
-const DLV_LABEL = { requested: 'Needs an executive', assigned: 'Assigned', picked_up: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled' };
+const DLV_LABEL = { requested: 'Waiting for a rider', assigned: 'Assigned', picked_up: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled' };
 let execs = [];
 async function loadDelivery() {
   const r = await fetch('/api/owner/delivery', { credentials: 'same-origin' });
@@ -1197,12 +1197,33 @@ async function loadDelivery() {
       <td><span class="pill ${d.status === 'delivered' ? 'active' : d.status === 'cancelled' ? 'offline' : 'warn'}">${DLV_LABEL[d.status] || d.status}</span></td>
       <td>${sel}${cancel}</td></tr>`;
   }).join('');
-  document.getElementById('execList').innerHTML = executives.length ? executives.map(e => `<div class="pilot-card" style="border:1px solid #E2E6EE;border-radius:12px;padding:14px;background:#fff;">
-      <b>${escHtml(e.name)}</b> <span class="pill ${e.active ? 'active' : 'offline'}">${e.active ? 'Active' : 'Off'}</span>
-      <div class="shop-city">${escHtml(e.phone)} · ${e.open} open deliveries</div>
-      <div style="margin-top:8px;"><button class="link-btn" onclick="setExec('${e.id}',${!e.active})">${e.active ? 'Switch off' : 'Switch on'}</button>
-      <button class="link-btn" onclick="addExecutiveUi('${escHtml(e.name)}','${escHtml(e.phone)}')">New PIN</button></div></div>`).join('')
-    : '<div style="color:#8A91A3;font-size:13px;">No executives yet. Add one to start delivering.</div>';
+  document.getElementById('execList').innerHTML = executives.length ? executives.map(e => {
+      const upiPay = e.upi && e.due > 0 ? 'upi://pay?' + new URLSearchParams({ pa: e.upi, pn: e.upi_name || e.name, am: (e.due / 100).toFixed(2), cu: 'INR', tn: 'DocuFast rider payout' }) : '';
+      return `<div class="pilot-card" style="border:1px solid #E2E6EE;border-radius:12px;padding:14px;background:#fff;">
+      <b>${escHtml(e.name)}</b> <span class="pill ${e.active ? (e.on_duty ? 'active' : 'warn') : 'offline'}">${!e.active ? 'Switched off' : e.on_duty ? 'On duty' : 'Off duty'}</span>
+      <div class="shop-city">${escHtml(e.phone)} · ${e.open} open · ${escHtml(e.vehicle || 'no vehicle added')}</div>
+      <div style="margin-top:8px;font-size:13px;">Owed: <b>${rs(Math.max(0, e.due))}</b> · gets ${Number(e.share_pct)}% of each fee</div>
+      <div class="shop-city">${e.upi ? 'UPI: ' + escHtml(e.upi) : 'No UPI ID yet (they add it in their Profile)'}</div>
+      <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;">
+        ${upiPay ? `<a class="link-btn" href="${upiPay}">Pay ${rs(e.due)} in UPI app</a>` : ''}
+        ${e.due > 0 ? `<button class="link-btn" onclick="riderPayout('${e.id}','${escHtml(e.name)}',${e.due})">Record payment</button>` : ''}
+        <button class="link-btn" onclick="riderShare('${e.id}','${escHtml(e.name)}',${Number(e.share_pct)})">Pay share</button>
+        <button class="link-btn" onclick="setExec('${e.id}',${!e.active})">${e.active ? 'Switch off' : 'Switch on'}</button>
+        <button class="link-btn" onclick="addExecutiveUi('${escHtml(e.name)}','${escHtml(e.phone)}')">New PIN</button></div></div>`;
+    }).join('')
+    : '<div style="color:#8A91A3;font-size:13px;">No riders yet. Add one to start delivering.</div>';
+}
+function riderPayout(id, name, due) {
+  askForm('Record payment to ' + name, [
+    { key: 'amount', label: 'Amount you sent (₹)', value: (due / 100).toFixed(2), inputmode: 'decimal' },
+    { key: 'utr', label: 'UTR / UPI reference from your payment app', inputmode: 'numeric' }], 'Save payment', async v => {
+    const r = await jsonPost('/api/owner/delivery', 'POST', { action: 'payout', id, ...v }); if (!r.ok) return r.data.error; loadDelivery(); return null;
+  }, 'Send the money first, then save it here. The rider sees it with the UTR in their Earnings.');
+}
+function riderShare(id, name, pct) {
+  askForm('Pay share for ' + name, [{ key: 'pct', label: 'Rider gets this % of each delivery fee', value: pct, inputmode: 'decimal' }], 'Save', async v => {
+    const r = await jsonPost('/api/owner/delivery', 'POST', { action: 'share', id, ...v }); if (!r.ok) return r.data.error; loadDelivery(); return null;
+  }, 'Applies to deliveries finished from now on. Finished ones keep the pay they earned.');
 }
 function addExecutiveUi(name, phone) {
   askForm(name ? 'New PIN for ' + name : 'Add delivery executive', [

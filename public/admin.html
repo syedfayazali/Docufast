@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- v2026-12-02b: new shop portal (mobile-first), logo + name, email/Google sign-in, alert sounds. -->
+<!-- v2026-12-02c: branded sounds. v2026-12-02b: new shop portal (mobile-first), logo + name, email/Google sign-in, alert sounds. -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0B2559">
@@ -196,10 +196,12 @@
       <div class="card set-card">
         <div class="set-h"><i class="ic" data-ic="bell"></i><div><b>Alerts</b><small>A different sound and colour for each kind of order.</small></div></div>
         <div class="alert-legend">
-          <div class="al al-new"><i class="ic" data-ic="printer"></i><span><b>New paid order</b><small>Bright chime</small></span><button class="link-btn" type="button" data-test="new">Play</button></div>
-          <div class="al al-hold"><i class="ic" data-ic="store"></i><span><b>Pay-at-counter order</b><small>Two soft knocks</small></span><button class="link-btn" type="button" data-test="hold">Play</button></div>
-          <div class="al al-fail"><i class="ic" data-ic="bell"></i><span><b>Print problem</b><small>Falling warning tone</small></span><button class="link-btn" type="button" data-test="fail">Play</button></div>
+          <div class="al al-new"><i class="ic" data-ic="printer"></i><span><b>New paid order</b><small>Signature: three rising notes</small></span><button class="link-btn" type="button" data-test="new">Play</button></div>
+          <div class="al al-hold"><i class="ic" data-ic="store"></i><span><b>Pay-at-counter order</b><small>Counter bell, ding-ding</small></span><button class="link-btn" type="button" data-test="hold">Play</button></div>
+          <div class="al al-fail"><i class="ic" data-ic="bell"></i><span><b>Print problem</b><small>Signature, falling</small></span><button class="link-btn" type="button" data-test="fail">Play</button></div>
         </div>
+        <div class="sub-h" style="margin-top:14px;">Sound style</div>
+        <div class="snd-sets" id="soundSets"></div>
         <div class="row-wrap" style="margin-top:10px;">
           <label class="tgl"><input type="checkbox" id="sSound"><span></span> Sounds</label>
           <label class="tgl"><input type="checkbox" id="sVibrate"><span></span> Vibrate (phones)</label>
@@ -277,6 +279,7 @@
 <script src="/ui.js"></script>
 <script src="/push.js"></script>
 <script src="/shopphotos.js"></script>
+<script src="/sounds.js"></script>
 <script src="/admin.js"></script>
 </body>
 </html>

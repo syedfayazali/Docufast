@@ -1,9 +1,13 @@
-import { riderId, createRiderSession, riderCookie } from '@/lib/auth';
+import { riderId, createRiderSession, riderCookie, pinProblem } from '@/lib/auth';
 import { rateLimit, clientIp } from '@/lib/db';
-import { checkExecutiveLogin, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery } from '@/lib/local';
+import {
+  checkExecutiveLogin, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery,
+  listOpenOffers, acceptDelivery, setRiderDuty, updateRiderLocation, updateRiderProfile, changeRiderPin, riderEarnings,
+} from '@/lib/local';
 
-// Delivery executive app: sign in with mobile + 6-digit PIN, see assigned deliveries,
-// mark pickup, finish with the customer's 4-digit code.
+// Rider app: sign in with mobile + PIN; go on duty; see and accept paid deliveries;
+// collect after the shop prints; share location while carrying an order; finish with
+// the customer's 4-digit code; see earnings and payouts.
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const b = req.body || {};
@@ -24,14 +28,31 @@ export default async function handler(req, res) {
   const id = riderId(req);
   const me = id && (await getExecutive(id));
   if (!me) return res.status(401).json({ error: 'Please sign in' });
-  if (req.method === 'GET') return res.status(200).json({ me: { name: me.name }, jobs: await listExecutiveJobs(me.id) });
-  if (req.method === 'POST' && b.action === 'pickup') {
-    const r = await markPickedUp(me.id, b.id);
-    return res.status(r.ok ? 200 : 409).json(r);
+
+  if (req.method === 'GET') {
+    const [jobs, offers, earn] = await Promise.all([listExecutiveJobs(me.id), listOpenOffers(me), riderEarnings(me.id)]);
+    return res.status(200).json({
+      me: { name: me.name, phone: me.phone, onDuty: me.on_duty, vehicle: me.vehicle, upi: me.upi, upiName: me.upi_name, sharePct: Number(me.share_pct) },
+      jobs, offers, earnings: earn,
+    });
   }
-  if (req.method === 'POST' && b.action === 'deliver') {
-    const r = await completeDelivery(me.id, b.id, b.otp);
-    return res.status(r.ok ? 200 : 400).json(r);
-  }
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  try {
+    switch (b.action) {
+      case 'duty': await setRiderDuty(me.id, !!b.on); return res.status(200).json({ ok: true });
+      case 'accept': { const r = await acceptDelivery(me.id, b.id); return res.status(r.ok ? 200 : 409).json(r); }
+      case 'location': {
+        if (!(await rateLimit('rloc:' + me.id, 30, 60))) return res.status(429).json({ ok: false });
+        return res.status(200).json(await updateRiderLocation(me.id, b.lat, b.lng));
+      }
+      case 'pickup': { const r = await markPickedUp(me.id, b.id); return res.status(r.ok ? 200 : 409).json(r); }
+      case 'deliver': { const r = await completeDelivery(me.id, b.id, b.otp); return res.status(r.ok ? 200 : 400).json(r); }
+      case 'profile': await updateRiderProfile(me.id, b); return res.status(200).json({ ok: true });
+      case 'pin': {
+        const bad = pinProblem(b.newPin); if (bad) return res.status(400).json({ error: bad });
+        const r = await changeRiderPin(me.id, b.oldPin, b.newPin); return res.status(r.ok ? 200 : 400).json(r);
+      }
+    }
+  } catch (e) { return res.status(400).json({ error: e.message }); }
   return res.status(400).json({ error: 'Unknown action' });
 }
