@@ -319,6 +319,8 @@ function sendLocation(force) {
 function syncLocation() {
   const need = state && (state.me.onDuty || state.jobs.some(j => j.status === 'assigned' || j.status === 'picked_up'));
   if (need) askLocation(); else stopLocation();
+  // DF Rider Android app: keep sending location with the screen off
+  try { window.DFNative && window.DFNative.setRiderTracking(!!need); } catch {}
 }
 setInterval(() => sendLocation(), 15000);
 

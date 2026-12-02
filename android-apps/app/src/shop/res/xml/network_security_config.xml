@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain-HTTP is allowed so the app can reach Wi-Fi printers on the shop network (IPP on port 631,
+     addressed by local IP). DocuFast's own site is HTTPS-only. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">docufastindia.com</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Location only while on duty or carrying an order ("while using the app" permission;
+         the foreground service keeps it going with the screen off). No background-location permission. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <application>
+        <service
+            android:name=".RiderService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+    </application>
+</manifest>

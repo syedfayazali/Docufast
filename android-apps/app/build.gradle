@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+// One project, two Play Store apps. In Android Studio pick the app under
+// Build > Select Build Variant: riderRelease or shopRelease.
+def SITE = "https://print.docufastindia.com"
+
+android {
+    namespace 'com.docufast.apps'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 26          // Android 8 and newer
+        targetSdk 36       // Play Store requirement for new apps
+        versionCode 1      // +1 for every new upload to Play (each app counts separately)
+        versionName "1.0"
+        buildConfigField "String", "SITE", "\"${SITE}\""
+    }
+
+    flavorDimensions = ["app"]
+    productFlavors {
+        rider {
+            dimension "app"
+            applicationId "in.docufast.rider"        // can never change after publishing
+            buildConfigField "String", "START_URL", "\"${SITE}/rider\""
+        }
+        shop {
+            dimension "app"
+            applicationId "in.docufast.partner"      // can never change after publishing
+            buildConfigField "String", "START_URL", "\"${SITE}/admin\""
+        }
+    }
+
+    buildFeatures { buildConfig true }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

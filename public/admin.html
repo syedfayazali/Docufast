@@ -205,12 +205,14 @@
             <div class="pm-top"><i class="ic pm-ic pm-ic-phone" data-ic="phone"></i><div><h3>Print from phone <span class="pm-active" hidden>Active</span></h3><p>The DF Shop app on a phone at the counter prints orders on your Wi-Fi printer. No computer needed.</p></div></div>
             <div class="pm-status"><span class="pm-dot"></span><div><b id="pmPhoneTitle">No phone set up yet</b><small id="pmPhoneSub">Needs the DF Shop Android app (coming soon)</small></div></div>
             <button class="btn pm-use" type="button" data-switch="phone" hidden>Print from phone instead</button>
+            <button class="btn pm-setup" type="button" id="pmSetupBtn" hidden>Set up this phone</button>
           </div>
           <div class="pm-lock" hidden>
             <i class="ic" data-ic="lock"></i>
             <b>Not in your plan</b>
             <small>Your shop prints from its PC. Phone printing needs no computer at all.</small>
             <button class="btn" type="button" data-switch="phone">Switch to phone printing</button>
+            <button class="btn pm-setup" type="button" id="pmSetupBtn2" hidden>Set up this phone first</button>
           </div>
         </section>
         <section class="pm-opt" id="pmPc" aria-label="Print from shop PC">
@@ -233,6 +235,23 @@
           <h3 id="pmSheetTitle"></h3>
           <p id="pmSheetBody"></p>
           <div class="pm-sheet-btns"><button class="btn" type="button" id="pmCancel">Cancel</button><button class="btn primary" type="button" id="pmConfirm">Change plan</button></div>
+        </div>
+      </div>
+      <div class="pm-sheet" id="fpSheet" hidden>
+        <div class="pm-sheet-in" role="dialog" aria-modal="true" aria-labelledby="fpTitle">
+          <h3 id="fpTitle">Find your printer</h3>
+          <p id="fpSub">Keep this phone on the same Wi-Fi as the printer.</p>
+          <div class="fp-list" id="fpList"></div>
+          <div class="fp-manual">
+            <label class="fld">Or type the printer's address<input id="fpAddr" class="sin" inputmode="decimal" placeholder="e.g. 192.168.1.25" autocomplete="off"></label>
+            <button class="btn" type="button" id="fpCheck">Check</button>
+          </div>
+          <div class="fp-step" id="fpTest" hidden>
+            <p id="fpTestMsg"></p>
+            <div class="pm-sheet-btns"><button class="btn" type="button" id="fpTestAgain">Print test page</button><button class="btn primary" type="button" id="fpDone" hidden>Yes, it printed</button></div>
+          </div>
+          <div class="msg" id="fpMsg"></div>
+          <div class="pm-sheet-btns"><button class="btn" type="button" id="fpClose">Close</button><button class="btn" type="button" id="fpRescan">Search again</button></div>
         </div>
       </div>
       <div class="card set-card" id="hoursCard">

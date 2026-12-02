@@ -26,6 +26,15 @@ async function handler(req, res) {
   const me = id && (await getExecutive(id));
   if (!me) return res.status(401).json({ error: 'Please sign in' });
 
+  if (req.method === 'GET' && req.query.lite) {
+    // small answer for the Android app's background check (every ~20 s)
+    const [jobs, offers] = await Promise.all([listExecutiveJobs(me.id), listOpenOffers(me)]);
+    return res.status(200).json({
+      onDuty: !!me.on_duty,
+      carrying: jobs.some(j => j.status === 'assigned' || j.status === 'picked_up'),
+      offers: offers.map(o => ({ id: o.id, shop: o.shop?.name || '', pay: o.pay, km: o.km })),
+    });
+  }
   if (req.method === 'GET') {
     const [jobs, offers, earn] = await Promise.all([listExecutiveJobs(me.id), listOpenOffers(me), riderEarnings(me.id)]);
     return res.status(200).json({

@@ -285,3 +285,15 @@
 .pm-lock[hidden],.pm-active[hidden],#printingCard[hidden]{display:none}
 .pm-use[hidden]{display:none}
 .sp .pm-use{align-self:flex-start;border:1.5px solid var(--navy);color:var(--navy)}
+/* DF Shop Android app: find and test the Wi-Fi printer */
+.pm-setup{margin-top:10px;width:100%;min-height:44px}
+.pm-lock .pm-setup{width:auto;margin-top:2px;background:var(--navy);color:#fff}
+.pm-setup[hidden]{display:none}
+.fp-list{display:flex;flex-direction:column;gap:8px;margin-top:14px;max-height:40vh;overflow:auto}
+.fp-item{display:flex;align-items:center;gap:10px;text-align:left;padding:12px 14px;border:1.5px solid #DCE3F0;border-radius:14px;background:#fff;font:inherit;cursor:pointer;min-height:52px}
+.fp-item b{display:block;font-size:15px;color:var(--navy-deep)}.fp-item small{display:block;font-size:12px;color:#6B7895}
+.fp-item.on{border-color:var(--navy);background:#F1F5FD}
+.fp-empty{font-size:13px;color:#6B7895;padding:6px 2px}
+.fp-manual{display:flex;gap:8px;align-items:flex-end;margin-top:14px}.fp-manual .fld{flex:1;margin:0}.fp-manual .btn{min-height:44px}
+.fp-step{margin-top:14px;padding:12px;border-radius:14px;background:#F6F8FC}.fp-step p{margin:0 0 4px}
+.fp-step[hidden]{display:none}

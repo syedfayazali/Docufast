@@ -273,6 +273,13 @@ test('owner adds a rider; rider signs in, goes on duty and sees the paid order',
   assert.ok(offer, 'paid delivery offered to riders on duty');
   assert.equal(offer.pay, Math.round(S.dl.fee * 80 / 100), 'rider gets 80% of the delivery fee');
   S.offer = offer;
+  const lite = await rider.get('/api/rider?lite=1');
+  assert.equal(lite.status, 200, lite.text);
+  assert.equal(lite.body.onDuty, true);
+  assert.equal(lite.body.carrying, false);
+  const lo = lite.body.offers.find(o => o.id === offer.id);
+  assert.ok(lo && lo.pay === offer.pay && typeof lo.shop === 'string' && !('dropArea' in lo), 'app check gets a small offer list');
+  assert.equal((await actor().get('/api/rider?lite=1')).status, 401);
 });
 
 test('first rider to accept gets it; customer sees the rider and the code', async () => {

@@ -1,0 +1,119 @@
+package com.docufast.apps;
+
+import android.webkit.JavascriptInterface;
+import com.docufast.apps.print.Discovery;
+import com.docufast.apps.print.IppPrinter;
+import org.json.JSONObject;
+
+/**
+ * window.DFNative inside the app. The page calls these; slow ones answer later through
+ * window.dfNativeEvent({type: ...}). Only our own site is ever loaded in the app.
+ */
+final class Bridge {
+    private final MainActivity a;
+    Bridge(MainActivity a) { this.a = a; }
+    private boolean shop() { return "shop".equals(BuildConfig.FLAVOR); }
+    private void event(JSONObject o) { a.sendToPage(o.toString()); }
+    private static JSONObject obj(String json) { try { return new JSONObject(json); } catch (Exception e) { return null; } }
+
+    @JavascriptInterface public String platform() { return "android-" + BuildConfig.FLAVOR; }
+    @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
+
+    // ---- DF Rider ----
+    /** The rider page: true while on duty or carrying an order. */
+    @JavascriptInterface public void setRiderTracking(boolean on) {
+        if (!"rider".equals(BuildConfig.FLAVOR)) return;
+        a.runOnUiThread(() -> a.riderTracking(on));
+    }
+
+    // ---- DF Shop ----
+    /** The portal hands over its sign-in headers so phone printing can work with the app closed. */
+    @JavascriptInterface public void setShopAuth(String headersJson) {
+        if (!shop() || obj(headersJson) == null) return;
+        Store.put(a, Store.SHOP_AUTH, headersJson);
+        if (PrintService.wanted(a)) PrintService.start(a);
+    }
+    @JavascriptInterface public void clearShopAuth() {
+        if (!shop()) return;
+        Store.put(a, Store.SHOP_AUTH, null);
+        Store.flag(a, Store.PHONE_PRINTING, false);
+        PrintService.stop(a);
+    }
+
+    /** Looks for printers on the Wi-Fi for 6 s -> {type:'printers', printers:[{host,port,path,name}]}. */
+    @JavascriptInterface public void findPrinters() {
+        if (!shop()) return;
+        a.runOnUiThread(() -> Discovery.find(a, 6000, list -> {
+            try { event(new JSONObject().put("type", "printers").put("printers", list)); } catch (Exception ignored) { }
+        }));
+    }
+
+    /** Checks one printer (found, or typed as an address) -> {type:'printer', ok, printer|error}. */
+    @JavascriptInterface public void checkPrinter(String json) {
+        if (!shop()) return;
+        new Thread(() -> {
+            JSONObject in = obj(json);
+            JSONObject ev = new JSONObject();
+            try {
+                ev.put("type", "printer");
+                String host = in == null ? json.trim() : in.optString("host");
+                if (!host.matches("[0-9A-Za-z.\\-]{1,100}")) throw new Exception("That doesn't look like a printer address");
+                int port = in == null ? 631 : in.optInt("port", 631);
+                String[] paths = in != null && in.has("path") ? new String[] { in.optString("path") } : new String[] { "/ipp/print", "/ipp/printer", "/ipp" };
+                Exception last = null;
+                for (String path : paths) {
+                    try {
+                        IppPrinter p = new IppPrinter(host, port, path);
+                        IppPrinter.Caps c = p.caps();
+                        ev.put("ok", c.usable()).put("printer", new JSONObject().put("host", host).put("port", port).put("path", p.path)
+                                .put("name", c.name).put("status", c.status()).put("pdf", c.pdf()).put("duplex", c.duplex).put("color", c.color));
+                        if (!c.usable()) ev.put("error", "This printer can't print from a phone (it accepts neither PDF nor PWG raster).");
+                        event(ev); return;
+                    } catch (Exception e) { last = e; }
+                }
+                throw last != null ? last : new Exception("No printer answered");
+            } catch (Exception e) {
+                try { ev.put("ok", false).put("error", "No printer answered at that address. Check it's on and on the same Wi-Fi."); } catch (Exception ignored) { }
+                event(ev);
+            }
+        }).start();
+    }
+
+    /** Saves the printer the shop picked ({host,port,path,name}). */
+    @JavascriptInterface public void choosePrinter(String json) {
+        if (!shop()) return;
+        JSONObject p = obj(json);
+        if (p == null || !p.has("host")) return;
+        Store.put(a, Store.PRINTER, p.toString());
+    }
+
+    /** Prints the DocuFast test page on the chosen printer -> {type:'test', ok, error}. */
+    @JavascriptInterface public void testPrint(String shopName) {
+        if (!shop()) return;
+        new Thread(() -> {
+            JSONObject ev = new JSONObject();
+            try {
+                IppPrinter p = PrintJobs.chosen(a);
+                String err = p == null ? "Choose a printer first" : PrintJobs.testPage(a, p, shopName, new JSONObject(Store.get(a, Store.PRINTER)).optString("name"));
+                ev.put("type", "test").put("ok", err == null);
+                if (err != null) ev.put("error", err);
+            } catch (Exception e) { try { ev.put("type", "test").put("ok", false).put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) { } }
+            event(ev);
+        }).start();
+    }
+
+    /** Turns phone printing on or off on this phone (the shop's plan decides whether it prints). */
+    @JavascriptInterface public void setPhonePrinting(boolean on) {
+        if (!shop()) return;
+        Store.flag(a, Store.PHONE_PRINTING, on);
+        if (on && PrintService.wanted(a)) PrintService.start(a); else PrintService.stop(a);
+    }
+
+    /** {printer: {...}|null, on: bool} for this phone. */
+    @JavascriptInterface public String printerInfo() {
+        try {
+            String p = Store.get(a, Store.PRINTER);
+            return new JSONObject().put("printer", p == null ? JSONObject.NULL : new JSONObject(p)).put("on", Store.flag(a, Store.PHONE_PRINTING)).toString();
+        } catch (Exception e) { return "{}"; }
+    }
+}

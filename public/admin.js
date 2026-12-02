@@ -23,6 +23,8 @@ if (IN_APP) {
 const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 function machineId() { let m = ls.get('df_portal_mid'); if (!m) { m = 'web-' + Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => b.toString(16).padStart(2, '0')).join(''); ls.set('df_portal_mid', m); } return m; }
 let session = ls.get('df_portal_token');
+// Inside the DF Shop Android app this phone can print orders itself (Settings > Printing).
+const NATIVE_SHOP = (() => { try { return !!window.DFNative && DFNative.platform() === 'android-shop'; } catch { return false; } })();
 function authHeaders() {
   if (IN_APP) return {};
   if (session) return { Authorization: 'Bearer ' + session, 'x-machine-id': machineId() };
@@ -50,6 +52,7 @@ async function loadDashboard(viaSession) {
 
   await refresh();
   loadPlan(); loadSettings(); loadProfile(); loadPrinting();
+  if (NATIVE_SHOP) { try { DFNative.setShopAuth(JSON.stringify(authHeaders())); } catch {} }
 
   document.getElementById('loader').style.display = 'none';
   document.body.classList.add('signed-in');
@@ -135,12 +138,13 @@ function paintPrinting(d) {
     const title = $s(key === 'phone' ? 'pmPhoneTitle' : 'pmPcTitle'), sub = $s(key === 'phone' ? 'pmPhoneSub' : 'pmPcSub');
     if (key === 'phone') {
       title.textContent = dev ? dev.printer : 'No phone set up yet';
-      sub.textContent = !dev ? 'Needs the DF Shop Android app (coming soon)' : dev.online ? (dev.state === 'ready' ? 'Ready · phone online' : 'Phone online · printer ' + dev.state) : 'Phone offline · last seen ' + ago(dev.lastSeen);
+      sub.textContent = !dev ? (NATIVE_SHOP ? 'Tap "Set up this phone" to choose your Wi-Fi printer' : 'Needs the DF Shop Android app') : dev.online ? (dev.state === 'ready' ? 'Ready · phone online' : 'Phone online · printer ' + dev.state) : 'Phone offline · last seen ' + ago(dev.lastSeen);
     } else {
       title.textContent = dev ? 'Shop PC · ' + dev.printer : 'Shop PC';
       sub.textContent = !dev ? 'DocuFast Windows app not set up' : !on ? 'Shows orders only' : dev.online ? 'Online · prints new orders automatically' : 'Offline · last seen ' + ago(dev.lastSeen);
     }
   }
+  if (NATIVE_SHOP) paintThisPhone();
 }
 async function loadPrinting() {
   if (IN_APP) return;
@@ -166,6 +170,59 @@ $s('pmConfirm').onclick = async () => {
   m.style.color = '#2E6B4F'; m.textContent = d.mode === 'phone' ? 'Now printing from your phone.' : 'Now printing from your shop PC.';
   paintPrinting(d);
 };
+
+// ---- DF Shop app: choose this phone's Wi-Fi printer, print a test page, turn phone printing on ----
+function phoneInfo() { try { return JSON.parse(DFNative.printerInfo()) || {}; } catch { return {}; } }
+function paintThisPhone() {
+  const info = phoneInfo(), btn = $s('pmSetupBtn');
+  btn.hidden = false; $s('pmSetupBtn2').hidden = !!(info.printer && info.on);
+  btn.textContent = info.printer ? 'This phone: ' + (info.printer.name || info.printer.host) + (info.on ? ' · on' : ' · off') + ' — change' : 'Set up this phone';
+}
+let fpPicked = null;
+const fpMsg = (t, bad) => { const m = $s('fpMsg'); m.style.color = bad ? '#C0412B' : '#2E6B4F'; m.textContent = t || ''; };
+function fpScan() {
+  $s('fpList').innerHTML = '<div class="fp-empty">Looking for printers on this Wi-Fi…</div>';
+  fpMsg(''); try { DFNative.findPrinters(); } catch { fpMsg('Could not search. Type the address instead.', true); }
+}
+function fpCheck(p) { fpMsg('Checking ' + (p.name || p.host) + '…'); $s('fpTest').hidden = true; DFNative.checkPrinter(JSON.stringify(p)); }
+function fpTest() { $s('fpTestMsg').textContent = 'Printing a test page…'; $s('fpDone').hidden = true; DFNative.testPrint($s('shopName').textContent || 'Your shop'); }
+window.dfNativeEvent = ev => {
+  if (typeof ev === 'string') { try { ev = JSON.parse(ev); } catch { return; } }
+  if (!ev || $s('fpSheet').hidden) return;
+  if (ev.type === 'printers') {
+    const list = $s('fpList'); list.innerHTML = '';
+    if (!ev.printers || !ev.printers.length) { list.innerHTML = '<div class="fp-empty">No printer found. Check it is on and on the same Wi-Fi, or type its address below (print the printer\'s network page to see it).</div>'; return; }
+    for (const p of ev.printers) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'fp-item';
+      b.innerHTML = '<i class="ic" data-ic="printer"></i><span><b></b><small></small></span>';
+      b.querySelector('b').textContent = p.name || 'Printer'; b.querySelector('small').textContent = p.host;
+      b.onclick = () => { list.querySelectorAll('.fp-item').forEach(x => x.classList.toggle('on', x === b)); fpCheck(p); };
+      list.appendChild(b);
+    }
+    window.dfIcons && window.dfIcons(list);
+  } else if (ev.type === 'printer') {
+    if (!ev.ok) { fpMsg(ev.error || 'That printer did not answer.', true); return; }
+    fpPicked = ev.printer; DFNative.choosePrinter(JSON.stringify(fpPicked));
+    fpMsg((fpPicked.name || fpPicked.host) + ' · ' + (fpPicked.status || 'ready') + (fpPicked.color ? ' · colour' : '') + (fpPicked.duplex ? ' · both sides' : ''));
+    $s('fpTest').hidden = false; fpTest();
+  } else if (ev.type === 'test') {
+    $s('fpTestMsg').textContent = ev.ok ? 'Test page sent. Did it come out of the printer?' : 'Test page failed: ' + (ev.error || 'unknown problem');
+    $s('fpDone').hidden = !ev.ok;
+  }
+};
+if (NATIVE_SHOP) {
+  $s('pmSetupBtn').onclick = $s('pmSetupBtn2').onclick = () => { $s('fpSheet').hidden = false; $s('fpTest').hidden = true; fpScan(); };
+  $s('fpRescan').onclick = fpScan;
+  $s('fpClose').onclick = () => { $s('fpSheet').hidden = true; };
+  $s('fpCheck').onclick = () => { const a = $s('fpAddr').value.trim(); if (!a) return fpMsg('Type the address first.', true); fpCheck({ host: a }); };
+  $s('fpTestAgain').onclick = fpTest;
+  $s('fpDone').onclick = () => {
+    DFNative.setPhonePrinting(true); $s('fpSheet').hidden = true;
+    const m = $s('pmMsg'); m.style.color = '#2E6B4F';
+    m.textContent = pmMode === 'phone' ? 'This phone will now print new orders.' : 'Printer saved. Switch to phone printing to start printing from this phone.';
+    paintThisPhone(); setTimeout(loadPrinting, 9000);
+  };
+}
 
 $s('saveRetention').onclick = () => setCall({ retentionMinutes: $s('sRetention').value.trim() === '' ? null : Number($s('sRetention').value) });
 $s('savePin').onclick = async () => {
@@ -907,6 +964,7 @@ if (!IN_APP) fetch('/api/portal-config').then(r => r.json()).then(c => {
 // ---- Sign out ----
 document.getElementById('signOutBtn').onclick = () => {
   if (!confirm('Sign out of this shop on this device?')) return;
+  if (NATIVE_SHOP) { try { DFNative.clearShopAuth(); } catch {} }
   session = null; ls.set('df_portal_token', null); location.reload();
 };
 if (IN_APP) document.getElementById('signOutBtn').style.display = 'none';
