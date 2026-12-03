@@ -219,8 +219,8 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    @Override protected void onResume() { super.onResume(); visible = true; web.onResume(); }
-    @Override protected void onPause() { visible = false; GoogleAuth.lastPause = System.currentTimeMillis(); CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); visible = true; web.onResume(); GoogleAuth.resumed(this); }
+    @Override protected void onPause() { visible = false; CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 }
