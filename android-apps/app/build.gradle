@@ -24,12 +24,16 @@ android {
             dimension "app"
             applicationId "in.docufast.rider"        // can never change after publishing
             buildConfigField "String", "START_URL", "\"${SITE}/rider\""
+            buildConfigField "String", "AUTH_SCHEME", '"dfrider"'
+            manifestPlaceholders = [authScheme: "dfrider"]
             buildConfigField "String", "FIREBASE_APP_ID", "\"1:650640362139:android:02468431ae6be9ee53943e\""
         }
         shop {
             dimension "app"
             applicationId "in.docufast.partner"      // can never change after publishing
             buildConfigField "String", "START_URL", "\"${SITE}/admin\""
+            buildConfigField "String", "AUTH_SCHEME", '"dfshop"'
+            manifestPlaceholders = [authScheme: "dfshop"]
             buildConfigField "String", "FIREBASE_APP_ID", "\"1:650640362139:android:145209af2d53382453943e\""
         }
     }

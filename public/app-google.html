@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign in with Google — DocuFast</title><link rel="icon" type="image/png" href="/brand-icon.png">
+<style>
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F3F5F9;color:#0B1B3F}
+  .top{background:#0B2559;color:#fff;text-align:center;padding:44px 20px 64px}
+  .top img{height:46px;background:#fff;border-radius:12px;padding:6px 10px}
+  .top h1{font-size:24px;margin:18px 0 6px}.top p{margin:0;color:#C9D3EA;font-size:15px}
+  .card{background:#fff;max-width:380px;margin:-36px auto 0;border-radius:22px;padding:26px 22px;box-shadow:0 10px 30px rgba(11,37,89,.12);text-align:center}
+  #gsi{display:flex;justify-content:center;min-height:44px}
+  .msg{margin-top:14px;font-size:14px;color:#4A5878;line-height:1.45}
+  .err{color:#B42318}
+  .back{display:none;margin-top:16px;height:50px;line-height:50px;border-radius:14px;background:#0B2559;color:#fff;text-decoration:none;font-weight:700}
+</style></head>
+<body>
+<div class="top"><img src="/brand.png" alt="DocuFast India"><h1 id="title">Sign in</h1><p>Choose your Google account to continue in the app.</p></div>
+<div class="card">
+  <div id="gsi"></div>
+  <div class="msg" id="msg">Loading Google…</div>
+  <a class="back" id="back" href="#">Back to the app</a>
+</div>
+<script>
+// Opened by the DF Shop / DF Rider app in Chrome when Android's own Google sheet doesn't work on the
+// phone. Google's web sign-in runs here; the token goes straight back to the app that opened this page
+// (an intent addressed to that app's package), with the random "state" the app is waiting for.
+(function () {
+  const q = new URLSearchParams(location.search);
+  const APPS = { shop: { name: 'DF Shop', scheme: 'dfshop', pkg: 'in.docufast.partner' }, rider: { name: 'DF Rider', scheme: 'dfrider', pkg: 'in.docufast.rider' } };
+  const app = APPS[q.get('app')], state = q.get('state') || '';
+  const $ = id => document.getElementById(id);
+  const say = (t, bad) => { $('msg').textContent = t; $('msg').className = 'msg' + (bad ? ' err' : ''); };
+  if (!app || !/^[a-f0-9]{16,64}$/.test(state)) { say('Open this page from the DF Shop or DF Rider app.', true); return; }
+  $('title').textContent = 'Sign in to ' + app.name;
+  const toApp = params => 'intent://google?' + new URLSearchParams({ state, ...params }) + '#Intent;scheme=' + app.scheme + ';package=' + app.pkg + ';end';
+  const finish = params => {
+    const url = toApp(params);
+    $('back').href = url; $('back').style.display = 'block'; $('back').textContent = 'Back to ' + app.name;
+    $('gsi').style.display = 'none';
+    say(params.credential ? 'Signed in. Returning to ' + app.name + '…' : params.error, !params.credential);
+    location.href = url;
+  };
+  fetch('/api/portal-config').then(r => r.json()).then(c => {
+    if (!c.googleClientId) throw new Error('off');
+    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = () => {
+      google.accounts.id.initialize({ client_id: c.googleClientId, callback: r => r && r.credential ? finish({ credential: r.credential }) : say('Google sign-in did not finish. Try again.', true) });
+      google.accounts.id.renderButton($('gsi'), { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 300 });
+      say('Tap the button and pick the Gmail your DocuFast account uses.');
+    };
+    s.onerror = () => say('Could not reach Google. Check your internet and reload this page.', true);
+    document.head.appendChild(s);
+  }).catch(() => say('Google sign-in is not available right now. Try again in a minute.', true));
+})();
+</script>
+</body></html>

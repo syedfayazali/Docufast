@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
     static final int NAVY = Color.rgb(0x0B, 0x25, 0x59);
     private static final int REQ_FILE = 1, REQ_LOCATION = 2, REQ_NOTIFY = 3;
 
-    private WebView web;
+    WebView web;   // GoogleAuth posts its result once the page is loaded
     private ValueCallback<Uri[]> fileCallback;
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigin;
@@ -192,6 +192,7 @@ public class MainActivity extends Activity {
 
     /** DF Rider: "Accept" on a ringing offer: stop the ring, take the delivery, tell the page. */
     private void acceptFrom(Intent i) {
+        if (GoogleAuth.fromBrowser(this, i)) return;
         String id = i == null ? null : i.getStringExtra(OfferAlert.EXTRA_ACCEPT);
         if (id == null) return;
         String code = i.getStringExtra(OfferAlert.EXTRA_CODE);
@@ -219,7 +220,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); visible = true; web.onResume(); }
-    @Override protected void onPause() { visible = false; CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
+    @Override protected void onPause() { visible = false; GoogleAuth.lastPause = System.currentTimeMillis(); CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 }
