@@ -61,3 +61,13 @@ New orders and printing problems ring DF Shop; new delivery offers ring DF Rider
 - `app/src/main/java/com/docufast/apps/` — `MainActivity` (the window), `Bridge` (what the website can ask the app), `RiderService`, `PrintService`, `PrintJobs`, `Notifs`, `Net`, `Store`, `BootReceiver`, `App`, `Push` + `PushService` (alerts)
 - `.../print/` — `Ipp` (printer protocol), `IppPrinter`, `PwgRaster`, `Render` (PDF/photo → pages), `Discovery` (finds printers)
 - `test/` — `run_engine_tests.sh` checks the print engine against a fake printer (no phone needed)
+
+## Google sign-in ("Continue with Google")
+Both apps use Android's own Google sign-in sheet. The server's web client ID (Vercel `GOOGLE_CLIENT_ID`)
+is fetched at sign-in; nothing is built into the app. Google only lets an app use it if the app's
+package name + signing fingerprint is registered in Google Cloud (project docufast-de101 →
+Google Auth Platform → Clients). Registered so far (Dec 2026):
+- DF Rider app (test key): in.docufast.rider, SHA-1 10:A9:FE:7C:95:CC:97:9C:6A:89:40:EA:8F:F3:83:BB:AC:E8:66:71
+- DF Shop app (test key):  in.docufast.partner, same SHA-1 (app/debug.keystore)
+Before the Play Store release, add one more Android client per app with the SHA-1 from
+Play Console → App integrity → App signing key certificate. Fingerprints are not secrets.

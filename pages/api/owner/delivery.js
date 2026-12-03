@@ -1,4 +1,3 @@
-import { pinProblem } from '@/lib/auth';
 import { listDeliveries, assignDelivery, cancelDelivery } from '@/lib/delivery/deliveries';
 import { listExecutives, addExecutive, setExecutiveActive, setRiderShare, recordRiderPayout } from '@/lib/delivery/riders';
 import { api } from '@/lib/api';
@@ -13,8 +12,6 @@ async function handler(req, res) {
   const b = req.body || {};
   try {
     if (b.action === 'addExecutive') {
-      const bad = pinProblem(b.pin);
-      if (bad) return res.status(400).json({ error: bad });
       await addExecutive(b);
       return res.status(200).json({ ok: true });
     }

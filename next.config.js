@@ -31,6 +31,10 @@ module.exports = {
       { source: '/admin', headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }] },
     ];
   },
+  // Shop invite links: software.docufastindia.com/r/SAIX482 -> the pricing page with the code.
+  async redirects() {
+    return [{ source: '/r/:code([A-Za-z0-9]{4,12})', destination: 'https://software.docufastindia.com/?ref=:code', permanent: false }];
+  },
   async rewrites() {
     return {
       // On the software subdomain the home page is the software landing page.

@@ -27,6 +27,7 @@ import android.window.OnBackInvokedDispatcher;
 /** The app's one screen: the DocuFast rider page or shop portal, full-screen, plus the native bridge. */
 public class MainActivity extends Activity {
     static volatile boolean visible;
+    static final String EXTRA_RELOAD = "reload";   // signed out by the app lock: start from the sign-in page
     static final int NAVY = Color.rgb(0x0B, 0x25, 0x59);
     private static final int REQ_FILE = 1, REQ_LOCATION = 2, REQ_NOTIFY = 3;
 
@@ -171,7 +172,23 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript("window.dfNativeEvent && window.dfNativeEvent(" + json + ")", null));
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); acceptFrom(i); }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i); setIntent(i);
+        if (i.getBooleanExtra(EXTRA_RELOAD, false)) { i.removeExtra(EXTRA_RELOAD); web.clearHistory(); web.loadUrl(BuildConfig.START_URL); return; }
+        acceptFrom(i);
+    }
+
+    /** DF Shop: ask for the MPIN (or set one up) before showing the shop. */
+    private void checkLock() {
+        if (LockActivity.showing) return;
+        if (AppLock.needsSetup(this)) startActivity(new Intent(this, LockActivity.class).putExtra(LockActivity.EXTRA_SETUP, true));
+        else if (AppLock.needsUnlock(this)) startActivity(new Intent(this, LockActivity.class));
+    }
+    /** Called by the portal right after a sign-in on this phone. */
+    void afterShopSignIn() { runOnUiThread(this::checkLock); }
+
+    @Override protected void onStart() { super.onStart(); checkLock(); }
+    @Override protected void onStop() { if (!LockActivity.showing && AppLock.enabled()) AppLock.seen(this); super.onStop(); }
 
     /** DF Rider: "Accept" on a ringing offer: stop the ring, take the delivery, tell the page. */
     private void acceptFrom(Intent i) {

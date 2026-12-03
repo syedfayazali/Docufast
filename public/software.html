@@ -43,7 +43,7 @@
         <a class="btn btn-gold" id="dlHero" href="https://github.com/syedfayazali/Docufast-Desktop/releases/latest/download/DocuFast-Setup.exe"><span>Download for Windows &middot; <span data-trial>7</span>-day free trial</span></a>
         <button class="btn btn-ghost" type="button" id="watchBtn"><i class="ic" data-ic="play"></i><span>Watch the 48-second ad</span></button>
       </div>
-      <p class="fine">Free for 30 days. Only a refundable ₹5 AutoPay check today.</p>
+      <p class="fine">Free for <span data-trial>30</span> days. Only a refundable ₹5 AutoPay check today.</p>
       <div class="trust">
         <span><i class="ic" data-ic="lock"></i> Payments through Razorpay</span>
         <span><i class="ic" data-ic="shield"></i> Files deleted after printing</span>
@@ -228,6 +228,7 @@
     <span class="eyebrow rv">Pricing</span>
     <h2 class="rv">Pick how you print, then a plan</h2>
     <p class="lead rv">Try it free for <span data-trial>7</span> days. No long-term contract.</p>
+    <p class="refbanner" id="refBanner" hidden></p>
     <div class="famtog rv" id="famTog" role="tablist" aria-label="How do you print?"></div>
     <p class="famblurb" id="famBlurb"></p>
     <div class="termtog rv" id="termTog" role="tablist" aria-label="Billing period"><button type="button" class="on" data-term="monthly">Monthly</button><button type="button" data-term="yearly">Yearly <i>save more</i></button></div>
@@ -287,10 +288,11 @@
         </div>
         <div class="fld"><label>Plan</label><div class="planpick" id="planPick"></div></div>
         <div class="fld"><label>Billing</label><div class="planpick" id="termPick"><label><input type="radio" name="termRadio" value="monthly" checked><span>Monthly<small>pay each month</small></span></label><label><input type="radio" name="termRadio" value="yearly"><span>Yearly<small>save up to 37%</small></span></label></div></div>
+        <div class="fld"><label for="refCode">Invited by another shop? <i>(their code, optional)</i></label><input id="refCode" name="ref" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="SAIX482"></div>
         <div class="fld"><label for="note">Anything we should know? <i>(optional)</i></label><textarea id="note" name="note" maxlength="400"></textarea></div>
         <p class="msg err" id="formMsg" role="alert"></p>
-        <button class="btn btn-gold" id="trialBtn" type="button" style="width:100%;">Start 30-day free trial</button>
-        <p class="hint" id="trialNote" style="margin:6px 0 10px;text-align:center;">Razorpay verifies your AutoPay with a <b>₹5 charge that is refunded</b>. Your plan's first real charge happens only after 30 days. Cancel before then from your dashboard and pay nothing.</p>
+        <button class="btn btn-gold" id="trialBtn" type="button" style="width:100%;">Start <span data-trial>30</span>-day free trial</button>
+        <p class="hint" id="trialNote" style="margin:6px 0 10px;text-align:center;">Razorpay verifies your AutoPay with a <b>₹5 charge that is refunded</b>. Your plan's first real charge happens only after <span data-trial>30</span> days. Cancel before then from your dashboard and pay nothing.</p>
         <button class="btn btn-ghost" id="buyBtn" type="button" style="width:100%;">Subscribe with AutoPay</button>
         <button class="btn btn-ghost" id="submitBtn" type="submit" style="width:100%;margin-top:10px;">Or ask us to call you</button>
         <p class="hint" style="margin-top:10px;">Secure payment by Razorpay. Your plan renews automatically each month or year, and you can stop it any time from your shop dashboard. Your shop code, PIN and printer key are shown right after payment.</p>

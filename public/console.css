@@ -102,7 +102,7 @@ body{background:var(--bg);}
 .modal{background:#fff;border-radius:16px;padding:26px;width:100%;max-width:460px;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(11,27,63,.25);}
 .modal h3{font-size:17px;margin-bottom:16px;}
 .form-field{margin-bottom:14px;} .form-field label{display:block;font-size:12px;font-weight:600;color:var(--slate);margin-bottom:6px;}
-.form-field select{padding:10px 12px;}
+.form-field select{width:100%;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;font-size:14px;background:#fff;}
 .modal-btns{display:flex;gap:10px;margin-top:20px;}
 .api-key-box{background:var(--navy-tint);border-radius:10px;padding:12px 14px;font-family:var(--mono);font-size:13px;color:var(--navy);word-break:break-all;margin-top:14px;}
 .msg{font-size:13px;color:var(--error);margin-top:8px;}

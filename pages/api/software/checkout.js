@@ -3,6 +3,7 @@ import { createPlanSignup, hasUsedTrial } from '@/lib/subscriptions/plans';
 import { createOrder, isConfigured } from '@/lib/razorpay';
 import { newSubscription } from '@/lib/billing';
 import { buyablePlan, planAmount, termMonths, TRIAL_DAYS } from '@/lib/plans';
+import { REFERRAL, findReferrer, normCode } from '@/lib/referrals';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
 
@@ -26,6 +27,10 @@ async function handler(req, res) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'That email address does not look right.' });
 
   const trial = !!b.trial;
+  // An invite code from another shop: a longer free trial (not for the inviting shop's own number).
+  const referrer = b.ref ? await findReferrer(b.ref).catch(() => null) : null;
+  const refCode = referrer && String(referrer.phone || '').replace(/\D/g, '').slice(-10) !== phone ? normCode(b.ref) : null;
+  const TRIAL = refCode ? REFERRAL.trialDays : TRIAL_DAYS;
   if (trial && (await hasUsedTrial(phone))) return res.status(409).json({ error: 'This mobile number has already used its free trial. Please subscribe to continue.' });
   const amountPaise = planAmount(plan, term) * 100;
   const desc = `${plan.name} plan — ${term === 'yearly' ? 'every year' : 'every month'}`;
@@ -34,16 +39,16 @@ async function handler(req, res) {
     // Preferred: a real recurring subscription (UPI AutoPay / card mandate). The first
     // charge happens now and the plan renews itself each period until cancelled.
     let subId = null;
-    const startAt = trial ? Math.floor(Date.now() / 1000) + TRIAL_DAYS * 86400 + 3600 : null;   // +1h so the trial is a full TRIAL_DAYS days
+    const startAt = trial ? Math.floor(Date.now() / 1000) + TRIAL * 86400 + 3600 : null;   // +1h so the trial is a full TRIAL days
     try { subId = await newSubscription(plan, term, { shop: shopName, phone }, startAt); }
     catch (e) { console.error('subscription create failed, falling back to one-time payment:', e?.error?.description || e.message); }
     if (!subId && trial) return res.status(502).json({ error: 'Could not set up the free trial right now. Please try again, or request a callback.' });   // a trial is only ever given with AutoPay
     if (subId) {
-      await createPlanSignup({ orderId: subId, shopName, ownerName, phone, email, city, plan: plan.id, months: termMonths(term), amountPaise, trial });
-      return res.status(201).json({ autopay: true, trial, trialDays: TRIAL_DAYS, razorpayKeyId: settings.razorpayKeyId(), razorpaySubscriptionId: subId, amount: amountPaise, description: trial ? `${TRIAL_DAYS}-day free trial, then ${desc}` : desc, prefill });
+      await createPlanSignup({ orderId: subId, shopName, ownerName, phone, email, city, plan: plan.id, months: termMonths(term), amountPaise, trial, refCode });
+      return res.status(201).json({ autopay: true, trial, trialDays: TRIAL, razorpayKeyId: settings.razorpayKeyId(), razorpaySubscriptionId: subId, amount: amountPaise, description: trial ? `${TRIAL}-day free trial, then ${desc}` : desc, prefill });
     }
     const { orderId } = await createOrder({ amountPaise, receipt: 'buy-' + Date.now().toString(36) });
-    await createPlanSignup({ orderId, shopName, ownerName, phone, email, city, plan: plan.id, months: termMonths(term), amountPaise });
+    await createPlanSignup({ orderId, shopName, ownerName, phone, email, city, plan: plan.id, months: termMonths(term), amountPaise, refCode });
     return res.status(201).json({ autopay: false, razorpayKeyId: settings.razorpayKeyId(), razorpayOrderId: orderId, amount: amountPaise, description: desc, prefill });
   } catch (e) {
     console.error('buy checkout failed:', e.message);

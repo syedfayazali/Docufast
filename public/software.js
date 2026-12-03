@@ -15,6 +15,22 @@
     $$('[data-trial]').forEach(function (e) { e.textContent = d.trialDays; });
     var term = 'monthly';
     var want = new URLSearchParams(location.search).get('plan');
+    // Invite code from another shop (?ref=CODE, kept 30 days so a later visit still counts).
+    var REF = null;
+    try {
+      var q = (new URLSearchParams(location.search).get('ref') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (q) localStorage.setItem('df_ref', JSON.stringify({ c: q, t: Date.now() }));
+      var st = JSON.parse(localStorage.getItem('df_ref') || 'null');
+      if (st && Date.now() - st.t < 30 * 864e5) REF = st.c;
+    } catch (e) { /* storage blocked: the code box still works */ }
+    if (REF && $('#refCode')) $('#refCode').value = REF;
+    if (REF) fetch('/api/software/ref?code=' + encodeURIComponent(REF)).then(function (r) { return r.ok ? r.json() : null; }).then(function (x) {
+      if (!x) return;
+      var bn = $('#refBanner'); if (!bn) return;
+      bn.innerHTML = '<b>' + esc(x.name) + '</b>' + (x.city ? ' (' + esc(x.city) + ')' : '') + ' invited you: <b>' + x.trialDays + ' days free</b> instead of ' + d.trialDays + '.';
+      bn.hidden = false;
+      d.trialDays = x.trialDays; $$('[data-trial]').forEach(function (e) { e.textContent = d.trialDays; }); window.__dfBuyLabel && window.__dfBuyLabel();
+    }).catch(function () {});
     var wantPlan = d.plans.find(function (p) { return p.id === want; });
     var fam = (wantPlan && wantPlan.family) || 'mobile';
     var famTog = $('#famTog');

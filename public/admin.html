@@ -182,6 +182,15 @@
         <div class="msg" id="planMsg"></div>
       </div>
 
+      <div class="card set-card" id="refCard" style="display:none;">
+        <div class="set-h"><i class="ic" data-ic="handshake"></i><div><b>Refer a shop, get a month free</b><small id="refSub">They get 60 days free. You get 30 free days when they pay.</small></div></div>
+        <div class="reflink"><code id="refLink"></code><button class="btn" type="button" id="refCopy">Copy</button></div>
+        <button class="btn primary" type="button" id="refShare" style="width:100%;margin-top:8px;">Share on WhatsApp</button>
+        <div class="refstats"><div><small>Free days earned</small><b id="refDays">0</b></div><div><small>Shops invited</small><b id="refCount">0</b></div></div>
+        <div id="refList" class="reflist"></div>
+        <p class="hint" id="refRule"></p>
+      </div>
+
       <div class="card set-card" id="extrasCard" style="display:none;">
         <div class="set-h"><i class="ic" data-ic="chart"></i><div><b>Grow your shop</b><small>Optional extras. Pay once; nothing renews by itself.</small></div></div>
         <div class="extras" id="extrasList"></div>

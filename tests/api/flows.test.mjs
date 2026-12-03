@@ -291,7 +291,7 @@ test('switching back to PC: the PC prints again (including the failed one after 
 
 // ---------------------------------------------------------------- home delivery with a rider
 const HOME = { name: 'Syed', phone: '9876543210', address: 'Flat 12, Near Clock Tower', lat: 16.7600, lng: 78.0120 };
-const RIDER = { phone: '9123456780', pin: '246813' };
+const RIDER = { phone: '9123456780', email: 'imran.rider@gmail.com' };
 const rider = actor();
 
 test('delivery quote and order: fee added to the total', async () => {
@@ -306,11 +306,20 @@ test('delivery quote and order: fee added to the total', async () => {
   assert.equal(bad.status, 400);
 });
 
-test('owner adds a rider; rider signs in, goes on duty and sees the paid order', async () => {
+test('owner adds a rider with their Gmail; rider signs in with Google, goes on duty and sees the paid order', async () => {
+  assert.equal((await owner.post('/api/owner/delivery', { action: 'addExecutive', name: 'Imran', phone: RIDER.phone })).status, 400, 'a Gmail is needed');
   const a = await owner.post('/api/owner/delivery', { action: 'addExecutive', name: 'Imran', ...RIDER });
   assert.equal(a.status, 200, a.text);
-  assert.equal((await actor().post('/api/rider', { action: 'login', phone: RIDER.phone, pin: '999999' })).status, 401);
-  assert.equal((await rider.post('/api/rider', { action: 'login', ...RIDER })).status, 200);
+  const dup = await owner.post('/api/owner/delivery', { action: 'addExecutive', name: 'Other', phone: '9123400000', email: 'IMRAN.rider@gmail.com' });
+  assert.equal(dup.status, 400, 'one Gmail, one rider');
+  assert.equal((await actor().post('/api/rider', { action: 'login', phone: RIDER.phone, pin: '246813' })).status, 410, 'PIN sign-in is gone');
+  const stranger = await actor().post('/api/rider', { action: 'google', credential: 'test:someone@gmail.com' });
+  assert.equal(stranger.status, 403);
+  assert.match(stranger.body.error, /not a DocuFast rider/);
+  assert.equal((await actor().post('/api/rider', { action: 'google', credential: 'not-a-google-token' })).status, 401);
+  const si = await rider.post('/api/rider', { action: 'google', credential: 'test:Imran.Rider@gmail.com' });
+  assert.equal(si.status, 200, si.text);
+  assert.equal((await rider.get('/api/rider')).body.me.email, RIDER.email);
   assert.equal((await rider.post('/api/rider', { action: 'duty', on: true })).status, 200);
   assert.equal((await rider.post('/api/rider', { action: 'push', token: RIDER_PHONE, app: 'android-rider 1.0' })).status, 200);
   let me = await rider.get('/api/rider');
@@ -468,6 +477,64 @@ test('Featured listing: owner turns it on, customers see a labelled slot, off ag
   const off = await actor().get('/api/nearby?lat=16.75&lng=78.0');
   assert.equal((off.body.shops || off.body).find(x => x.slug === 'test-shop').featured, false);
   assert.equal((await shopStaff().post('/api/admin/plan', { extra: 'nope' })).status, 503, 'no Razorpay in tests');
+});
+
+test('referrals: invite link, 60-day trial lead, link, pay, reward after 7 days, Featured every 3', async () => {
+  const mine = await shopStaff().get('/api/admin/referrals');
+  assert.equal(mine.status, 200, mine.text);
+  assert.match(mine.body.code, /^[A-Z]{4}\d{3}$/);
+  assert.equal(mine.body.link, 'https://software.docufastindia.com/r/' + mine.body.code);
+  assert.equal((await shopStaff().get('/api/admin/referrals')).body.code, mine.body.code, 'the code never changes');
+  const pub = await actor().get('/api/software/ref?code=' + mine.body.code.toLowerCase());
+  assert.equal(pub.status, 200, pub.text);
+  assert.equal(pub.body.trialDays, 60); assert.match(pub.body.name, /^Test Print Shop/);
+  assert.equal(pub.body.phone, undefined, 'the public lookup shows only the name and town');
+  assert.equal((await actor().get('/api/software/ref?code=ZZZZ999')).status, 404);
+  // A shop asks for a call through the link.
+  const lead = await actor().post('/api/software/signup', { shopName: 'Ravi Xerox', ownerName: 'Ravi', phone: '9876500011', plan: 'm_starter', ref: mine.body.code });
+  assert.equal(lead.status, 200, lead.text);
+  assert.equal((await sql(`SELECT ref_code FROM shop_leads WHERE phone='9876500011'`))[0].ref_code, mine.body.code);
+  assert.deepEqual((await shopStaff().get('/api/admin/referrals')).body.list.map(x => [x.name, x.status]), [['Ravi Xerox', 'asked']]);
+  // The owner signs them up and links them; they pay; 7 days later the inviter gets 30 days.
+  const before = (await sql(`SELECT plan_until FROM shops WHERE id=$1`, [S.shopId]))[0].plan_until;
+  const ids = [];
+  for (const n of ['Ravi Xerox', 'Balaji Online', 'Sri Ram Prints']) {
+    const ns = await owner.post('/api/owner/shops', { name: n, slug: n.toLowerCase().replace(/ /g, '-'), city: 'Mahabubnagar' });
+    assert.equal(ns.status, 201, ns.text); ids.push(ns.body.shop.id);
+    const ln = await owner.post('/api/owner/referrals', { action: 'link', shopId: ns.body.shop.id, code: mine.body.code });
+    assert.equal(ln.status, 200, ln.text);
+    assert.equal(ln.body.status, 'trial');
+  }
+  assert.equal((await owner.post('/api/owner/referrals', { action: 'link', shopId: ids[0], code: mine.body.code })).status, 400, 'one referral per shop');
+  assert.equal((await owner.post('/api/owner/referrals', { action: 'link', shopId: S.shopId, code: mine.body.code })).status, 400, 'a shop cannot refer itself');
+  for (const id of ids) assert.equal((await owner.post('/api/owner/subscriptions', { shopId: id, action: 'payment', plan: 'm_starter', months: 1, amount: 149 })).status, 200);
+  let list = (await owner.get('/api/owner/referrals')).body.referrals;
+  assert.ok(list.filter(r => ids.includes(r.referred_shop_id)).every(r => r.status === 'paid'), 'paid, waiting out the 7 days');
+  assert.equal(String((await sql(`SELECT plan_until FROM shops WHERE id=$1`, [S.shopId]))[0].plan_until), String(before), 'no reward before 7 days');
+  await sql(`UPDATE referrals SET paid_at = now() - interval '8 days' WHERE referred_shop_id = ANY($1)`, [ids]);
+  list = (await owner.get('/api/owner/referrals')).body.referrals;
+  assert.ok(list.filter(r => ids.includes(r.referred_shop_id)).every(r => r.status === 'rewarded' && r.reward_days === 30));
+  const after = (await sql(`SELECT plan_until, featured_until FROM shops WHERE id=$1`, [S.shopId]))[0];
+  assert.equal(Math.round((new Date(after.plan_until) - new Date(before)) / 864e5), 90, '3 rewards = 90 free days');
+  assert.ok(new Date(after.featured_until) > new Date(Date.now() + 29 * 864e5), '3 paid referrals = 30 days Featured');
+  const card = (await shopStaff().get('/api/admin/referrals')).body;
+  assert.equal(card.freeDays, 90);
+  assert.equal(card.invited, 4);
+  // Reject only before the reward.
+  assert.equal((await owner.post('/api/owner/referrals', { action: 'reject', id: list[0].id })).status, 400);
+  await sql(`UPDATE shops SET featured_until = NULL WHERE id=$1`, [S.shopId]);
+  await sql(`UPDATE shops SET active = FALSE WHERE id = ANY($1)`, [ids]);   // keep them out of the other tests' lists
+});
+
+test('shop owner signs in with Google (website button or DF Shop app); unknown Gmail refused', async () => {
+  await sql(`INSERT INTO app_users (id, email, shop_id) VALUES ('u-google-1', 'owner.shop@gmail.com', $1) ON CONFLICT (email) DO UPDATE SET shop_id=$1`, [S.shopId]);
+  const ok = await actor().post('/api/app/auth/google', { credential: 'test:Owner.Shop@gmail.com', machineId: 'and-test-1', machineName: 'DF Shop app' });
+  assert.equal(ok.status, 200, ok.text);
+  assert.ok(ok.body.token && ok.body.hasShop);
+  const no = await actor().post('/api/app/auth/google', { credential: 'test:stranger@gmail.com', machineId: 'and-test-1' });
+  assert.equal(no.status, 403);
+  assert.equal((await actor().post('/api/app/auth/google', { credential: 'junk', machineId: 'and-test-1' })).status, 401);
+  assert.equal((await actor().post('/api/app/auth/google', { credential: 'test:owner.shop@gmail.com' })).status, 400, 'needs a device id');
 });
 
 test('payouts: shop statement = online orders minus fee and commission, minus counter commission, minus payouts', async () => {

@@ -1,6 +1,7 @@
 import { createShopLead } from '@/lib/owner/owner';
 import { getPlan, planIds } from '@/lib/plans';
 import { api } from '@/lib/api';
+import { findReferrer, normCode } from '@/lib/referrals';
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
@@ -25,7 +26,9 @@ async function handler(req, res) {
   if (printers < 1 || printers > 50) return res.status(400).json({ error: 'Printers must be between 1 and 50.' });
 
   try {
-    const r = await createShopLead({ shopName, ownerName, phone, email, city, printers, plan, note: waitlist + note });
+    const referrer = b.ref ? await findReferrer(b.ref).catch(() => null) : null;
+    const refCode = referrer ? normCode(b.ref) : null;
+    const r = await createShopLead({ shopName, ownerName, phone, email, city, printers, plan, refCode, note: waitlist + (refCode ? `Referred by ${referrer.name} (${refCode}): give a 60-day trial. ` : '') + note });
     if (r.limited) return res.status(429).json({ error: 'We already have your requests. We will call you soon.' });
     return res.status(200).json({ ok: true });
   } catch (e) {

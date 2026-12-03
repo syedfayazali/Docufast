@@ -183,6 +183,18 @@ document.getElementById('camBtn').addEventListener('click', () => { if (!needCon
 ['dragleave', 'drop'].forEach(e => dropzone.addEventListener(e, ev => { ev.preventDefault(); dropzone.classList.remove('drag'); }));
 dropzone.addEventListener('drop', e => { pickFiles(e.dataTransfer.files); });
 fileInput.addEventListener('change', e => { pickFiles(e.target.files); e.target.value = ''; });
+// Shared from the gallery into the DocuFast app: the app hands the files over once we say we're ready.
+// Consent first (DPDP): they wait until the box is ticked.
+let sharedFiles = null;
+window.addEventListener('df-app-files', e => {
+  if (consentChk.checked) return pickFiles(e.detail);
+  sharedFiles = e.detail;
+  consentBox.classList.add('need');
+  setStatus(`${sharedFiles.length} file${sharedFiles.length > 1 ? 's' : ''} from your phone ${sharedFiles.length > 1 ? 'are' : 'is'} ready. Tick the box above to add ${sharedFiles.length > 1 ? 'them' : 'it'}.`, 'ok');
+  consentBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+consentChk.addEventListener('change', () => { if (consentChk.checked && sharedFiles) { const f = sharedFiles; sharedFiles = null; pickFiles(f); } });
+if (window.dfTellApp) window.dfTellApp({ type: 'ready' });
 camInput.addEventListener('change', e => { state.exact = false; if (e.target.files[0]) { batch.reset(); handleFile(e.target.files[0]); } });
 
 async function handleFile(file, { skipCompress = false } = {}) {

@@ -13,8 +13,8 @@ android {
     defaultConfig {
         minSdk 26          // Android 8 and newer
         targetSdk 36       // Play Store requirement for new apps
-        versionCode 1      // +1 for every new upload to Play (each app counts separately)
-        versionName "1.0"
+        versionCode 2      // +1 for every new upload to Play (each app counts separately)
+        versionName "1.1"
         buildConfigField "String", "SITE", "\"${SITE}\""
     }
 
@@ -62,4 +62,10 @@ android {
 dependencies {
     // Push alerts only (no analytics). Firebase starts from settings our server gives the app.
     implementation 'com.google.firebase:firebase-messaging:24.1.0'
+    // "Continue with Google" with Android's own account sheet (Google blocks its sign-in page in WebViews)
+    implementation 'androidx.credentials:credentials:1.3.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    // DF Shop lock: fingerprint (with the MPIN as the fallback)
+    implementation 'androidx.biometric:biometric:1.1.0'
 }

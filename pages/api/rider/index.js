@@ -1,23 +1,28 @@
-import { riderId, createRiderSession, riderCookie, pinProblem } from '@/lib/auth';
+import { riderId, createRiderSession, riderCookie } from '@/lib/auth';
+import { verifyGoogleIdToken } from '@/lib/identity/google';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
-import { checkExecutiveLogin, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery, listOpenOffers, acceptDelivery, setRiderDuty, updateRiderLocation, updateRiderProfile, changeRiderPin, riderEarnings } from '@/lib/delivery/riders';
+import { riderByGoogleEmail, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery, listOpenOffers, acceptDelivery, setRiderDuty, updateRiderLocation, updateRiderProfile, riderEarnings } from '@/lib/delivery/riders';
 import { api } from '@/lib/api';
 import { savePushToken, dropPushToken } from '@/lib/notify/push';
 
-// Rider app: sign in with mobile + PIN; go on duty; see and accept paid deliveries;
+// Rider app: sign in with Google (the Gmail the office added); go on duty; see and accept paid deliveries;
 // collect after the shop prints; share location while carrying an order; finish with
 // the customer's 4-digit code; see earnings and payouts.
 async function handler(req, res) {
   const b = req.body || {};
   if (req.method === 'POST' && b.action === 'login') {
+    return res.status(410).json({ error: 'Riders now sign in with Google. Update the DF Rider app and tap "Continue with Google".' });
+  }
+  if (req.method === 'POST' && b.action === 'google') {
     if (!(await rateLimit('rider:' + clientIp(req), 10, 600))) return res.status(429).json({ error: 'Too many tries. Please wait 10 minutes.' });
-    const e = await checkExecutiveLogin(b.phone, b.pin);
-    if (e?.locked) return res.status(429).json({ error: 'Locked for 15 minutes after wrong PINs.' });
-    if (!e) return res.status(401).json({ error: 'Mobile number or PIN is wrong.' });
+    let info;
+    try { info = await verifyGoogleIdToken(b.credential); } catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
+    const e = await riderByGoogleEmail(info.email);
+    if (!e) return res.status(403).json({ error: `${info.email} is not a DocuFast rider. Ask the DocuFast office to add this Gmail to your rider account.` });
     const token = createRiderSession(e.id);
     if (!token) return res.status(503).json({ error: 'Sign-in is not set up on the server.' });
     res.setHeader('Set-Cookie', riderCookie(token));
-    return res.status(200).json({ ok: true });
+    return res.status(200).json({ ok: true, name: e.name });
   }
   if (req.method === 'POST' && b.action === 'logout') {
     res.setHeader('Set-Cookie', riderCookie('', 0));
@@ -39,7 +44,7 @@ async function handler(req, res) {
   if (req.method === 'GET') {
     const [jobs, offers, earn] = await Promise.all([listExecutiveJobs(me.id), listOpenOffers(me), riderEarnings(me.id)]);
     return res.status(200).json({
-      me: { name: me.name, phone: me.phone, onDuty: me.on_duty, vehicle: me.vehicle, upi: me.upi, upiName: me.upi_name, sharePct: Number(me.share_pct) },
+      me: { name: me.name, phone: me.phone, email: me.google_email || null, onDuty: me.on_duty, vehicle: me.vehicle, upi: me.upi, upiName: me.upi_name, sharePct: Number(me.share_pct) },
       jobs, offers, earnings: earn,
     });
   }
@@ -59,10 +64,6 @@ async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
       case 'profile': await updateRiderProfile(me.id, b); return res.status(200).json({ ok: true });
-      case 'pin': {
-        const bad = pinProblem(b.newPin); if (bad) return res.status(400).json({ error: bad });
-        const r = await changeRiderPin(me.id, b.oldPin, b.newPin); return res.status(r.ok ? 200 : 400).json(r);
-      }
     }
   } catch (e) { return res.status(400).json({ error: e.message }); }
   return res.status(400).json({ error: 'Unknown action' });

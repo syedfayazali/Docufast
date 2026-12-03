@@ -17,6 +17,9 @@ final class Bridge {
     private static JSONObject obj(String json) { try { return new JSONObject(json); } catch (Exception e) { return null; } }
 
     @JavascriptInterface public String platform() { return "android-" + BuildConfig.FLAVOR; }
+
+    /** "Continue with Google" with Android's own account sheet -> {type:'google', credential|error|cancelled}. */
+    @JavascriptInterface public void googleSignIn() { GoogleAuth.start(a); }
     @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
 
     // ---- DF Rider ----
@@ -35,9 +38,11 @@ final class Bridge {
     /** The portal hands over its sign-in headers so phone printing can work with the app closed. */
     @JavascriptInterface public void setShopAuth(String headersJson) {
         if (!shop() || obj(headersJson) == null) return;
+        boolean fresh = Store.get(a, Store.SHOP_AUTH) == null;
         Store.put(a, Store.SHOP_AUTH, headersJson);
         if (PrintService.wanted(a)) PrintService.start(a);
         Push.register(a);   // alerts for new orders and printing problems, even with the app closed
+        if (fresh) { AppLock.seen(a); a.afterShopSignIn(); }   // a new sign-in on this phone: set the MPIN now
     }
     @JavascriptInterface public void clearShopAuth() {
         if (!shop()) return;
@@ -45,6 +50,7 @@ final class Bridge {
         Store.put(a, Store.SHOP_AUTH, null);
         Store.flag(a, Store.PHONE_PRINTING, false);
         PrintService.stop(a);
+        AppLock.clear(a);     // the next person to sign in sets their own MPIN
     }
 
     /** Looks for printers on the Wi-Fi for 6 s -> {type:'printers', printers:[{host,port,path,name}]}. */

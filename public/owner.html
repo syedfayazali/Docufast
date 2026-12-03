@@ -105,6 +105,11 @@
     <div class="section-title" style="margin-top:24px;">Shop subscriptions &mdash; plans your shops pay you</div>
     <div id="subList" class="pilot-grid"></div>
 
+    <div class="section-title" style="margin-top:24px;">Shop referrals &mdash; shops that brought other shops
+      <button class="link-btn" onclick="linkRefAsk()">+ Link a shop by code</button>
+    </div>
+    <div id="refList" class="pilot-grid"></div>
+
     <div class="section-title" style="margin-top:24px;">Shop payouts &mdash; pay every Sunday by UPI
       <a class="link-btn" href="/api/owner/partners?format=csv"><i class="ic" data-ic="download"></i> Download CSV</a>
     </div>
@@ -437,7 +442,7 @@ async function loadDashboard(opts) {
     const changed = sig !== dashSig;
     if (silent && dashLoaded && !changed) return;   // nothing new: leave the screen alone
     dashSig = sig;
-    if (!silent || !dashLoaded) { loadServices(); loadCoupons(); loadAccounts(); loadPartners(); loadSubs(); loadFree(); }
+    if (!silent || !dashLoaded) { loadServices(); loadCoupons(); loadAccounts(); loadPartners(); loadSubs(); loadRefs(); loadFree(); }
     loadLeads();
     loadReport();
     renderKPIs(stats);
@@ -654,7 +659,9 @@ function askForm(title, fields, okLabel, submit, note) {
   fields.forEach(f => {
     const w = document.createElement('div'); w.className = 'form-field';
     const l = document.createElement('label'); l.textContent = f.label;
-    const i = document.createElement('input'); i.value = f.value ?? ''; if (f.inputmode) i.inputMode = f.inputmode;
+    let i;
+    if (f.type === 'select') { i = document.createElement('select'); (f.options || []).forEach(o => { const op = document.createElement('option'); op.value = o.value; op.textContent = o.label; i.appendChild(op); }); }
+    else { i = document.createElement('input'); i.value = f.value ?? ''; if (f.inputmode) i.inputMode = f.inputmode; }
     w.append(l, i); box.appendChild(w); inputs[f.key] = i;
   });
   const msg = document.getElementById('fmMsg'); msg.textContent = '';
@@ -777,6 +784,41 @@ async function loadSubs() {
       card.append(h, info, row); grid.appendChild(card);
     });
   } catch { /* optional section */ }
+}
+
+// ---- Shop referrals: 60-day trial for the invited shop, +30 days for the inviter once it pays ----
+let refShops = [];
+async function loadRefs() {
+  try {
+    const res = await fetch('/api/owner/referrals', { credentials: 'same-origin' }); if (!res.ok) return;
+    const { referrals } = await res.json();
+    const grid = document.getElementById('refList'); grid.innerHTML = '';
+    if (!referrals.length) { grid.innerHTML = '<p style="font-size:13px;color:#5B6478;">No referrals yet. Every shop has an invite link in its portal (Settings).</p>'; return; }
+    const label = { trial: ['On trial', 'go'], paid: ['Paid · reward after 7 days', 'go'], rewarded: ['Rewarded', 'go'], rejected: ['Rejected', 'no'] };
+    referrals.forEach(r => {
+      const card = document.createElement('div'); card.className = 'pilot';
+      const h = document.createElement('h5'); const nm = document.createElement('span'); nm.textContent = r.referred_name;
+      const b = document.createElement('span'); [b.textContent, b.className] = label[r.status] || [r.status, 'go']; h.append(nm, b);
+      const info = document.createElement('div'); info.style.cssText = 'font-size:13px;color:#5B6478;line-height:1.6;';
+      info.textContent = `Invited by ${r.referrer_name} (${r.ref_code}) · ${fmtD(r.created_at)}` + (r.status === 'rewarded' ? ` · +${r.reward_days} days given` : '') + (r.note ? ` · ${r.note}` : '');
+      const row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;';
+      const mk = (t, fn) => { const x = document.createElement('button'); x.className = 'link-btn'; x.textContent = t; x.onclick = fn; row.appendChild(x); };
+      if (['trial', 'paid'].includes(r.status)) {
+        mk('Reward now', async () => { if (!confirm(`Give ${r.referrer_name} 30 free days now?`)) return; const x = await jsonPost('/api/owner/referrals', 'POST', { action: 'reward', id: r.id }); if (!x.ok) alert(x.data.error); loadRefs(); loadSubs(); });
+        mk('Reject', async () => { const why = prompt('Why is this not counted?', 'Same owner'); if (why === null) return; const x = await jsonPost('/api/owner/referrals', 'POST', { action: 'reject', id: r.id, note: why }); if (!x.ok) alert(x.data.error); loadRefs(); });
+      }
+      card.append(h, info, row); grid.appendChild(card);
+    });
+  } catch { /* optional section */ }
+}
+async function linkRefAsk() {
+  const subs = await (await fetch('/api/owner/subscriptions', { credentials: 'same-origin' })).json().catch(() => ({ shops: [] }));
+  refShops = subs.shops || [];
+  askForm('Link a shop to the shop that brought it', [
+    { key: 'shopId', label: 'New shop', type: 'select', options: refShops.map(s => ({ value: s.id, label: s.name })) },
+    { key: 'code', label: 'Invite code of the shop that brought it', value: '' },
+  ], 'Link', async v => { const r = await jsonPost('/api/owner/referrals', 'POST', { action: 'link', ...v }); if (!r.ok) return r.data.error; loadRefs(); return null; },
+  'For shops you signed up over the phone. If the new shop has already paid, the reward follows after 7 days.');
 }
 
 // ---- Shop payouts: who is owed what, pay by UPI, record the UTR ----
@@ -1206,6 +1248,7 @@ async function loadDelivery() {
       return `<div class="pilot-card" style="border:1px solid #E2E6EE;border-radius:12px;padding:14px;background:#fff;">
       <b>${escHtml(e.name)}</b> <span class="pill ${e.active ? (e.on_duty ? 'active' : 'warn') : 'offline'}">${!e.active ? 'Switched off' : e.on_duty ? 'On duty' : 'Off duty'}</span>
       <div class="shop-city">${escHtml(e.phone)} · ${e.open} open · ${escHtml(e.vehicle || 'no vehicle added')}</div>
+      <div class="shop-city" style="${e.google_email ? '' : 'color:#B3261E;font-weight:600;'}">${e.google_email ? 'Google: ' + escHtml(e.google_email) : 'No Gmail yet — cannot sign in'}</div>
       <div style="margin-top:8px;font-size:13px;">Owed: <b>${rs(Math.max(0, e.due))}</b> · gets ${Number(e.share_pct)}% of each fee</div>
       <div class="shop-city">${e.upi ? 'UPI: ' + escHtml(e.upi) : 'No UPI ID yet (they add it in their Profile)'}</div>
       <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;">
@@ -1213,7 +1256,7 @@ async function loadDelivery() {
         ${e.due > 0 ? `<button class="link-btn" onclick="riderPayout('${e.id}','${escHtml(e.name)}',${e.due})">Record payment</button>` : ''}
         <button class="link-btn" onclick="riderShare('${e.id}','${escHtml(e.name)}',${Number(e.share_pct)})">Pay share</button>
         <button class="link-btn" onclick="setExec('${e.id}',${!e.active})">${e.active ? 'Switch off' : 'Switch on'}</button>
-        <button class="link-btn" onclick="addExecutiveUi('${escHtml(e.name)}','${escHtml(e.phone)}')">New PIN</button></div></div>`;
+        <button class="link-btn" onclick="addExecutiveUi('${escHtml(e.name)}','${escHtml(e.phone)}','${escHtml(e.google_email || '')}')">${e.google_email ? 'Change Gmail' : 'Add Gmail'}</button></div></div>`;
     }).join('')
     : '<div style="color:#8A91A3;font-size:13px;">No riders yet. Add one to start delivering.</div>';
 }
@@ -1229,16 +1272,16 @@ function riderShare(id, name, pct) {
     const r = await jsonPost('/api/owner/delivery', 'POST', { action: 'share', id, ...v }); if (!r.ok) return r.data.error; loadDelivery(); return null;
   }, 'Applies to deliveries finished from now on. Finished ones keep the pay they earned.');
 }
-function addExecutiveUi(name, phone) {
-  askForm(name ? 'New PIN for ' + name : 'Add delivery executive', [
+function addExecutiveUi(name, phone, email) {
+  askForm(name ? 'Google sign-in for ' + name : 'Add delivery executive', [
     { key: 'name', label: 'Name', value: name || '' },
-    { key: 'phone', label: 'Mobile number (they sign in with this)', value: phone || '', inputmode: 'numeric' },
-    { key: 'pin', label: 'Choose a 6-digit PIN for them', inputmode: 'numeric' },
+    { key: 'phone', label: 'Mobile number', value: phone || '', inputmode: 'numeric' },
+    { key: 'email', label: 'Their Gmail (they sign in with Google using this)', value: email || '', inputmode: 'email' },
   ], 'Save', async v => {
     const r = await jsonPost('/api/owner/delivery', 'POST', { action: 'addExecutive', ...v });
     if (!r.ok) return r.data.error || 'Could not save.';
     loadDelivery();
-  }, 'Give them the PIN in person. They open /rider on their phone.');
+  }, 'Riders sign in to the DF Rider app with "Continue with Google". Only the Gmail saved here can open their account.');
 }
 async function setExec(id, active) { await jsonPost('/api/owner/delivery', 'POST', { action: 'setExecutive', id, active }); loadDelivery(); }
 async function assignExec(id, executiveId) {

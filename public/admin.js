@@ -197,6 +197,12 @@ function fpCheck(p) { fpMsg('Checking ' + (p.name || p.host) + '…'); $s('fpTes
 function fpTest() { $s('fpTestMsg').textContent = 'Printing a test page…'; $s('fpDone').hidden = true; DFNative.testPrint($s('shopName').textContent || 'Your shop'); }
 window.dfNativeEvent = ev => {
   if (typeof ev === 'string') { try { ev = JSON.parse(ev); } catch { return; } }
+  if (ev && ev.type === 'google') {   // DF Shop app: Android's "Sign in with Google" sheet answered
+    const gb = document.getElementById('gNative'); if (gb) gb.disabled = false;
+    if (ev.credential) window.dfGoogleSignIn({ credential: ev.credential });
+    else if (!ev.cancelled) showError(ev.error || 'Google sign-in did not work. Check your internet and try again.');
+    return;
+  }
   if (!ev || $s('fpSheet').hidden) return;
   if (ev.type === 'printers') {
     const list = $s('fpList'); list.innerHTML = '';
@@ -258,6 +264,7 @@ async function loadPlan() {
     const b = planData.billing;
     if (b.state === 'free') { card.style.display = 'none'; return; }   // own shop: no plan
     paintExtras();
+    loadReferrals();
     const label = { trial: 'Free trial', active: 'Plan active', grace: 'Plan ended — renew now', expired: 'Plan paused — renew to take orders' }[b.state];
     const until = new Date(b.until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     document.getElementById('planTitle').textContent = `${label} · ${(planData.plans.find(x => x.id === b.plan) || {}).name || b.plan.toUpperCase()}`;
@@ -288,6 +295,26 @@ async function loadPlan() {
     bar.style.display = soon ? 'block' : 'none';
     bar.onclick = () => document.querySelector('#viewTabs [data-view=settings]').click();
   } catch { /* plan card is optional */ }
+}
+async function loadReferrals() {
+  const res = await fetch('/api/admin/referrals', { headers: authHeaders() }).catch(() => null);
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.getElementById('refSub').textContent = `They get ${d.trialDays} days free. You get ${d.rewardDays} free days when they pay.`;
+  document.getElementById('refLink').textContent = d.link.replace('https://', '');
+  document.getElementById('refDays').textContent = d.freeDays;
+  document.getElementById('refCount').textContent = d.invited;
+  const ST = { asked: ['Asked for a call', 'muted'], trial: ['On free trial', 'warn'], paid: ['Paid · reward in a few days', 'ok'], rewarded: [null, 'ok'], rejected: ['Not counted', 'muted'] };
+  document.getElementById('refList').innerHTML = d.list.length ? d.list.map(r => {
+    const [t, c] = ST[r.status] || ['', 'muted'];
+    return `<div><span>${esc(r.name)}</span><span class="${c}">${r.status === 'rewarded' ? (r.days ? `Paid · +${r.days} days` : 'Paid · yearly limit reached') : t}</span></div>`;
+  }).join('') : '<p class="hint">No shops yet. Share your link with print shops you know.</p>';
+  document.getElementById('refRule').textContent = `Every ${d.featuredEvery} paid shops also make your shop Featured for ${d.featuredDays} days. Up to ${d.yearlyCap} free months a year.`;
+  document.getElementById('refCopy').onclick = async () => { try { await navigator.clipboard.writeText(d.link); document.getElementById('refCopy').textContent = 'Copied'; } catch { prompt('Copy your link', d.link); } };
+  const msg = `Hi! I use DocuFast at my shop: customers send prints from their phone and pay by UPI. Try it free for ${d.trialDays} days with my link:\n${d.link}\n\nనమస్తే! నా షాప్‌లో DocuFast వాడుతున్నాను. కస్టమర్లు ఫోన్ నుంచే ప్రింట్స్ పంపి UPI తో చెల్లిస్తారు. నా లింక్‌తో ${d.trialDays} రోజులు ఉచితంగా వాడండి.`;
+  document.getElementById('refShare').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  document.getElementById('refCard').style.display = 'block';
 }
 function paintExtras() {
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -996,7 +1023,13 @@ window.dfGoogleSignIn = async resp => {
   if (!r.ok) return showError(d.error || 'Google sign-in failed.');
   startSession(d.token);
 };
-if (!IN_APP) fetch('/api/portal-config').then(r => r.json()).then(c => {
+// DF Shop app: Google blocks its sign-in page inside apps, so Android's own sheet is used.
+if (NATIVE_SHOP && window.DFNative.googleSignIn) {
+  document.getElementById('gsiBtn').innerHTML = '<button class="btn block gbtn" type="button" id="gNative"><img src="/g-logo.svg" alt="" width="20" height="20"><span>Continue with Google</span></button>';
+  document.getElementById('gsiBox').style.display = '';
+  document.getElementById('gNative').onclick = () => { clearError(); document.getElementById('gNative').disabled = true; try { DFNative.googleSignIn(); } catch { document.getElementById('gNative').disabled = false; } };
+}
+else if (!IN_APP) fetch('/api/portal-config').then(r => r.json()).then(c => {
   if (!c.googleClientId) return;
   const s2 = document.createElement('script'); s2.src = 'https://accounts.google.com/gsi/client'; s2.async = true;
   s2.onload = () => {

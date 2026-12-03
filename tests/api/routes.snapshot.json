@@ -89,6 +89,12 @@
   "PATCH": 405,
   "DELETE": 401
  },
+ "/api/admin/referrals": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/admin/reviews": {
   "GET": 401,
   "POST": 405,
@@ -133,7 +139,7 @@
  },
  "/api/app/auth/google": {
   "GET": 405,
-  "POST": 404,
+  "POST": 400,
   "PATCH": 405,
   "DELETE": 405
  },
@@ -359,6 +365,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/owner/referrals": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/owner/refund": {
   "GET": 405,
   "POST": 401,
@@ -469,6 +481,12 @@
  },
  "/api/software/plans": {
   "GET": 200,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/software/ref": {
+  "GET": 404,
   "POST": 405,
   "PATCH": 405,
   "DELETE": 405

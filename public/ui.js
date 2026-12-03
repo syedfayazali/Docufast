@@ -184,4 +184,13 @@
     if (APP.indexOf(parentOrigin) < 0) return;
     try { window.parent.postMessage(Object.assign({ source: 'docufast-print' }, msg), parentOrigin); } catch (e) {}
   };
+  // Files the customer shared to the DocuFast app from their gallery ("Share -> DocuFast").
+  // Only the DocuFast app may hand files in; the print page treats them like files picked by hand.
+  window.addEventListener('message', function (e) {
+    if (APP.indexOf(e.origin) < 0 || e.source !== window.parent) return;
+    var d = e.data || {};
+    if (d.source !== 'docufast-app' || d.type !== 'files' || !Array.isArray(d.files)) return;
+    var files = d.files.filter(function (f) { return f instanceof Blob; }).slice(0, 10);
+    if (files.length) window.dispatchEvent(new CustomEvent('df-app-files', { detail: files }));
+  });
 })();

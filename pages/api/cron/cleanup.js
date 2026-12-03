@@ -22,6 +22,7 @@ import { deleteFile } from '@/lib/blob';
 import { findCapturedPayment, isConfigured } from '@/lib/razorpay';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
+import { processReferralRewards } from '@/lib/referrals';
 
 async function handler(req, res) {
   // Fail closed: without CRON_SECRET nobody can trigger a cleanup run.
@@ -94,6 +95,7 @@ async function handler(req, res) {
   }
 
   console.log('Cleanup cron ran:', results);
+  results.referralRewards = await processReferralRewards().catch(e => { console.error('referral rewards:', e.message); return 0; });
   return res.status(200).json({ ok: true, ...results });
 }
 
