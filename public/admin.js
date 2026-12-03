@@ -146,6 +146,7 @@ function paintPrinting(d) {
   }
   if (NATIVE_SHOP) paintThisPhone();
 }
+if (NATIVE_SHOP) document.querySelectorAll('[data-goplans]').forEach(b => { b.style.display = 'none'; });
 document.querySelectorAll('[data-goplans]').forEach(b => b.onclick = () => {
   document.querySelector('#viewTabs [data-view=settings]')?.click();
   setTimeout(() => document.getElementById('planCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
@@ -282,6 +283,12 @@ async function loadPlan() {
       document.getElementById('payOnce').style.display = auto ? 'none' : '';
     };
     pick.onchange = paint; paint();
+    // DF Shop Android app: no buying inside the app (Google Play billing rules). The plan shows
+    // here; renewals and changes happen outside the app with DocuFast India.
+    if (NATIVE_SHOP) {
+      card.querySelector('.row-wrap').style.display = 'none';
+      document.getElementById('planMsg').textContent = 'To renew or change your plan, contact DocuFast India.';
+    }
     document.getElementById('payMonthly').onclick = () => payPlan('monthly');
     document.getElementById('payYearly').onclick = () => planData.auto.on ? stopAuto() : payPlan('yearly');
     document.getElementById('payOnce').onclick = () => payPlan(prompt('Pay once for: type "monthly" or "yearly"', 'monthly') === 'yearly' ? 'yearly' : 'monthly', 'once');
@@ -289,9 +296,10 @@ async function loadPlan() {
     const bar = document.getElementById('planBar');
     const soon = b.state === 'trial' || b.state === 'active' ? b.daysLeft <= 5 : true;
     bar.className = 'planbar' + (b.state === 'expired' ? ' bad' : '');
-    bar.textContent = b.state === 'expired' ? 'Your plan has ended, so new customer orders are paused. Tap to renew.' :
-      b.state === 'grace' ? 'Your plan has ended. Tap to renew so customer orders do not stop.' :
-      `Your ${b.state === 'trial' ? 'trial' : 'plan'} ends in ${b.daysLeft} day${b.daysLeft === 1 ? '' : 's'}. Tap to renew.`;
+    const renew = NATIVE_SHOP ? 'Contact DocuFast India to renew.' : 'Tap to renew.';
+    bar.textContent = b.state === 'expired' ? 'Your plan has ended, so new customer orders are paused. ' + renew :
+      b.state === 'grace' ? 'Your plan has ended. ' + (NATIVE_SHOP ? 'Contact DocuFast India to renew' : 'Tap to renew') + ' so customer orders do not stop.' :
+      `Your ${b.state === 'trial' ? 'trial' : 'plan'} ends in ${b.daysLeft} day${b.daysLeft === 1 ? '' : 's'}. ${renew}`;
     bar.style.display = soon ? 'block' : 'none';
     bar.onclick = () => document.querySelector('#viewTabs [data-view=settings]').click();
   } catch { /* plan card is optional */ }
@@ -319,7 +327,7 @@ async function loadReferrals() {
 function paintExtras() {
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const box = document.getElementById('extrasList');
-  if (!planData.extras?.length || !planData.payEnabled) return;
+  if (!planData.extras?.length || !planData.payEnabled || NATIVE_SHOP) return;   // no buying inside the Android app
   const fu = planData.featuredUntil ? new Date(planData.featuredUntil) : null;
   const fmt = d => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   box.innerHTML = planData.extras.map(x => {
