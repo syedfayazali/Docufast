@@ -13,8 +13,8 @@ android {
     defaultConfig {
         minSdk 26          // Android 8 and newer
         targetSdk 36       // Play Store requirement for new apps
-        versionCode 2      // +1 for every new upload to Play (each app counts separately)
-        versionName "1.1"
+        versionCode 3      // +1 for every new upload to Play (each app counts separately)
+        versionName "1.2"
         buildConfigField "String", "SITE", "\"${SITE}\""
     }
 
