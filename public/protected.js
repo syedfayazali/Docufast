@@ -6,7 +6,7 @@ export function loadPdfSafe() {
   if (window.dfPdfSafe) return Promise.resolve(window.dfPdfSafe);
   if (!safePromise) safePromise = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = '/vendor/pdfsafe.js?v=1';
+    s.src = '/vendor/pdfsafe.js?v=2';
     s.onload = () => (window.dfPdfSafe ? resolve(window.dfPdfSafe) : reject(new Error('not loaded')));
     s.onerror = () => { safePromise = null; reject(new Error('Could not load the PDF unlocker. Check your internet and try again.')); };
     document.head.appendChild(s);
