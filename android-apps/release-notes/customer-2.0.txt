@@ -1,0 +1,7 @@
+<en-GB>
+New in DocuFast 2.0
+• Now a full app: Google sign-in, camera, and in-app updates
+• Share photos, PDFs and Word files from your gallery or Files straight to DocuFast to print
+• Print password-protected PDFs: unlock bank statements, e-Aadhaar and certificates on your phone — the password never leaves it
+• Digital signature check: see if a signed PDF is valid and unchanged before you print
+</en-GB>

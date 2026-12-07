@@ -32,6 +32,8 @@ async function handler(req, res) {
       colorMode: job.color_mode,
       duplex: !!job.duplex,
       serviceName: job.service_name || null,
+      sigStatus: job.sig_status || null,
+      sigSigner: job.sig_signer || null,
       serviceFee: fee,
       discount: job.discount || 0,
       couponCode: job.coupon_code || null,

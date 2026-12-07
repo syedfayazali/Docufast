@@ -66,6 +66,7 @@ function line(k, v, cls) {
     line('Printing charge', money(r.printCharge)),
   );
   if (r.serviceName) L.append(line('Service', r.serviceName), line('Service fee', money(r.serviceFee)));
+  if (r.sigStatus) L.append(line('Digital signature', ({ valid: 'Checked — valid', untrusted: 'Checked — signer not confirmed', added: 'Checked — changed after signing', changed: 'Checked — signature broken', unchecked: 'Present — could not be checked' })[r.sigStatus] + (r.sigSigner ? ' (' + r.sigSigner + ')' : '')));
   if (r.discount) L.append(line('Coupon ' + r.couponCode, '− ' + money(r.discount)));
   L.append(line('Total paid', money(r.total), 'tot'));
   if (r.status === 'refunded') L.append(line('Refunded', money(r.refundedAmount)));

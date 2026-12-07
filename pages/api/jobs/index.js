@@ -1,6 +1,6 @@
 import { lookupAccount } from '@/lib/accounts/accounts';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
-import { createJob, createAccountJob, newDeleteToken, getJob, publicView, markPaid } from '@/lib/orders/jobs';
+import { createJob, createAccountJob, newDeleteToken, getJob, publicView, markPaid, cleanSignature } from '@/lib/orders/jobs';
 import { markPrinted } from '@/lib/printing/queue';
 import { isOwner } from '@/lib/auth';
 import { generateCode } from '@/lib/pricing';
@@ -40,7 +40,7 @@ async function handler(req, res) {
 
     const appRef = /^[A-Za-z0-9_-]{24,80}$/.test(String((req.body || {}).appRef || '')) ? String(req.body.appRef) : null;
     const testMode = (req.body || {}).testMode === true && isOwner(req);   // owner's test orders: no money
-    return createJobAndRespond({ res, testMode, appRef, delivery: (req.body || {}).delivery || null, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true });
+    return createJobAndRespond({ res, testMode, appRef, delivery: (req.body || {}).delivery || null, signature: cleanSignature((req.body || {}).signature), filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true });
 
   } catch (err) {
     console.error('Unhandled error in /api/jobs:', err.message, err.stack);
@@ -48,7 +48,7 @@ async function handler(req, res) {
   }
 }
 
-async function createJobAndRespond({ res, testMode, appRef, delivery, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent }) {
+async function createJobAndRespond({ res, testMode, appRef, delivery, signature, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent }) {
   // Auto-detect page count from file bytes server-side — this is the
   // authoritative count used for billing, regardless of what the client sent.
   const claimed = Math.min(100000, Math.max(1, parseInt(pages, 10) || 1));
@@ -101,7 +101,7 @@ async function createJobAndRespond({ res, testMode, appRef, delivery, filename, 
     amount, status: 'pending_payment',
     serviceId: service?.id, serviceName: service?.name, serviceFee: service ? service.fee : null,
     couponCode: q.coupon ? q.coupon.code : null, discount: q.discount || null,
-    consent: !!consent, deleteTokenHash: deleteToken.hash, exactSize: !!exactSize, appRef,
+    consent: !!consent, deleteTokenHash: deleteToken.hash, exactSize: !!exactSize, appRef, signature,
   };
 
   // Business account: bill to the account instead of taking payment now.

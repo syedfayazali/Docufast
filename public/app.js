@@ -6,6 +6,7 @@
 //   on success, POST /api/verify-payment → show ticket + poll until printed.
 import { initTools } from '/tools.js';
 import { initBatch } from '/batch.js';
+import { initProtected, needsUnlock } from '/protected.js';
 import { initDelivery } from '/delivery.js';
 let delivery = null; // set up below, once the page is ready
 
@@ -197,8 +198,11 @@ consentChk.addEventListener('change', () => { if (consentChk.checked && sharedFi
 if (window.dfTellApp) window.dfTellApp({ type: 'ready' });
 camInput.addEventListener('change', e => { state.exact = false; if (e.target.files[0]) { batch.reset(); handleFile(e.target.files[0]); } });
 
-async function handleFile(file, { skipCompress = false } = {}) {
+async function handleFile(file, { skipCompress = false, signature = null } = {}) {
   if (needConsent()) return;
+  // A password-protected PDF can't be printed as it is: open the Protected PDF tool with it instead.
+  if (!signature && await needsUnlock(file)) { batch.reset(); prot.open(file); return; }
+  state.signature = signature || null;
   batch.reset();
   next1.disabled = true;
   state.blobUrl = null;
@@ -417,6 +421,7 @@ async function startOrder(mode) {
         appRef,
         delivery: delivery ? delivery.payload() : undefined,
         testMode: testMode || undefined,
+        signature: state.signature || undefined,
       }),
     });
     createData = await res.json();
@@ -642,6 +647,18 @@ const tools = initTools({
   onService: s => { state.service = s; updatePrice(); },
   onError: msg => { dfFill(next1, null); setStatus(msg, 'err'); },
   onBusy: msg => { if (msg) { next1.disabled = true; next1.textContent = msg; dfFill(next1, 'indet'); setStatus(msg); } },
+});
+// Protected / signed PDFs (public/protected.js): unlocked on the phone, then uploaded like any file.
+const prot = initProtected({
+  show: () => { const b = document.querySelector('#modes .mode[data-mode="protected"]'); if (b && !b.classList.contains('active')) b.click(); },
+  onFile: (file, meta) => {
+    state.service = null; state.exact = false;
+    filenameLabel.textContent = file.name;
+    next1.style.display = '';
+    // Passing a signature result (even 'none') marks the file as already unlocked, so it isn't sent back to the tool.
+    handleFile(file, { skipCompress: true, signature: meta.signature || { status: 'none' } });
+  },
+  onError: msg => setStatus(msg, 'err'),
 });
 fetch('/api/services').then(r => r.json()).then(d => { tools.setServices(d.services || []); tools.setToolServices(d.tools); }).catch(() => {}).finally(() => tools.loaded());
 

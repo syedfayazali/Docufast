@@ -297,7 +297,7 @@ export function initTools(opts) {
   const $ = id => document.getElementById(id);
 
   // ----- mode switching -----
-  const panels = { file: $('panelFile'), photos: $('panelPhotos'), collage: $('panelCollage'), passport: $('panelPassport'), service: $('panelService'), sheet: $('panelSheet') };
+  const panels = { file: $('panelFile'), photos: $('panelPhotos'), collage: $('panelCollage'), passport: $('panelPassport'), service: $('panelService'), sheet: $('panelSheet'), protected: $('panelProtected') };
   let currentPreset = null;
   // Fees for the built-in print tools, set by the owner (null until /api/services answers).
   let toolSvc = null;

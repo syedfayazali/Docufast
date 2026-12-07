@@ -56,6 +56,7 @@
         <button type="button" class="mode t-passport" data-mode="passport" data-tool="tool-passport-photo"><span class="tico"><i class="ic" data-ic="user"></i></span><span class="tname">Passport photos</span><span class="tsub">Cut-ready sheet</span></button>
         <button type="button" class="mode t-idcard" data-mode="sheet" data-preset="idcard" data-tool="tool-idcard"><span class="tico"><i class="ic" data-ic="idcard"></i></span><span class="tname">ID card copy</span><span class="tsub">Aadhaar, PAN, both sides</span></button>
         <button type="button" class="mode t-pcopy" data-mode="sheet" data-preset="passport" data-tool="tool-passport-copy"><span class="tico"><i class="ic" data-ic="book"></i></span><span class="tname">Passport copy</span><span class="tsub">Front and back pages</span></button>
+        <button type="button" class="mode t-locked" data-mode="protected"><span class="tico"><i class="ic" data-ic="lock"></i></span><span class="tname">Protected PDF</span><span class="tsub">Password, e-signed</span></button>
       </div>
 
       <div id="panelFile">
@@ -141,6 +142,24 @@
         <div class="sheet-prev"><canvas id="sheetPrev" width="360" height="509"></canvas><span>Preview of the printed A4 page</span></div>
         <label class="chk"><input type="checkbox" id="sheetCut" checked> Print a thin cut line around each side</label>
         <button class="primary" id="sheetMake" type="button" disabled>Add both sides first</button>
+      </div>
+
+      <div id="panelProtected" style="display:none;">
+        <h3 style="font-size:17px;">Protected or signed PDF</h3>
+        <div class="note" style="margin-top:2px;">For bank statements, e-Aadhaar, certificates and other PDFs that ask for a password or carry a digital signature.</div>
+        <input type="file" id="protInput" accept="application/pdf,.pdf" style="display:none">
+        <div class="prot-file" id="protFile" style="display:none;"><span class="prot-ico"><i class="ic" data-ic="lock"></i></span><span class="prot-name"><b id="protName"></b><span id="protMeta"></span></span></div>
+        <button class="ghost" id="protPick" type="button"><i class="ic" data-ic="file"></i> Choose a PDF</button>
+        <div id="protPwBox" style="display:none;">
+          <label class="fld-label" for="protPw" style="display:block;">PDF password</label>
+          <div class="prot-pw"><input type="password" id="protPw" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Enter the file's password"><button type="button" class="tbtn" id="protShow" aria-label="Show password"><i class="ic" data-ic="eye"></i></button></div>
+          <div class="note err" id="protPwErr" style="display:none;"></div>
+          <div class="note">Don't know it? Bank and government e-statements explain the password in the email or SMS that came with the file, often part of your name with your birth year or date of birth.</div>
+          <button class="primary" id="protUnlock" type="button">Unlock</button>
+        </div>
+        <div class="sig-card" id="protSig" style="display:none;"></div>
+        <button class="primary" id="protUse" type="button" style="display:none;">Continue with this file</button>
+        <div class="note prot-safe"><i class="ic" data-ic="lock"></i> The password is used only on this phone. It is never saved or sent to DocuFast or the shop; only the unlocked copy is uploaded for printing.</div>
       </div>
 
       <div id="panelService" style="display:none;">

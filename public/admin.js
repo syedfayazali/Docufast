@@ -541,6 +541,15 @@ function jobCard(job, kind) {
   div.append(code);
   if (job.delivery) { const dv = document.createElement('div'); dv.className = 'jmeta'; dv.style.cssText = 'font-weight:700;color:#7a5600;background:#FFF4D6;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0;'; dv.textContent = job.delivery === 'delivered' ? 'Delivered home' : job.delivery === 'picked_up' ? 'Collected by DocuFast executive' : 'HOME DELIVERY · keep aside for executive'; div.append(dv); }
   if (job.serviceName) { const sv = document.createElement('div'); sv.className = 'jmeta'; sv.style.fontWeight = '700'; sv.style.color = 'var(--navy)'; sv.textContent = job.serviceName; div.append(sv); }
+  if (job.sigStatus) {
+    // Checked on the customer's phone before upload (Protected PDF tool).
+    const sg = document.createElement('div'); sg.className = 'jmeta';
+    const ok = job.sigStatus === 'valid', bad = job.sigStatus === 'changed';
+    sg.style.cssText = `font-weight:700;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0;${ok ? 'color:#166534;background:#E7F6EC;' : bad ? 'color:#9A1B12;background:#FDECEA;' : 'color:#7a5600;background:#FFF4D6;'}`;
+    sg.textContent = (ok ? 'Signature valid' : bad ? 'Signature broken' : job.sigStatus === 'added' ? 'Changed after signing' : job.sigStatus === 'untrusted' ? 'Signer not confirmed' : 'Signature not checked') + (job.sigSigner ? ' · ' + job.sigSigner : '');
+    sg.title = 'Digital signature checked on the customer\'s phone before upload';
+    div.append(sg);
+  }
   div.append(file, meta);
   const cash = '₹' + (job.amount / 100).toFixed(2);
   if (job.isTest) { const t = document.createElement('div'); t.className = 'jtag'; t.style.cssText = 'background:#EDE7FF;color:#4C2BB5;'; t.textContent = 'TEST ORDER · no money'; div.insertBefore(t, div.children[1] || null); }
