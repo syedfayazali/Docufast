@@ -1,0 +1,7 @@
+<en-GB>
+What's new in DocuFast 2.2
+• Pay with UPI apps (GPay, PhonePe, Paytm) right inside the app
+• No more white screen after paying: you come straight back to your order
+• Back button now closes pop-ups first instead of leaving the page
+• New-look confirmation messages
+</en-GB>

@@ -14,6 +14,7 @@ function open() {
     prefill: { name: q.get('name') || '', email: q.get('email') || '', contact: q.get('phone') || '' }, theme: { color: '#0B2160' },
     modal: { ondismiss: function () { m.textContent = 'Payment was not completed.'; retry.hidden = false; } },
     handler: function (resp) {
+      try { window.DFNative && DFNative.closePayWindow && DFNative.closePayWindow(); } catch (e) { /* not in the app */ }
       m.textContent = 'Setting up your shop…';
       fetch('/api/app/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(resp) })
         .finally(function () { document.title = 'DF_PAID'; m.textContent = 'Done! Returning to the app…'; });

@@ -34,6 +34,8 @@ final class Bridge {
     @JavascriptInterface public String sharedFiles() { return customer() ? SharedFiles.list() : "[]"; }
     /** The page has the shared files (or the customer cancelled). */
     @JavascriptInterface public void clearShared() { if (customer()) SharedFiles.clear(); }
+    /** A payment finished: close any payment window (bank / UPI hand-over) still covering the page. */
+    @JavascriptInterface public void closePayWindow() { a.closePayWindow(); }
 
     // ---- DF Rider ----
     /** The rider page: true while on duty or carrying an order. */

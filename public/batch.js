@@ -233,6 +233,7 @@ export function initBatch(ctx) {
       key: data.razorpayKeyId, amount: data.amount, currency: 'INR', name: 'DocuFast India', webview_intent: true,
       description: `Print order — ${plural(data.jobs.length, 'file')}`, order_id: data.razorpayOrderId,
       handler: async response => {
+        try { window.DFNative && DFNative.closePayWindow && DFNative.closePayWindow(); } catch (e) { /* not in the app */ }
         payBtn.textContent = 'Verifying payment…';
         try {
           const r = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(response) });

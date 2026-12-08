@@ -291,7 +291,7 @@ async function loadPlan() {
     }
     document.getElementById('payMonthly').onclick = () => payPlan('monthly');
     document.getElementById('payYearly').onclick = () => planData.auto.on ? stopAuto() : payPlan('yearly');
-    document.getElementById('payOnce').onclick = () => payPlan(prompt('Pay once for: type "monthly" or "yearly"', 'monthly') === 'yearly' ? 'yearly' : 'monthly', 'once');
+    document.getElementById('payOnce').onclick = async () => { const plan = await dfChoose('Pay once for which plan?', [{ label: 'Monthly', value: 'monthly' }, { label: 'Yearly', value: 'yearly' }]); if (plan) payPlan(plan, 'once'); };
     card.style.display = 'block';
     const bar = document.getElementById('planBar');
     const soon = b.state === 'trial' || b.state === 'active' ? b.daysLeft <= 5 : true;
@@ -319,7 +319,7 @@ async function loadReferrals() {
     return `<div><span>${esc(r.name)}</span><span class="${c}">${r.status === 'rewarded' ? (r.days ? `Paid · +${r.days} days` : 'Paid · yearly limit reached') : t}</span></div>`;
   }).join('') : '<p class="hint">No shops yet. Share your link with print shops you know.</p>';
   document.getElementById('refRule').textContent = `Every ${d.featuredEvery} paid shops also make your shop Featured for ${d.featuredDays} days. Up to ${d.yearlyCap} free months a year.`;
-  document.getElementById('refCopy').onclick = async () => { try { await navigator.clipboard.writeText(d.link); document.getElementById('refCopy').textContent = 'Copied'; } catch { prompt('Copy your link', d.link); } };
+  document.getElementById('refCopy').onclick = async () => { try { await navigator.clipboard.writeText(d.link); document.getElementById('refCopy').textContent = 'Copied'; } catch { dfPrompt('Copy your link', d.link, { ok: 'Done', cancel: 'Close' }); } };
   const msg = `Hi! I use DocuFast at my shop: customers send prints from their phone and pay by UPI. Try it free for ${d.trialDays} days with my link:\n${d.link}\n\nనమస్తే! నా షాప్‌లో DocuFast వాడుతున్నాను. కస్టమర్లు ఫోన్ నుంచే ప్రింట్స్ పంపి UPI తో చెల్లిస్తారు. నా లింక్‌తో ${d.trialDays} రోజులు ఉచితంగా వాడండి.`;
   document.getElementById('refShare').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
   document.getElementById('refCard').style.display = 'block';
@@ -360,7 +360,7 @@ async function buyExtra(id) {
   }).open();
 }
 async function stopAuto() {
-  if (!confirm('Stop auto-renew? Your plan keeps working until its end date, then it pauses unless you renew.')) return;
+  if (!(await dfConfirm('Stop auto-renew?\nYour plan keeps working until its end date, then it pauses unless you renew.', { ok: 'Stop auto-renew', cancel: 'Keep it', danger: true }))) return;
   const msg = document.getElementById('planMsg');
   const res = await fetch('/api/admin/plan', { method: 'DELETE', headers: authHeaders() });
   const d = await res.json().catch(() => ({}));
@@ -556,7 +556,7 @@ function jobCard(job, kind) {
   if (kind === 'hold') {
     const t = document.createElement('div'); t.className = 'jtag'; t.textContent = 'PAY AT COUNTER · waiting for customer'; div.insertBefore(t, div.children[1] || null);
     const b = document.createElement('button'); b.className = 'retry-btn go-btn'; b.textContent = 'Customer here — print';
-    b.addEventListener('click', () => { if (confirm(`Print ${job.code} now? Check the code on the customer's phone and collect ${cash}.`)) markCollected(job.code); });
+    b.addEventListener('click', async () => { if (await dfConfirm(`Print ${job.code} now?\nCheck the code on the customer's phone and collect ${cash}.`, { ok: 'Print now' })) markCollected(job.code); });
     div.appendChild(b);
     return div;
   }
@@ -570,7 +570,7 @@ function jobCard(job, kind) {
   if (kind === 'printed') {
     const hv = document.createElement('div'); hv.className = 'jmeta';
     if (job.collectedAt) { hv.style.cssText = 'font-weight:700;color:#2E6B4F;'; hv.textContent = '✓ Collected ' + new Date(job.collectedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); div.appendChild(hv); }
-    else if (!job.delivery) { const b = document.createElement('button'); b.className = 'retry-btn'; b.style.marginRight = '6px'; b.textContent = job.payAtCounter ? 'Paid ' + cash + ' & collected' : 'Collected'; b.addEventListener('click', () => { if (confirm(job.payAtCounter ? `Customer paid ${cash} and took ${job.code}?` : 'Hand over ' + job.code + '? Check the code on the customer\'s phone first.')) markCollected(job.code); }); div.appendChild(b); }
+    else if (!job.delivery) { const b = document.createElement('button'); b.className = 'retry-btn'; b.style.marginRight = '6px'; b.textContent = job.payAtCounter ? 'Paid ' + cash + ' & collected' : 'Collected'; b.addEventListener('click', async () => { if (await dfConfirm(job.payAtCounter ? `Customer paid ${cash} and took ${job.code}?` : 'Hand over ' + job.code + '?\nCheck the code on the customer\'s phone first.', { ok: job.payAtCounter ? 'Yes, paid & collected' : 'Hand over' })) markCollected(job.code); }); div.appendChild(b); }
   }
   if (kind === 'failed' || kind === 'printed') {
     const btn = document.createElement('button'); btn.className = 'retry-btn';
@@ -612,7 +612,7 @@ function renderBoard(jobs) {
 }
 
 async function reprintJob(code) {
-  if (!confirm('Print order ' + code + ' again? (Only works for 30 minutes after printing.)')) return;
+  if (!(await dfConfirm('Print order ' + code + ' again?\nThis only works for 30 minutes after printing.', { ok: 'Reprint' }))) return;
   const res = await fetch(`/api/admin/jobs/${code}/retry?reprint=1`, { method: 'POST', headers: authHeaders() });
   if (!res.ok) {
     const d = await res.json().catch(() => ({}));
@@ -928,7 +928,7 @@ document.getElementById('logoFile').onchange = async e => {
   } catch (err) { profileMsg(err.message); }
 };
 document.getElementById('removeLogo').onclick = async () => {
-  if (!confirm('Remove your shop logo?')) return;
+  if (!(await dfConfirm('Remove your shop logo?', { ok: 'Remove', danger: true }))) return;
   const r = await profileCall('DELETE'); if (r.ok) { paintProfile(r.d); profileMsg('Logo removed.', true); }
 };
 
@@ -941,7 +941,7 @@ function paintEmails(list) {
     const c = document.createElement('span'); c.className = 'email-chip'; c.textContent = em;
     const x = document.createElement('button'); x.type = 'button'; x.title = 'Remove'; x.textContent = '×';
     x.onclick = async () => {
-      if (!confirm('Stop ' + em + ' from opening this shop?')) return;
+      if (!(await dfConfirm('Stop ' + em + ' from opening this shop?', { ok: 'Remove access', danger: true }))) return;
       const r = await fetch('/api/admin/signin-emails', { method: 'DELETE', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em }) });
       const d = await r.json().catch(() => ({})); if (r.ok) paintEmails(d.emails);
     };
@@ -1058,8 +1058,8 @@ else if (!IN_APP) fetch('/api/portal-config').then(r => r.json()).then(c => {
 }).catch(() => {});
 
 // ---- Sign out ----
-document.getElementById('signOutBtn').onclick = () => {
-  if (!confirm('Sign out of this shop on this device?')) return;
+document.getElementById('signOutBtn').onclick = async () => {
+  if (!(await dfConfirm('Sign out of this shop on this device?', { ok: 'Sign out' }))) return;
   if (NATIVE_SHOP) { try { DFNative.clearShopAuth(); } catch {} }
   session = null; ls.set('df_portal_token', null); location.reload();
 };

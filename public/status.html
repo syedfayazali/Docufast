@@ -236,9 +236,9 @@ $('delBtn').addEventListener('click', async () => {
   const token = myToken();
   let paymentId = '';
   if (!token) {
-    paymentId = (prompt('To confirm it is your order, enter the full Razorpay payment ID (starts with pay_). It is in your payment SMS or email.') || '').trim();
+    paymentId = ((await dfPrompt('To confirm it is your order, enter the full Razorpay payment ID (starts with pay_). It is in your payment SMS or email.')) || '').trim();
     if (!paymentId) return;
-  } else if (!confirm('Delete your uploaded file now? This cannot be undone.')) return;
+  } else if (!(await dfConfirm('Delete your uploaded file now? This cannot be undone.'))) return;
   $('delBtn').disabled = true;
   try {
     const res = await fetch('/api/jobs/' + encodeURIComponent(code) + '/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, paymentId }) });
@@ -366,7 +366,7 @@ function openDeliveryForm() {
       new Razorpay({
         key: o.razorpayKeyId, order_id: o.razorpayOrderId, amount: o.amount, currency: 'INR', name: 'DocuFast India', description: 'Home delivery for ' + code, webview_intent: true,
         prefill: { name: body.name, contact: body.phone }, theme: { color: '#0B1B3F' },
-        handler: async r => { $('dMsg').textContent = 'Confirming…'; try { await dlvApi({ action: 'verify', ...r }); } catch (e) { $('dMsg').textContent = e.message; } dlvForm = false; load(); },
+        handler: async r => { try { window.DFNative && DFNative.closePayWindow && DFNative.closePayWindow(); } catch (e) { /* not in the app */ } $('dMsg').textContent = 'Confirming…'; try { await dlvApi({ action: 'verify', ...r }); } catch (e) { $('dMsg').textContent = e.message; } dlvForm = false; load(); },
         modal: { ondismiss: () => { $('dPay').disabled = false; $('dMsg').textContent = 'Payment not completed.'; } },
       }).open();
     } catch (e) { $('dMsg').textContent = e.message; $('dPay').disabled = false; }
@@ -445,7 +445,7 @@ async function load() {
 
 $('shareBtn').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(location.href); $('shareBtn').textContent = 'Link copied ✓'; }
-  catch { prompt('Copy this link', location.href); }
+  catch { (await dfPrompt('Copy this link', location.href)); }
 });
 
 showRecent();
@@ -458,6 +458,7 @@ if (code) {
 </script>
 <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
 <script src="/push.js"></script>
+<script src="/dialog.js"></script>
 <script src="/ui.js"></script>
 <script src="/i18n.js"></script>
 </body>

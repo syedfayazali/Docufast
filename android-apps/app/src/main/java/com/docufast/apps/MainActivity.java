@@ -213,7 +213,13 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true);
         popup.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                return !isWeb(r.getUrl()) && openScheme(r.getUrl());   // bank pages stay here; UPI apps open outside
+                if (isWeb(r.getUrl())) return false;                    // bank pages stay here
+                openScheme(r.getUrl());                                 // UPI apps (GPay, PhonePe…) open outside
+                // A window opened only to hand over to a UPI app has nothing to show: close it, or the
+                // customer comes back to a white screen until they press Back.
+                String at = v.getUrl();
+                if (at == null || at.isEmpty() || at.startsWith("about:") || !isWeb(Uri.parse(at))) v.post(() -> closePopup());
+                return true;
             }
         });
         popup.setWebChromeClient(new WebChromeClient() {
@@ -223,6 +229,8 @@ public class MainActivity extends Activity {
         ((WebView.WebViewTransport) msg.obj).setWebView(popup);
         msg.sendToTarget();
     }
+    /** The page says the payment is finished: drop any payment window still on top. */
+    void closePayWindow() { runOnUiThread(this::closePopup); }
     private void closePopup() {
         if (popup == null) return;
         root.removeView(popup);

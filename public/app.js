@@ -470,6 +470,7 @@ function openRazorpayModal({ code, amount, razorpayOrderId, razorpayKeyId }) {
     order_id: razorpayOrderId,
     webview_intent: true,   // show UPI apps (GPay, PhonePe…) inside the DocuFast app
     handler: async function (response) {
+      try { window.DFNative && DFNative.closePayWindow && DFNative.closePayWindow(); } catch (e) { /* not in the app */ }
       // response = { razorpay_payment_id, razorpay_order_id, razorpay_signature }
       // Always verify on the server — never trust this callback alone.
       payBtn.textContent = 'Verifying payment…';

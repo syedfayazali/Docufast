@@ -38,7 +38,7 @@
           </div>
           <div style="font-size:12px;color:#5B6478;margin-top:8px;" data-msg>${esc(msg || `Up to 6 photos: shop front, counter, printer. Customers see them in "Print near you". ${photos.length}/6 added.`)}</div>`;
         box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-          if (!confirm('Remove this photo?')) return;
+          if (!(await dfConfirm('Remove this photo?'))) return;
           await call('DELETE', { id: +b.dataset.del }); render('Photo removed.');
         });
         const inp = box.querySelector('input[type=file]');

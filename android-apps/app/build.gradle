@@ -25,8 +25,8 @@ android {
         customer {
             dimension "app"
             applicationId "in.docufast.help"         // the DocuFast app on Play; can never change
-            versionCode 6                            // the old Chrome-based app was 1-4
-            versionName "2.1"
+            versionCode 7                            // the old Chrome-based app was 1-4
+            versionName "2.2"
             buildConfigField "String", "WEB", "\"${CUSTOMER_SITE}\""
             buildConfigField "String", "START_URL", "\"${CUSTOMER_SITE}/home\""
             buildConfigField "String", "AUTH_SCHEME", '"dfhelp"'
