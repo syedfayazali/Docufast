@@ -364,7 +364,7 @@ function openDeliveryForm() {
       const o = await dlvApi(body);
       if (o.mock) { dlvForm = false; load(); return; }
       new Razorpay({
-        key: o.razorpayKeyId, order_id: o.razorpayOrderId, amount: o.amount, currency: 'INR', name: 'DocuFast India', description: 'Home delivery for ' + code,
+        key: o.razorpayKeyId, order_id: o.razorpayOrderId, amount: o.amount, currency: 'INR', name: 'DocuFast India', description: 'Home delivery for ' + code, webview_intent: true,
         prefill: { name: body.name, contact: body.phone }, theme: { color: '#0B1B3F' },
         handler: async r => { $('dMsg').textContent = 'Confirming…'; try { await dlvApi({ action: 'verify', ...r }); } catch (e) { $('dMsg').textContent = e.message; } dlvForm = false; load(); },
         modal: { ondismiss: () => { $('dPay').disabled = false; $('dMsg').textContent = 'Payment not completed.'; } },

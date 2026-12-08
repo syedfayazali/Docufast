@@ -10,7 +10,7 @@ function open() {
   retry.hidden = true; m.textContent = 'Opening secure payment…';
   if (!window.Razorpay) { m.textContent = 'The payment window could not load. Check your internet.'; retry.hidden = false; return; }
   new Razorpay({
-    key: q.get('key'), subscription_id: q.get('sub'), name: 'DocuFast India', description: q.get('desc') || '',
+    key: q.get('key'), subscription_id: q.get('sub'), name: 'DocuFast India', description: q.get('desc') || '', webview_intent: true,
     prefill: { name: q.get('name') || '', email: q.get('email') || '', contact: q.get('phone') || '' }, theme: { color: '#0B2160' },
     modal: { ondismiss: function () { m.textContent = 'Payment was not completed.'; retry.hidden = false; } },
     handler: function (resp) {

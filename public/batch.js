@@ -230,7 +230,7 @@ export function initBatch(ctx) {
   function razorpay(data) {
     const payBtn = $('payBtn');
     const rzp = new window.Razorpay({
-      key: data.razorpayKeyId, amount: data.amount, currency: 'INR', name: 'DocuFast India',
+      key: data.razorpayKeyId, amount: data.amount, currency: 'INR', name: 'DocuFast India', webview_intent: true,
       description: `Print order — ${plural(data.jobs.length, 'file')}`, order_id: data.razorpayOrderId,
       handler: async response => {
         payBtn.textContent = 'Verifying payment…';

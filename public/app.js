@@ -468,6 +468,7 @@ function openRazorpayModal({ code, amount, razorpayOrderId, razorpayKeyId }) {
     name: 'DocuFast India',
     description: `Print job — ${state.file.name}`,
     order_id: razorpayOrderId,
+    webview_intent: true,   // show UPI apps (GPay, PhonePe…) inside the DocuFast app
     handler: async function (response) {
       // response = { razorpay_payment_id, razorpay_order_id, razorpay_signature }
       // Always verify on the server — never trust this callback alone.
