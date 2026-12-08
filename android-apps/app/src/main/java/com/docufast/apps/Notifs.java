@@ -18,7 +18,7 @@ final class Notifs {
 
     static void ensure(Context c) {
         NotificationManager m = c.getSystemService(NotificationManager.class);
-        if (m == null) return;
+        if (m == null || "customer".equals(BuildConfig.FLAVOR)) return;   // DocuFast app: its own alerts come with push (next step)
         NotificationChannel s = new NotificationChannel(STATUS, "Running in the background", NotificationManager.IMPORTANCE_LOW);
         s.setDescription("Shown while the app shares location or prints orders");
         m.createNotificationChannel(s);

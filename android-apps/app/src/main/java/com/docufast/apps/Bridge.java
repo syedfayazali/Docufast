@@ -22,6 +22,19 @@ final class Bridge {
     @JavascriptInterface public void googleSignIn() { GoogleAuth.start(a); }
     @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
 
+    // ---- DocuFast (customer) app ----
+    private static boolean customer() { return MainActivity.customer(); }
+
+    /** A one-time code for the Google sign-in address (the page puts it in Supabase's return address). */
+    @JavascriptInterface public String newAuthState() { return customer() ? SupaAuth.newState(a) : ""; }
+    /** Opens Supabase's Google sign-in address in Chrome -> later {type:'auth', ...}. */
+    @JavascriptInterface public void openAuth(String url) { if (customer()) SupaAuth.open(a, url); }
+
+    /** Files shared into the app: [{i, name, type, size}]; read each from /__df_shared/<i>. */
+    @JavascriptInterface public String sharedFiles() { return customer() ? SharedFiles.list() : "[]"; }
+    /** The page has the shared files (or the customer cancelled). */
+    @JavascriptInterface public void clearShared() { if (customer()) SharedFiles.clear(); }
+
     // ---- DF Rider ----
     /** The rider page: true while on duty or carrying an order. */
     @JavascriptInterface public void setRiderTracking(boolean on) {
@@ -30,9 +43,9 @@ final class Bridge {
     }
 
     /** The rider page after sign-in: alerts for new delivery offers on this phone. */
-    @JavascriptInterface public void enablePush() { if (!shop()) Push.register(a); }
+    @JavascriptInterface public void enablePush() { if ("rider".equals(BuildConfig.FLAVOR)) Push.register(a); }
     /** The rider page before sign-out. */
-    @JavascriptInterface public void disablePush() { if (!shop()) Push.unregister(a); }
+    @JavascriptInterface public void disablePush() { if ("rider".equals(BuildConfig.FLAVOR)) Push.unregister(a); }
 
     // ---- DF Shop ----
     /** The portal hands over its sign-in headers so phone printing can work with the app closed. */

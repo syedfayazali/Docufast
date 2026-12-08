@@ -9,22 +9,29 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Message;
+import android.provider.MediaStore;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.window.OnBackInvokedDispatcher;
+import androidx.core.content.FileProvider;
+import java.io.File;
 
-/** The app's one screen: the DocuFast rider page or shop portal, full-screen, plus the native bridge. */
+/** The app's one screen: the DocuFast customer site, rider page or shop portal, full-screen, plus the native bridge. */
 public class MainActivity extends Activity {
     static volatile boolean visible;
     static final String EXTRA_RELOAD = "reload";   // signed out by the app lock: start from the sign-in page
@@ -32,16 +39,21 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1, REQ_LOCATION = 2, REQ_NOTIFY = 3;
 
     WebView web;   // GoogleAuth posts its result once the page is loaded
+    private FrameLayout root;
+    private WebView popup;            // a payment window opened by the page (bank / card checks)
     private ValueCallback<Uri[]> fileCallback;
+    private Uri cameraUri;            // where the camera app saves a photo for printing
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigin;
     private boolean riderWaitingForPermission;
+
+    static boolean customer() { return "customer".equals(BuildConfig.FLAVOR); }
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Notifs.ensure(this);
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(NAVY);
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -54,15 +66,29 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);       // order sounds
         s.setGeolocationEnabled(true);
         s.setAllowFileAccess(false);
+        s.setSupportMultipleWindows(true);                  // payment windows (bank / card checks)
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setUserAgentString(s.getUserAgentString() + " DocuFastApp/" + BuildConfig.VERSION_NAME + " (" + BuildConfig.FLAVOR + ")");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.addJavascriptInterface(new Bridge(this), "DFNative");
 
         web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return openOutside(r.getUrl()); }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (!r.isForMainFrame() && isWeb(r.getUrl())) return false;   // frames inside our pages (print page, payment)
+                return openOutside(r.getUrl());
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return local(r.getUrl()); }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) showOffline(); }
         });
+        // the customer site's service worker also asks for the shared files: answer those too
+        if (customer()) {
+            try {
+                ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+                    @Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest r) { return local(r.getUrl()); }
+                });
+            } catch (Exception ignored) { }
+        }
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
                 if (hasLocation()) { cb.invoke(origin, true, false); return; }
@@ -72,8 +98,29 @@ public class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
-                try { startActivityForResult(p.createIntent(), REQ_FILE); return true; }
+                cameraUri = null;
+                Intent pick = p.createIntent();
+                if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                Intent cam = takesImages(p.getAcceptTypes()) ? cameraIntent() : null;
+                Intent go = pick;
+                if (cam != null && p.isCaptureEnabled()) go = cam;                 // "Take a photo of a document"
+                else if (cam != null) {                                            // gallery / files, plus the camera
+                    go = Intent.createChooser(pick, null);
+                    go.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { cam });
+                }
+                try { startActivityForResult(go, REQ_FILE); return true; }
                 catch (ActivityNotFoundException e) { fileCallback = null; return false; }
+            }
+            // window.open from the page: a payment window stays in the app; a plain link opens in the browser
+            @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean userGesture, Message msg) {
+                WebView.HitTestResult h = v.getHitTestResult();
+                if (userGesture && h != null && h.getType() == WebView.HitTestResult.SRC_ANCHOR_TYPE && h.getExtra() != null) {
+                    Uri u = Uri.parse(h.getExtra());
+                    if (!openOutside(u)) v.loadUrl(u.toString());
+                    return false;
+                }
+                openPopup(msg);
+                return true;
             }
         });
         web.setDownloadListener((url, ua, disposition, mime, length) -> openExternal(Uri.parse(url)));
@@ -83,7 +130,7 @@ public class MainActivity extends Activity {
         }
         if (saved != null) web.restoreState(saved); else web.loadUrl(BuildConfig.START_URL);
         acceptFrom(getIntent());
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (!customer() && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
         }
     }
@@ -105,13 +152,33 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Our own sites (and the payment gateway's pages, which ours open) stay in the app. */
+    static boolean isWeb(Uri u) {
+        String scheme = String.valueOf(u.getScheme());
+        return "https".equals(scheme) || "http".equals(scheme);
+    }
+    static boolean ours(Uri u) {
+        if (!"https".equals(u.getScheme())) return false;
+        String host = String.valueOf(u.getHost());
+        if (host.equals("docufastindia.com") || host.endsWith(".docufastindia.com")) return true;
+        if (BuildConfig.WEB.equals("https://" + host)) return true;                          // the customer site
+        return customer() && (host.equals("api.razorpay.com") || host.equals("checkout.razorpay.com"));
+    }
+
     /** Our own pages stay in the app; phone calls, UPI, maps, WhatsApp and other sites open outside. */
     private boolean openOutside(Uri u) {
-        String scheme = String.valueOf(u.getScheme()), host = String.valueOf(u.getHost());
-        if (("https".equals(scheme) || "http".equals(scheme)) && (host.equals("docufastindia.com") || host.endsWith(".docufastindia.com"))) return false;
+        if (ours(u)) return false;
+        return openScheme(u);
+    }
+    /** intent:, upi:, tel:, whatsapp:, other websites... -> the app that handles them. Always true. */
+    boolean openScheme(Uri u) {
+        String scheme = String.valueOf(u.getScheme());
         if ("intent".equals(scheme)) {
             try {
                 Intent i = Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME);
+                i.addCategory(Intent.CATEGORY_BROWSABLE);   // a page may only open what a browser could
+                i.setComponent(null);
+                i.setSelector(null);
                 try { startActivity(i); } catch (ActivityNotFoundException e) {
                     String fallback = i.getStringExtra("browser_fallback_url");
                     if (fallback != null) openExternal(Uri.parse(fallback));
@@ -122,6 +189,67 @@ public class MainActivity extends Activity {
         openExternal(u);
         return true;
     }
+    /** Answers the app's own local addresses (shared files) without the internet. */
+    private WebResourceResponse local(Uri u) { return customer() ? SharedFiles.serve(this, u) : null; }
+
+    /** A window the page opened for a payment step (bank page, card check). Closes itself or with Back. */
+    private void openPopup(Message msg) {
+        closePopup();
+        popup = new WebView(this);
+        WebSettings s = popup.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setUserAgentString(web.getSettings().getUserAgentString());
+        CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true);
+        popup.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return !isWeb(r.getUrl()) && openScheme(r.getUrl());   // bank pages stay here; UPI apps open outside
+            }
+        });
+        popup.setWebChromeClient(new WebChromeClient() {
+            @Override public void onCloseWindow(WebView w) { closePopup(); }
+        });
+        root.addView(popup, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ((WebView.WebViewTransport) msg.obj).setWebView(popup);
+        msg.sendToTarget();
+    }
+    private void closePopup() {
+        if (popup == null) return;
+        root.removeView(popup);
+        popup.destroy();
+        popup = null;
+    }
+
+    // Can the page take photos? (accept is empty, any type, an image type or lists .jpg/.png)
+    private static boolean takesImages(String[] accept) {
+        if (accept == null || accept.length == 0) return true;
+        for (String a : accept) {
+            if (a == null) continue;
+            for (String t : a.split(",")) {
+                t = t.trim().toLowerCase();
+                if (t.isEmpty() || t.equals("*/*") || t.startsWith("image/") || t.equals(".jpg") || t.equals(".jpeg") || t.equals(".png")) return true;
+            }
+        }
+        return false;
+    }
+    /** The phone's camera app, saving into the app's own cache (shared only with the camera). */
+    private Intent cameraIntent() {
+        try {
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            if (i.resolveActivity(getPackageManager()) == null) return null;
+            File dir = new File(getCacheDir(), "camera");
+            if (!dir.exists() && !dir.mkdirs()) return null;
+            File[] old = dir.listFiles();                      // photos from earlier orders are no longer needed
+            if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 86_400_000L) f.delete();
+            File f = new File(dir, "photo-" + System.currentTimeMillis() + ".jpg");
+            cameraUri = FileProvider.getUriForFile(this, getPackageName() + ".files", f);
+            i.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            return i;
+        } catch (Exception e) { return null; }
+    }
+
     void openExternal(Uri u) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
     }
@@ -133,7 +261,10 @@ public class MainActivity extends Activity {
         web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
     }
 
-    private void goBack() { if (web.canGoBack()) web.goBack(); else finish(); }
+    private void goBack() {
+        if (popup != null) { if (popup.canGoBack()) popup.goBack(); else closePopup(); return; }
+        if (web.canGoBack()) web.goBack(); else finish();
+    }
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() { goBack(); }   // Android 12 and older
 
@@ -162,8 +293,18 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
         if (req == REQ_FILE && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            Uri[] picked = null;
+            if (result == RESULT_OK) {
+                if (data != null && data.getClipData() != null) {             // several files
+                    int n = data.getClipData().getItemCount();
+                    picked = new Uri[n];
+                    for (int k = 0; k < n; k++) picked[k] = data.getClipData().getItemAt(k).getUri();
+                } else if (data != null && data.getData() != null) picked = new Uri[] { data.getData() };
+                else if (cameraUri != null) picked = new Uri[] { cameraUri };  // the photo the camera just took
+            }
+            fileCallback.onReceiveValue(picked);
             fileCallback = null;
+            cameraUri = null;
         }
     }
 
@@ -193,6 +334,18 @@ public class MainActivity extends Activity {
     /** DF Rider: "Accept" on a ringing offer: stop the ring, take the delivery, tell the page. */
     private void acceptFrom(Intent i) {
         if (GoogleAuth.fromBrowser(this, i)) return;
+        if (customer() && SupaAuth.fromBrowser(this, i)) return;
+        if (customer() && i != null && (Intent.ACTION_SEND.equals(i.getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(i.getAction()))) {
+            int n = SharedFiles.take(this, i);
+            setIntent(new Intent(this, MainActivity.class));     // handled: not again after a screen rotation
+            web.loadUrl(BuildConfig.WEB + (n > 0 ? "/print/share?native=1" : "/print/share?none=1"));
+            return;
+        }
+        if (customer() && i != null && Intent.ACTION_VIEW.equals(i.getAction()) && i.getData() != null && ours(i.getData())) {
+            web.loadUrl(i.getData().toString());                  // a DocuFast link opened from WhatsApp, SMS...
+            setIntent(new Intent(this, MainActivity.class));
+            return;
+        }
         String id = i == null ? null : i.getStringExtra(OfferAlert.EXTRA_ACCEPT);
         if (id == null) return;
         String code = i.getStringExtra(OfferAlert.EXTRA_CODE);
@@ -219,8 +372,13 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    @Override protected void onResume() { super.onResume(); visible = true; web.onResume(); GoogleAuth.resumed(this); }
+    @Override protected void onResume() {
+        super.onResume(); visible = true; web.onResume();
+        GoogleAuth.resumed(this);
+        if (customer()) SupaAuth.resumed(this);
+        Updates.check(this);
+    }
     @Override protected void onPause() { visible = false; CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { closePopup(); web.destroy(); super.onDestroy(); }
 }

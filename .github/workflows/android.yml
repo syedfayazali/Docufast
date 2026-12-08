@@ -1,4 +1,4 @@
-# Builds the two Android apps (DF Rider and DF Shop) on GitHub's computers.
+# Builds the three Android apps (DocuFast, DF Rider and DF Shop) on GitHub's computers.
 # Phone download (no sign-in): https://github.com/syedfayazali/Docufast/releases/tag/android-test
 # Also in the run's "Artifacts" box: Actions tab > latest "Android apps" run.
 # These are test builds (debug signed): install them straight on a phone.
@@ -26,13 +26,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build both apps
-        run: chmod +x gradlew && ./gradlew --no-daemon assembleRiderDebug assembleShopDebug
+      - name: Build the apps
+        run: chmod +x gradlew && ./gradlew --no-daemon assembleCustomerDebug assembleRiderDebug assembleShopDebug
       - name: Name the files
         run: |
           mkdir -p out
           cp app/build/outputs/apk/rider/debug/*.apk out/DF-Rider.apk
           cp app/build/outputs/apk/shop/debug/*.apk out/DF-Shop.apk
+          cp app/build/outputs/apk/customer/debug/*.apk out/DocuFast.apk
       - uses: actions/upload-artifact@v4
         with:
           name: DF-Android-apps
@@ -41,5 +42,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view android-test >/dev/null 2>&1 || gh release create android-test --prerelease --title "DF Rider & DF Shop test apps" --notes "Latest test builds. Download on the phone and install."
-          gh release upload android-test out/DF-Rider.apk out/DF-Shop.apk --clobber
+          gh release view android-test >/dev/null 2>&1 || gh release create android-test --prerelease --title "DocuFast, DF Rider & DF Shop test apps" --notes "Latest test builds. Download on the phone and install."
+          gh release upload android-test out/DF-Rider.apk out/DF-Shop.apk out/DocuFast.apk --clobber

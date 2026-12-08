@@ -2,9 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
-// One project, two Play Store apps. In Android Studio pick the app under
-// Build > Select Build Variant: riderRelease or shopRelease.
-def SITE = "https://print.docufastindia.com"
+// One project, three Play Store apps. In Android Studio pick the app under
+// Build > Select Build Variant: customerRelease, riderRelease or shopRelease.
+def SITE = "https://print.docufastindia.com"          // print system (DF Shop, DF Rider)
+def CUSTOMER_SITE = "https://docufast-app.vercel.app" // customer app (the payment gateway knows this address)
 
 android {
     namespace 'com.docufast.apps'
@@ -16,10 +17,22 @@ android {
         versionCode 3      // +1 for every new upload to Play (each app counts separately)
         versionName "1.2"
         buildConfigField "String", "SITE", "\"${SITE}\""
+        buildConfigField "String", "WEB", "\"${SITE}\""     // the site this app shows
     }
 
     flavorDimensions = ["app"]
     productFlavors {
+        customer {
+            dimension "app"
+            applicationId "in.docufast.help"         // the DocuFast app on Play; can never change
+            versionCode 5                            // the old Chrome-based app was 1-4
+            versionName "2.0"
+            buildConfigField "String", "WEB", "\"${CUSTOMER_SITE}\""
+            buildConfigField "String", "START_URL", "\"${CUSTOMER_SITE}/home\""
+            buildConfigField "String", "AUTH_SCHEME", '"dfhelp"'
+            manifestPlaceholders = [authScheme: "dfhelp"]
+            buildConfigField "String", "FIREBASE_APP_ID", '""'   // push comes in the next step
+        }
         rider {
             dimension "app"
             applicationId "in.docufast.rider"        // can never change after publishing
@@ -68,4 +81,8 @@ dependencies {
     implementation 'com.google.firebase:firebase-messaging:24.1.0'
     // DF Shop lock: fingerprint (with the MPIN as the fallback)
     implementation 'androidx.biometric:biometric:1.1.0'
+    // camera photos for printing are shared with the camera app through a FileProvider
+    implementation 'androidx.core:core:1.13.1'
+    // "Update available" in all three apps (Google Play in-app updates)
+    implementation 'com.google.android.play:app-update:2.1.0'
 }

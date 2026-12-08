@@ -53,7 +53,7 @@ final class Push {
 
     /** Sends the token with the current sign-in (shop headers or the rider's cookie). */
     static void send(Context c, String token) {
-        if (token == null || token.isEmpty()) return;
+        if (token == null || token.isEmpty() || "customer".equals(BuildConfig.FLAVOR)) return;   // DocuFast app: next step
         Store.put(c, TOKEN, token);
         try {
             String app = "android-" + BuildConfig.FLAVOR + " " + BuildConfig.VERSION_NAME;
