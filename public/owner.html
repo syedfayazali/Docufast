@@ -62,6 +62,7 @@
       <div class="side-h">Growth</div>
       <button data-pane="leads"><i class="ic" data-ic="handshake"></i> Leads <b id="leadBadge" class="lead-badge" style="display:none;"></b></button>
       <button data-pane="services"><i class="ic" data-ic="tag"></i> Services &amp; offers</button>
+      <button data-pane="notify"><i class="ic" data-ic="bell"></i> Notifications</button>
     </nav>
     <main class="main" id="mainPane">
 
@@ -174,6 +175,36 @@
       <div id="couponList" class="grid-cards"></div>
     </section>
 
+
+    <section class="pane" data-pane="notify">
+      <div class="ph"><div><h1>Notifications</h1><p>Offer and news notifications to customers with the DocuFast app, like Zomato's. They arrive under "Offers &amp; news", which customers can mute without losing order updates.</p></div></div>
+      <div class="nt-wrap">
+        <div class="nt-form card-box">
+          <div class="msg" id="ntSetup" style="display:none;"></div>
+          <div class="form-field"><label for="ntTitle">Title <span class="nt-count" id="ntTitleN">0/65</span></label><input id="ntTitle" maxlength="65" placeholder="e.g. Colour prints at ₹5 today"></div>
+          <div class="form-field"><label for="ntBody">Message <span class="nt-count" id="ntBodyN">0/240</span></label><textarea id="ntBody" maxlength="240" rows="3" placeholder="e.g. Print your photos and certificates in colour for just ₹5 a page. Today only."></textarea></div>
+          <div class="form-field"><label for="ntImg">Picture (optional, JPG/PNG/WebP, under 1 MB, wide works best)</label><input id="ntImg" type="file" accept="image/jpeg,image/png,image/webp"></div>
+          <div class="form-field"><label for="ntUrl">Opens when tapped</label>
+            <select id="ntUrl"><option value="/home">Home</option><option value="/print">Print page</option><option value="/services">Services</option><option value="/orders?type=print">My orders</option><option value="custom">Another page…</option></select>
+            <input id="ntUrlCustom" style="display:none;margin-top:8px;" placeholder="/page-in-the-app"></div>
+          <div class="form-field"><label for="ntAud">Send to</label><select id="ntAud"></select></div>
+          <div class="form-field"><label>When</label>
+            <div class="nt-when"><label class="chk"><input type="radio" name="ntWhen" value="now" checked> Now</label>
+            <label class="chk"><input type="radio" name="ntWhen" value="later"> Later</label>
+            <input id="ntAt" type="datetime-local" style="display:none;"></div></div>
+          <div class="msg" id="ntMsg"></div>
+          <button class="btn-primary" id="ntSend" onclick="sendNotification()">Send notification</button>
+          <p class="nt-tip">Tips: 2–3 offers a week at most, nothing late at night, and keep it true. Too many and people uninstall.</p>
+        </div>
+        <div class="nt-preview">
+          <div class="nt-ph-label">Preview on a phone</div>
+          <div class="nt-card"><div class="nt-app"><img src="/brand-icon.png" alt=""> DocuFast · now</div>
+            <b id="pvTitle">Title</b><span id="pvBody">Your message appears here.</span><img id="pvImg" alt="" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="sec-h"><div><h2>Sent and scheduled</h2><span>Scheduled ones go out within about a minute of their time.</span></div></div>
+      <div id="ntList" class="grid-cards"></div>
+    </section>
     </main>
   </div>
 </div>
@@ -1277,8 +1308,89 @@ async function submitShop() {
   document.getElementById('newApiKey').textContent = data.shop.api_key;
 }
 
+// ---- Offer & news notifications to app customers ----
+let ntData = null;
+async function loadNotify() {
+  try {
+    const r = await fetch('/api/owner/campaigns'); if (!r.ok) return;
+    ntData = await r.json();
+    const sel = document.getElementById('ntAud'), keep = sel.value;
+    sel.innerHTML = Object.entries(ntData.audiences).map(([k, v]) => `<option value="${k}">${escHtml(v)} · ${ntData.counts[k] || 0} phone${ntData.counts[k] === 1 ? '' : 's'}</option>`).join('');
+    if (keep) sel.value = keep;
+    const setup = document.getElementById('ntSetup');
+    setup.style.display = ntData.configured ? 'none' : 'block';
+    setup.textContent = ntData.configured ? '' : 'Push is not set up on the server yet, so nothing can be sent.';
+    const when = d => new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const label = { scheduled: 'Scheduled', sending: 'Sending…', sent: 'Sent', cancelled: 'Cancelled', failed: 'Not sent' };
+    document.getElementById('ntList').innerHTML = ntData.campaigns.length ? ntData.campaigns.map(c => `
+      <div class="nt-item"><div class="nt-top"><span class="tag ${c.status === 'sent' ? 'ok' : c.status === 'failed' ? 'bad' : ''}">${label[c.status] || c.status}</span>
+        <span class="nt-time">${c.status === 'sent' ? when(c.sent_at) : when(c.send_at)}</span></div>
+        <b>${escHtml(c.title)}</b><p>${escHtml(c.body)}</p>
+        ${c.has_image ? `<img src="/api/push-image/${c.id}" alt="">` : ''}
+        <div class="nt-meta">${escHtml(ntData.audiences[c.audience] || c.audience)}${c.status === 'sent' ? ` · delivered to ${c.sent} of ${c.phones} phone${c.phones === 1 ? '' : 's'}` : ''}</div>
+        ${c.status === 'scheduled' ? `<button class="link-btn" onclick="cancelNotification(${c.id})">Cancel</button>` : ''}</div>`).join('')
+      : '<div class="empty">No notifications yet.</div>';
+  } catch { /* optional section */ }
+}
+function ntPreview() {
+  const t = document.getElementById('ntTitle').value, b = document.getElementById('ntBody').value;
+  document.getElementById('pvTitle').textContent = t || 'Title';
+  document.getElementById('pvBody').textContent = b || 'Your message appears here.';
+  document.getElementById('ntTitleN').textContent = t.length + '/65';
+  document.getElementById('ntBodyN').textContent = b.length + '/240';
+}
+['ntTitle', 'ntBody'].forEach(id => document.getElementById(id).addEventListener('input', ntPreview));
+document.getElementById('ntUrl').addEventListener('change', e => { document.getElementById('ntUrlCustom').style.display = e.target.value === 'custom' ? 'block' : 'none'; });
+document.querySelectorAll('input[name="ntWhen"]').forEach(r => r.addEventListener('change', () => {
+  document.getElementById('ntAt').style.display = document.querySelector('input[name="ntWhen"]:checked').value === 'later' ? 'block' : 'none';
+}));
+document.getElementById('ntImg').addEventListener('change', e => {
+  const f = e.target.files[0], im = document.getElementById('pvImg');
+  if (!f) { im.style.display = 'none'; return; }
+  im.src = URL.createObjectURL(f); im.style.display = 'block';
+});
+async function sendNotification() {
+  const msg = document.getElementById('ntMsg'), btn = document.getElementById('ntSend');
+  const title = document.getElementById('ntTitle').value.trim(), body = document.getElementById('ntBody').value.trim();
+  msg.className = 'msg'; msg.textContent = '';
+  if (!title || !body) { msg.textContent = 'Write a title and a message.'; return; }
+  const later = document.querySelector('input[name="ntWhen"]:checked').value === 'later';
+  const at = document.getElementById('ntAt').value;
+  if (later && !at) { msg.textContent = 'Pick the date and time to send it.'; return; }
+  let url = document.getElementById('ntUrl').value;
+  if (url === 'custom') url = document.getElementById('ntUrlCustom').value.trim();
+  const aud = document.getElementById('ntAud');
+  const count = (ntData && ntData.counts[aud.value]) || 0;
+  if (!later && !confirm(`Send "${title}" now to ${count} phone${count === 1 ? '' : 's'}? This can't be undone.`)) return;
+  const payload = { title, body, url, audience: aud.value, sendAt: later ? new Date(at).toISOString() : null };
+  const f = document.getElementById('ntImg').files[0];
+  if (f) {
+    if (f.size > 1024 * 1024) { msg.textContent = 'The picture must be under 1 MB.'; return; }
+    payload.image = await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(String(rd.result).split(',')[1]); rd.readAsDataURL(f); });
+    payload.imageType = f.type;
+  }
+  btn.disabled = true; btn.textContent = later ? 'Scheduling…' : 'Sending…';
+  try {
+    const r = await fetch('/api/owner/campaigns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const d = await r.json();
+    if (!r.ok) { msg.textContent = d.error || 'Could not send.'; return; }
+    msg.className = 'msg ok'; msg.textContent = later ? 'Scheduled.' : `Sent to ${d.sent} phone${d.sent === 1 ? '' : 's'}.`;
+    ['ntTitle', 'ntBody', 'ntImg', 'ntAt'].forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('pvImg').style.display = 'none'; ntPreview();
+    loadNotify();
+  } catch { msg.textContent = 'Could not send. Check your internet.'; }
+  finally { btn.disabled = false; btn.textContent = 'Send notification'; }
+}
+async function cancelNotification(id) {
+  if (!confirm('Cancel this scheduled notification?')) return;
+  const r = await fetch('/api/owner/campaigns', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  if (!r.ok) { const d = await r.json().catch(() => ({})); alert(d.error || 'Could not cancel.'); }
+  loadNotify();
+}
+
 // Section tabs: the page itself never scrolls; each section scrolls inside its own panel.
 function showPane(name) {
+  if (name === 'notify') loadNotify();
   document.querySelectorAll('#sideNav button').forEach(b => b.classList.toggle('on', b.dataset.pane === name));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === name));
   const m = document.getElementById('mainPane'); if (m) m.scrollTop = 0;

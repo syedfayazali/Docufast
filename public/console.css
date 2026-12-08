@@ -325,3 +325,28 @@ td.empty{padding:28px 16px;}
   .owner-band img.logo{height:34px;}
 }
 .tbl td:first-child{min-width:210px;}
+
+/* Owner: offer & news notifications */
+.nt-wrap{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;}
+.nt-form{flex:999 1 420px;min-width:0;background:#fff;border:1px solid var(--rule);border-radius:var(--radius);padding:18px;}
+.nt-form textarea{width:100%;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;font:inherit;font-size:14px;resize:vertical;box-sizing:border-box;}
+.nt-form input[type=file]{width:100%;font-size:13px;}
+.nt-count{float:right;font-weight:500;color:var(--slate);}
+.nt-when{display:flex;flex-wrap:wrap;gap:14px;align-items:center;}
+.nt-when input[type=datetime-local]{padding:8px 10px;border:1px solid var(--rule);border-radius:10px;font-size:14px;}
+.nt-tip{margin:12px 0 0;font-size:12px;color:var(--slate);line-height:1.5;}
+.nt-preview{flex:1 1 280px;min-width:0;}
+.nt-ph-label{font-size:12px;font-weight:600;color:var(--slate);margin-bottom:8px;}
+.nt-card{background:#fff;border:1px solid var(--rule);border-radius:16px;padding:12px 14px;box-shadow:0 6px 18px rgba(11,37,89,.08);display:flex;flex-direction:column;gap:4px;}
+.nt-app{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--slate);}
+.nt-app img{width:16px;height:16px;border-radius:4px;}
+.nt-card b{font-size:14px;color:var(--navy-deep);overflow-wrap:anywhere;}
+.nt-card span{font-size:13px;color:#33425E;line-height:1.45;overflow-wrap:anywhere;}
+.nt-card img#pvImg,.nt-item img{width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-top:6px;}
+.nt-item{background:#fff;border:1px solid var(--rule);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:6px;}
+.nt-item p{margin:0;font-size:13px;color:#33425E;line-height:1.45;}
+.nt-top{display:flex;justify-content:space-between;align-items:center;}
+.nt-time,.nt-meta{font-size:12px;color:var(--slate);}
+.msg.ok{color:var(--ok);}
+.nt-when label.chk{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:500;color:var(--navy-deep);cursor:pointer;}
+.nt-when input[type=radio]{width:auto;margin:0;padding:0;}

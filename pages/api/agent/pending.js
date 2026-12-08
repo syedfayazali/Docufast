@@ -10,6 +10,8 @@ import { privateEnabled, signFileLink } from '@/lib/privateBlob';
 import { requestOrigin } from '@/lib/baseUrl';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
+import { dispatchDue } from '@/lib/notify/campaigns';
+import { waitUntil } from '@vercel/functions';
 
 // Per-shop throttle for the Razorpay reconcile below (best effort — resets
 // on cold start, which only means one extra check).
@@ -52,6 +54,8 @@ async function purgePrinted(shopId) {
 }
 
 async function handler(req, res) {
+  // scheduled offer notifications go out while any shop is online (finished after the reply is sent)
+  try { waitUntil(dispatchDue().catch(() => 0)); } catch { /* not on Vercel */ }
 
   const agentKey = req.headers['x-agent-key'];
   const printerId = req.headers['x-printer-id'] || null;

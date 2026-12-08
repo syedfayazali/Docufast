@@ -8,11 +8,13 @@ import { rateLimit } from '@/lib/core/rateLimit';
 import { sendAlert } from '@/lib/mail';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
+import { dispatchDue } from '@/lib/notify/campaigns';
 
 async function handler(req, res) {
   const secret = settings.cronSecret();
   const given = (req.headers.authorization || '').replace(/^Bearer /, '') || String(req.query.key || '');
   if (!secret || given !== secret) return res.status(401).json({ error: 'Unauthorized' });
+  await dispatchDue({ force: true }).catch(() => 0);   // scheduled offer notifications, if no shop was online
   if (!settings.alertEmail()) return res.status(200).json({ ok: true, skipped: 'ALERT_EMAIL is not set' });
   try {
     const { rows } = await dbQuery(`

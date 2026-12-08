@@ -9,7 +9,7 @@ import com.google.firebase.messaging.RemoteMessage;
  */
 public class PushService extends FirebaseMessagingService {
     @Override public void onNewToken(String token) {
-        // Google changed this phone's token: tell our server (needs a signed-in shop / rider)
+        // Google changed this phone's token: tell our server (needs a signed-in shop / rider / customer)
         new Thread(() -> Push.send(getApplicationContext(), token)).start();
     }
 
@@ -24,10 +24,18 @@ public class PushService extends FirebaseMessagingService {
         RemoteMessage.Notification n = m.getNotification();
         if (n == null) return;
         String ch = d.get("channel");
-        if (ch == null || !(ch.equals(Notifs.ORDERS) || ch.equals(Notifs.OFFERS) || ch.equals(Notifs.PROBLEMS) || ch.equals(Notifs.DONE) || ch.equals(Notifs.ATTENTION))) ch = Notifs.ORDERS;
+        if (MainActivity.customer()) {
+            if (!Notifs.PROMOS.equals(ch)) ch = Notifs.UPDATES;
+        } else if (ch == null || !(ch.equals(Notifs.ORDERS) || ch.equals(Notifs.OFFERS) || ch.equals(Notifs.PROBLEMS) || ch.equals(Notifs.DONE) || ch.equals(Notifs.ATTENTION))) ch = Notifs.ORDERS;
         String tag = n.getTag();
         Notifs.ensure(this);
+        // offer pictures: only from our own server, and small
+        android.graphics.Bitmap pic = null;
+        String img = d.get("image");
+        if (img != null && img.startsWith(BuildConfig.SITE + "/api/push-image/")) {
+            try (java.io.InputStream in = new java.net.URL(img).openStream()) { pic = android.graphics.BitmapFactory.decodeStream(in); } catch (Exception ignored) { }
+        }
         Notifs.alert(this, ch, 5000 + ((tag != null ? tag : String.valueOf(System.currentTimeMillis())).hashCode() & 0xFFFF),
-                n.getTitle() != null ? n.getTitle() : "DocuFast", n.getBody() != null ? n.getBody() : "");
+                n.getTitle() != null ? n.getTitle() : "DocuFast", n.getBody() != null ? n.getBody() : "", d.get("url"), pic);
     }
 }

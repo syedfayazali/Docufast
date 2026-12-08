@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private boolean riderWaitingForPermission;
 
     static boolean customer() { return "customer".equals(BuildConfig.FLAVOR); }
+    static final String EXTRA_URL = "df_open_url";
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -130,7 +131,15 @@ public class MainActivity extends Activity {
         }
         if (saved != null) web.restoreState(saved); else web.loadUrl(BuildConfig.START_URL);
         acceptFrom(getIntent());
-        if (!customer() && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (!customer()) askNotifications();
+        else Notifs.ensure(this);   // DocuFast app: asks when the customer signs in (Bridge.customerPush)
+    }
+
+    /** Android 13+: ask once for notifications (order updates; in DF Shop / DF Rider their alerts). */
+    void askNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && !"1".equals(Store.get(this, "asked_notify"))) {
+            Store.put(this, "asked_notify", "1");
             requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
         }
     }
@@ -333,6 +342,14 @@ public class MainActivity extends Activity {
 
     /** DF Rider: "Accept" on a ringing offer: stop the ring, take the delivery, tell the page. */
     private void acceptFrom(Intent i) {
+        // a tapped notification: open its page (only pages of our own site)
+        String page = i == null ? null : i.getStringExtra(EXTRA_URL);
+        if (page == null && i != null && i.getExtras() != null && i.getExtras().containsKey("google.message_id")) page = i.getStringExtra("url");
+        if (page != null && page.startsWith("/") && !page.startsWith("//") && !page.contains("\\")) {
+            i.removeExtra(EXTRA_URL); i.removeExtra("url");
+            web.loadUrl(BuildConfig.WEB + page);
+            return;
+        }
         if (GoogleAuth.fromBrowser(this, i)) return;
         if (customer() && SupaAuth.fromBrowser(this, i)) return;
         if (customer() && i != null && (Intent.ACTION_SEND.equals(i.getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(i.getAction()))) {

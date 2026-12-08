@@ -44,6 +44,14 @@ final class Bridge {
 
     /** The rider page after sign-in: alerts for new delivery offers on this phone. */
     @JavascriptInterface public void enablePush() { if ("rider".equals(BuildConfig.FLAVOR)) Push.register(a); }
+    /** DocuFast app: the signed-in customer's notifications (ref = their private print reference). */
+    @JavascriptInterface public void customerPush(String ref) {
+        if (!customer()) return;
+        a.runOnUiThread(a::askNotifications);
+        Push.registerCustomer(a, ref);
+    }
+    /** DocuFast app: signing out, so this phone stops getting that customer's notifications. */
+    @JavascriptInterface public void customerPushOff() { if (customer()) Push.unregister(a); }
     /** The rider page before sign-out. */
     @JavascriptInterface public void disablePush() { if ("rider".equals(BuildConfig.FLAVOR)) Push.unregister(a); }
 

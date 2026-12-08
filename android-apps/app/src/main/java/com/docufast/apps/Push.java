@@ -8,14 +8,22 @@ import org.json.JSONObject;
 
 /**
  * Push alerts (Firebase Cloud Messaging): new orders and printing problems in DF Shop, new
- * delivery offers in DF Rider, even with the app closed. The public Firebase client settings come
+ * delivery offers in DF Rider, order updates and offers in the DocuFast app, even with the app closed. The public Firebase client settings come
  * from our server (/api/push-config) and are kept on the phone, so nothing secret is in the app.
  * The phone's push token is sent to our server with the signed-in shop's / rider's own sign-in.
  */
 final class Push {
     private Push() {}
-    static final String CONFIG = "push_config", TOKEN = "push_token";
+    static final String CONFIG = "push_config", TOKEN = "push_token", REF = "print_ref";
     private static boolean shop() { return "shop".equals(BuildConfig.FLAVOR); }
+    private static boolean customer() { return "customer".equals(BuildConfig.FLAVOR); }
+
+    /** DocuFast app: a customer signed in (ref = their private print reference). */
+    static void registerCustomer(Context c, String ref) {
+        if (!customer() || ref == null || !ref.matches("[a-f0-9]{32,80}")) return;
+        Store.put(c, REF, ref);
+        register(c);
+    }
 
     /** Starts Firebase from the saved settings (called when the app or a push wakes it). */
     static synchronized boolean init(Context c) {
@@ -53,11 +61,14 @@ final class Push {
 
     /** Sends the token with the current sign-in (shop headers or the rider's cookie). */
     static void send(Context c, String token) {
-        if (token == null || token.isEmpty() || "customer".equals(BuildConfig.FLAVOR)) return;   // DocuFast app: next step
+        if (token == null || token.isEmpty()) return;
         Store.put(c, TOKEN, token);
         try {
             String app = "android-" + BuildConfig.FLAVOR + " " + BuildConfig.VERSION_NAME;
-            if (shop()) {
+            if (customer()) {   // DocuFast app: the signed-in customer's private print reference
+                String ref = Store.get(c, REF);
+                if (ref != null) Net.call("POST", "/api/customer-push", new JSONObject().put("ref", ref).put("token", token).put("app", app), null);
+            } else if (shop()) {
                 String auth = Store.get(c, Store.SHOP_AUTH);
                 if (auth == null) return;
                 Net.call("POST", "/api/admin/push-token", new JSONObject().put("token", token).put("app", app), new JSONObject(auth));
@@ -71,10 +82,12 @@ final class Push {
     static void unregister(Context ctx) {
         final Context c = ctx.getApplicationContext();
         final String token = Store.get(c, TOKEN), auth = Store.get(c, Store.SHOP_AUTH);
+        if (customer()) Store.put(c, REF, null);
         if (token == null) return;
         new Thread(() -> {
             try {
-                if (shop()) { if (auth != null) Net.call("DELETE", "/api/admin/push-token", new JSONObject().put("token", token), new JSONObject(auth)); }
+                if (customer()) Net.call("DELETE", "/api/customer-push", new JSONObject().put("token", token), null);
+                else if (shop()) { if (auth != null) Net.call("DELETE", "/api/admin/push-token", new JSONObject().put("token", token), new JSONObject(auth)); }
                 else Net.call("POST", "/api/rider", new JSONObject().put("action", "push").put("on", false).put("token", token), null);
             } catch (Exception ignored) { }
         }).start();

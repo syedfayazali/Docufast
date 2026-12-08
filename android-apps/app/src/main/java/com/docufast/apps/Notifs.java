@@ -14,11 +14,22 @@ final class Notifs {
     private Notifs() {}
     // "2" ids: Android never changes a channel's sound once made, so new sounds need new channels.
     static final String STATUS = "status", OFFERS = "offers2", ORDERS = "orders2", PROBLEMS = "problems2", DONE = "done", ATTENTION = "attention";
+    // DocuFast customer app: order updates, and offers & news (a separate channel customers can mute alone)
+    static final String UPDATES = "order_updates", PROMOS = "promos";
     private static final String[] OLD = { "offers", "orders", "problems" };
 
     static void ensure(Context c) {
         NotificationManager m = c.getSystemService(NotificationManager.class);
-        if (m == null || "customer".equals(BuildConfig.FLAVOR)) return;   // DocuFast app: its own alerts come with push (next step)
+        if (m == null) return;
+        if ("customer".equals(BuildConfig.FLAVOR)) {
+            NotificationChannel u = new NotificationChannel(UPDATES, "Order updates", NotificationManager.IMPORTANCE_HIGH);
+            u.setDescription("Printed, ready to collect, out for delivery, delivered");
+            m.createNotificationChannel(u);
+            NotificationChannel o = new NotificationChannel(PROMOS, "Offers & news", NotificationManager.IMPORTANCE_DEFAULT);
+            o.setDescription("Discounts and new services from DocuFast. Turn this off to stop offers but keep order updates.");
+            m.createNotificationChannel(o);
+            return;
+        }
         NotificationChannel s = new NotificationChannel(STATUS, "Running in the background", NotificationManager.IMPORTANCE_LOW);
         s.setDescription("Shown while the app shares location or prints orders");
         m.createNotificationChannel(s);
@@ -40,9 +51,12 @@ final class Notifs {
         return ch;
     }
 
-    static PendingIntent openApp(Context c) {
+    static PendingIntent openApp(Context c) { return openApp(c, null, 0); }
+    /** Opens the app; with a page (url, inside our own site) the app shows that page. */
+    static PendingIntent openApp(Context c, String url, int req) {
         Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        if (url != null && !url.isEmpty()) i.putExtra(MainActivity.EXTRA_URL, url);
+        return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     /** The small "running" notification a background service must show. */
@@ -58,18 +72,20 @@ final class Notifs {
                 .build();
     }
 
-    static void alert(Context c, String channel, int id, String title, String text) {
+    static void alert(Context c, String channel, int id, String title, String text) { alert(c, channel, id, title, text, null, null); }
+    static void alert(Context c, String channel, int id, String title, String text, String url, android.graphics.Bitmap picture) {
         NotificationManager m = c.getSystemService(NotificationManager.class);
         if (m == null) return;
-        m.notify(id, new Notification.Builder(c, channel)
+        Notification.Builder b = new Notification.Builder(c, channel)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setColor(MainActivity.NAVY)
                 .setContentTitle(title)
                 .setContentText(text)
-                .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setAutoCancel(true)
-                .setContentIntent(openApp(c))
-                .build());
+                .setContentIntent(openApp(c, url, id));
+        if (picture != null) b.setLargeIcon(picture).setStyle(new Notification.BigPictureStyle().bigPicture(picture).setSummaryText(text));
+        else b.setStyle(new Notification.BigTextStyle().bigText(text));
+        m.notify(id, b.build());
     }
     static void update(Context c, int id, Notification n) {
         NotificationManager m = c.getSystemService(NotificationManager.class);

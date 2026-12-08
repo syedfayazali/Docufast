@@ -25,13 +25,13 @@ android {
         customer {
             dimension "app"
             applicationId "in.docufast.help"         // the DocuFast app on Play; can never change
-            versionCode 5                            // the old Chrome-based app was 1-4
-            versionName "2.0"
+            versionCode 6                            // the old Chrome-based app was 1-4
+            versionName "2.1"
             buildConfigField "String", "WEB", "\"${CUSTOMER_SITE}\""
             buildConfigField "String", "START_URL", "\"${CUSTOMER_SITE}/home\""
             buildConfigField "String", "AUTH_SCHEME", '"dfhelp"'
             manifestPlaceholders = [authScheme: "dfhelp"]
-            buildConfigField "String", "FIREBASE_APP_ID", '""'   // push comes in the next step
+            buildConfigField "String", "FIREBASE_APP_ID", '"1:650640362139:android:e071c2247437328f53943e"'
         }
         rider {
             dimension "app"
