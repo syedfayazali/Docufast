@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(NAVY);
         web = new WebView(this);
+        if (customer()) web.setBackgroundColor(NAVY);   // no white flash between the phone's splash and ours
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         keepClearOfSystemBars(root);
