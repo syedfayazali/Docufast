@@ -1,0 +1,8 @@
+<en-US>
+What's new in DocuFast 2.1
+• DocuFast notifications: print ready, application status, appointments, payments and parcel updates now come from the app itself
+• Offers and news from DocuFast (you can turn them off in phone settings)
+• Tap a notification to open the right page
+• New look for saved addresses: add with your location, PIN fills city and state
+• Print password-protected PDFs with signature check
+</en-US>

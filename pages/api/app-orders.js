@@ -1,4 +1,5 @@
 import { listAppOrders, listAppLive } from '@/lib/orders/appOrders';
+import { offersFor } from '@/lib/notify/campaigns';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { api } from '@/lib/api';
 
@@ -16,6 +17,7 @@ async function handler(req, res) {
   if (!/^[A-Za-z0-9_-]{24,80}$/.test(ref)) return res.status(400).json({ error: 'Missing reference' });
   try {
     if ((req.body || {}).live) return res.status(200).json({ live: await listAppLive(ref) });   // home-screen live card
+    if ((req.body || {}).offers) return res.status(200).json({ offers: await offersFor(ref), base: 'https://print.docufastindia.com' });   // Notifications page
     return res.status(200).json({ orders: await listAppOrders(ref), base: 'https://print.docufastindia.com' });
   } catch (e) {
     console.error('app-orders failed:', e.message);
