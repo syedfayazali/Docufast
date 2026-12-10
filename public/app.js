@@ -149,7 +149,7 @@ loadConfig().then(cfg => {
   }
   applyAbilities(cfg.can);
   // Glossy photo paper: offered only when the shop has set a glossy price.
-  if (prices.glossy) document.getElementById('paperGroup').style.display = '';
+  if (prices.glossy && document.getElementById('paperGroup')) document.getElementById('paperGroup').style.display = '';
   batch.setGlossy && batch.setGlossy(!!prices.glossy);
   renderPriceLabels();
 });
@@ -160,7 +160,7 @@ function setPaper(p) {
   document.querySelectorAll('.cards[data-group="paper"] .ocard').forEach(o => o.classList.toggle('active', o.dataset.value === state.paper));
   const dbl = document.querySelector('.cards[data-group="duplex"] .ocard[data-value="double"]');
   const glossy = state.paper === 'glossy';
-  document.getElementById('paperNote').style.display = glossy ? '' : 'none';
+  const pn = document.getElementById('paperNote'); if (pn) pn.style.display = glossy ? '' : 'none';
   if (dbl && !dbl.classList.contains('nocap')) { dbl.classList.toggle('glossyoff', glossy); dbl.disabled = glossy; }
   if (glossy && state.duplex === 'double') { state.duplex = 'single'; document.querySelectorAll('.cards[data-group="duplex"] .ocard').forEach(o => o.classList.toggle('active', o.dataset.value === 'single')); }
   renderPriceLabels(); updatePrice();
@@ -202,7 +202,7 @@ function applyAbilities(c) {
 function renderPriceLabels() {
   document.getElementById('priceBw').textContent = rs(prices.bw) + ' per page';
   if (can.color) document.getElementById('priceColor').textContent = rs(prices.color) + ' per page';
-  if (prices.glossy) document.getElementById('priceGlossy').textContent = rs(prices.glossy) + ' per page · for photos';
+  if (prices.glossy && document.getElementById('priceGlossy')) document.getElementById('priceGlossy').textContent = rs(prices.glossy) + ' per page · for photos';
   const dbl = perPage(state.colorMode, true, 'plain');
   const single = perPage(state.colorMode, false, 'plain');
   if (can.duplex) document.getElementById('priceDouble').textContent = dbl === single ? 'Both sides of the sheet' : rs(dbl) + ' per page';

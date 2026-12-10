@@ -67,21 +67,55 @@ async function loadDashboard(viaSession) {
 // ---- Shop settings (this shop only) ----
 const $s = id => document.getElementById(id);
 const toR = p => (p === null || p === undefined ? '' : String(p / 100));
-const toP = id => { const v = $s(id).value.trim(); return v === '' ? null : Math.round(parseFloat(v) * 100); };
-async function setCall(body) {
-  const msg = $s('setMsg'); msg.style.color = '';
-  const res = await fetch('/api/admin/settings', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const d = await res.json().catch(() => ({}));
-  msg.style.color = res.ok ? '#2E6B4F' : '#C0412B';
-  msg.textContent = res.ok ? 'Saved.' : (d.error || 'Could not save.');
-  return res.ok;
+const toP = id => { const el = $s(id); const v = el ? el.value.trim() : ''; return v === '' ? null : Math.round(parseFloat(v) * 100); };
+const setV = (id, v) => { const el = $s(id); if (el) el.value = v; };   // safe if the page is an older copy without this box
+// ---- Save feedback, shown right where the owner tapped ----
+// Every Save button: "Saving…" while it works, then "✓ Saved" (or the reason it failed) right under
+// the button, plus a short message at the bottom of the screen. Before, several Save buttons shared one
+// message far down the page, so on a phone a save looked like nothing happened.
+function saveToast(text, ok) {
+  let t = document.getElementById('saveToast');
+  if (!t) { t = document.createElement('div'); t.id = 'saveToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = text; t.className = ok ? 'ok show' : 'err show';
+  clearTimeout(t._h); t._h = setTimeout(() => { t.className = t.className.replace(' show', ''); }, ok ? 2200 : 4500);
+}
+function saveNote(btn, text, ok) {
+  if (!btn) return;
+  const anchor = btn.closest('.row-wrap') || btn;
+  let n = anchor.nextElementSibling;
+  if (!n || !n.classList.contains('save-note')) { n = document.createElement('div'); n.className = 'save-note'; anchor.after(n); }
+  n.textContent = text; n.classList.toggle('err', !ok); n.classList.toggle('ok', ok);
+  if (!ok && btn.dataset.label && btn.textContent === '✓ Saved') btn.textContent = btn.dataset.label;
+  if (!ok) saveToast(text, false);
+}
+async function withSave(btn, work) {
+  if (btn && !btn.dataset.label) btn.dataset.label = btn.textContent;
+  const label = btn ? btn.dataset.label : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  let r;
+  try { r = await work(); } catch { r = { ok: false, text: 'No internet. Check the connection and try again.' }; }
+  if (btn) {
+    btn.disabled = false; btn.textContent = r.ok ? '✓ Saved' : label;
+    if (r.ok) setTimeout(() => { if (btn.textContent === '✓ Saved') btn.textContent = label; }, 2200);
+  }
+  saveNote(btn, r.text, r.ok); if (r.ok) saveToast(r.text, true);
+  return r;
+}
+async function setCall(body, btn, okText = 'Saved.') {
+  const r = await withSave(btn, async () => {
+    const res = await fetch('/api/admin/settings', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await res.json().catch(() => ({}));
+    return { ok: res.ok, d, text: res.ok ? okText : (d.error || 'Could not save. Please try again.') };
+  });
+  if (!btn) { const msg = $s('setMsg'); msg.style.color = r.ok ? '#2E6B4F' : '#C0412B'; msg.textContent = r.text; }
+  return r.ok ? (r.d || {}) : null;
 }
 async function loadSettings() {
   try {
     const res = await fetch('/api/admin/settings', { headers: authHeaders() }); if (!res.ok) return;
     const d = await res.json();
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
-    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); $s('sGlossy').value = toR(d.prices.glossy);
+    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy));
     $s('sRetention').value = d.retentionMinutes ?? '';
     if (d.counter) { $s('sCounterOn').checked = !!d.counter.on; $s('sCounterMax').value = toR(d.counter.max); $s('sCounterAuto').value = d.counter.auto ? toR(d.counter.auto) : '0'; }
     $s('sKey').dataset.k = d.agentKey || '';
@@ -91,7 +125,7 @@ async function loadSettings() {
 }
 // ---- What the printer can do (colour, double-sided) ----
 function showAbilities(a) {
-  if (!a) return;
+  if (!a || !$s('sCapColor')) return;
   const det = v => (v === true ? 'yes' : v === false ? 'no' : 'not checked yet');
   $s('sCapColor').value = a.choice.color; $s('sCapDuplex').value = a.choice.duplex;
   $s('sCapColor').options[0].textContent = `Auto (printer says: ${det(a.detected.color)})`;
@@ -100,20 +134,24 @@ function showAbilities(a) {
   $s('sCapDuplexNote').textContent = a.duplex ? 'Customers can choose double-sided.' : 'Customers see "one side only".';
   $s('sCapColorNote').style.color = a.color ? '' : '#9A3E0B'; $s('sCapDuplexNote').style.color = a.duplex ? '' : '#9A3E0B';
 }
-$s('saveCaps').onclick = async () => {
-  const res = await fetch('/api/admin/settings', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ abilities: { color: $s('sCapColor').value, duplex: $s('sCapDuplex').value } }) });
-  const d = await res.json().catch(() => ({}));
-  const m = $s('setMsg'); m.style.color = res.ok ? '' : '#C0412B'; m.textContent = res.ok ? 'Saved. Customers now see only what you can print.' : (d.error || 'Could not save.');
-  if (res.ok) showAbilities(d.abilities);
+if ($s('saveCaps')) $s('saveCaps').onclick = async () => {
+  const d = await setCall({ abilities: { color: $s('sCapColor').value, duplex: $s('sCapDuplex').value } }, $s('saveCaps'), 'Saved. Customers now see only what you can print.');
+  if (d) showAbilities(d.abilities);
 };
 $s('savePrices').onclick = () => {
   const prices = { bw: toP('sBw'), color: toP('sColor'), duplexBw: toP('sDuplexBw'), duplexColor: toP('sDuplexColor'), glossy: toP('sGlossy') };
-  if (prices.bw === null || prices.color === null || Number.isNaN(prices.bw) || Number.isNaN(prices.color)) { $s('setMsg').style.color = '#C0412B'; $s('setMsg').textContent = 'Black & white and colour prices are required.'; return; }
-  setCall({ prices });
+  const bad = Object.entries(prices).find(([, v]) => Number.isNaN(v));
+  if (prices.bw === null || prices.color === null) { saveNote($s('savePrices'), 'Black & white and colour prices are required.', false); return; }
+  if (bad) { saveNote($s('savePrices'), 'Type prices as numbers, for example 2 or 2.50.', false); return; }
+  setCall({ prices }, $s('savePrices'), 'Prices saved. Customers see the new prices now.').then(d => {
+    if (!d || !d.prices) return;
+    // Show exactly what was stored (rounded to paise).
+    $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
+    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy));
+  });
 };
 $s('showKey').onclick = () => { const k = $s('sKey'); const hidden = !k.value; k.value = hidden ? (k.dataset.k || '') : ''; $s('showKey').textContent = hidden ? 'Hide' : 'Show'; };
-$s('saveCounter').onclick = () => setCall({ counter: { on: $s('sCounterOn').checked, max: $s('sCounterMax').value.trim() || '200', auto: $s('sCounterAuto').value.trim() || '0' } });
+$s('saveCounter').onclick = () => setCall({ counter: { on: $s('sCounterOn').checked, max: $s('sCounterMax').value.trim() || '200', auto: $s('sCounterAuto').value.trim() || '0' } }, $s('saveCounter'), 'Pay at counter saved.');
 // ---- Business hours ----
 const h12 = t => { if (!t) return ''; if (t === '24:00') return 'midnight'; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}`; };
 let hours24 = false;
@@ -125,9 +163,8 @@ function showHours(h) {
   m.textContent = !h ? 'No hours set. Customers won\'t see whether you are open.' : hours24 ? 'Open 24 hours, every day.' : `Open ${h12(h.open)} to ${h12(h.close)}, every day.`;
 }
 async function saveHours(h) {
-  const res = await fetch('/api/admin/settings', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ hours: h }) });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) { const m = $s('hoursMsg'); m.style.color = '#C0412B'; m.textContent = d.error || 'Could not save.'; return; }
+  const d = await setCall({ hours: h }, $s('saveHours'), h ? 'Hours saved.' : 'Hours hidden from customers.');
+  if (!d) return;
   showHours(d.hours); $s('hoursMsg').textContent = 'Saved. ' + $s('hoursMsg').textContent;
 }
 document.querySelectorAll('.hours-presets .chip').forEach(c => c.onclick = () => {
@@ -259,10 +296,10 @@ if (NATIVE_SHOP) {
   };
 }
 
-$s('saveRetention').onclick = () => setCall({ retentionMinutes: $s('sRetention').value.trim() === '' ? null : Number($s('sRetention').value) });
+$s('saveRetention').onclick = () => setCall({ retentionMinutes: $s('sRetention').value.trim() === '' ? null : Number($s('sRetention').value) }, $s('saveRetention'), 'Saved.');
 $s('savePin').onclick = async () => {
   const pin = $s('sNewPin').value.trim();
-  if (await setCall({ newPin: pin })) { pinInput.value = pin; $s('sNewPin').value = ''; $s('setMsg').textContent = 'PIN changed. Use the new PIN next time you sign in.'; }
+  if (await setCall({ newPin: pin }, $s('savePin'), 'PIN changed. Use the new PIN next time you sign in.')) { pinInput.value = pin; $s('sNewPin').value = ''; }
 };
 $s('expBtn').onclick = async () => {
   const q = new URLSearchParams(); if ($s('expFrom').value) q.set('from', $s('expFrom').value); if ($s('expTo').value) q.set('to', $s('expTo').value);
@@ -797,7 +834,7 @@ async function loadInsights() {
   // Where orders came from (WhatsApp and app orders are sent to the shop by DocuFast).
   const s = a.sources || { whatsapp: 0, app: 0, web: 0 };
   const sTotal = Math.max(1, s.whatsapp + s.app + s.web);
-  const sHost = document.getElementById('insSrc'); sHost.textContent = '';
+  const sHost = document.getElementById('insSrc'); if (!sHost) return; sHost.textContent = '';
   [['WhatsApp (DocuFast)', s.whatsapp, 'wa'], ['DocuFast app', s.app, ''], ['Your page / QR', s.web, '']].forEach(([name, n2, cls]) => {
     const row = document.createElement('div'); row.className = 'mixrow' + (cls ? ' ' + cls : '');
     const l = document.createElement('span'); l.className = 'lab'; l.textContent = name;
@@ -915,8 +952,8 @@ document.getElementById('poSave').addEventListener('click', async () => {
     const res = await fetch('/api/admin/payouts', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ upi: document.getElementById('poUpi').value, name: document.getElementById('poName').value }) });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) { msg.textContent = d.error || 'Could not save'; msg.style.color = '#B42318'; return; }
-    renderPayouts(d); msg.textContent = 'Saved'; msg.style.color = '#0F7A4A';
+    if (!res.ok) { msg.textContent = d.error || 'Could not save'; msg.style.color = '#B42318'; saveToast(d.error || 'Could not save', false); return; }
+    renderPayouts(d); msg.textContent = 'Saved'; msg.style.color = '#0F7A4A'; saveToast('UPI ID saved.', true);
   } catch { msg.textContent = 'No internet. Try again.'; msg.style.color = '#B42318'; }
 });
 
@@ -958,8 +995,8 @@ async function loadProfile() { const r = await profileCall('GET'); if (r.ok) pai
 function profileMsg(t, ok) { const m = document.getElementById('profileMsg'); m.textContent = t; m.style.color = ok ? '#11703A' : '#B42318'; }
 document.getElementById('saveName').onclick = async () => {
   const r = await profileCall('PATCH', { name: document.getElementById('pName').value });
-  if (!r.ok) return profileMsg(r.d.error || 'Could not save.');
-  paintProfile(r.d); profileMsg('Name saved. Customers see it right away.', true);
+  if (!r.ok) { saveToast(r.d.error || 'Could not save.', false); return profileMsg(r.d.error || 'Could not save.'); }
+  paintProfile(r.d); profileMsg('Name saved. Customers see it right away.', true); saveToast('Name saved.', true);
 };
 // Logo: cropped to a centred square and shrunk to 256 px in the browser before upload.
 function squareLogo(file) {

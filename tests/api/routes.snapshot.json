@@ -29,6 +29,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/admin/jobs/ZZZZZZ/paper-ready": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/admin/jobs/ZZZZZZ/retry": {
   "GET": 405,
   "POST": 401,
@@ -179,6 +185,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/app/whatsapp-print": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/blob-upload-token": {
   "GET": 400,
   "POST": 400,
@@ -209,6 +221,18 @@
   "PATCH": 401,
   "DELETE": 401
  },
+ "/api/customer-notify": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/customer-push": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 200
+ },
  "/api/delivery-quote": {
   "GET": 405,
   "POST": 400,
@@ -234,6 +258,12 @@
   "DELETE": 405
  },
  "/api/jobs/ZZZZZZ": {
+  "GET": 404,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/jobs/ZZZZZZ/checkout": {
   "GET": 404,
   "POST": 405,
   "PATCH": 405,
@@ -304,6 +334,12 @@
   "POST": 405,
   "PATCH": 405,
   "DELETE": 405
+ },
+ "/api/owner/campaigns": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 401
  },
  "/api/owner/coupons": {
   "GET": 401,
@@ -421,6 +457,12 @@
  },
  "/api/push-config": {
   "GET": 200,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/push-image/nope-id": {
+  "GET": 404,
   "POST": 405,
   "PATCH": 405,
   "DELETE": 405
