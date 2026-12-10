@@ -552,6 +552,13 @@ function jobCard(job, kind) {
   }
   div.append(file, meta);
   const cash = '₹' + (job.amount / 100).toFixed(2);
+  if (job.source === 'whatsapp') {
+    // Sent to this shop by the DocuFast WhatsApp bot (paid online).
+    const t = document.createElement('div'); t.className = 'jtag wa'; t.title = 'The customer ordered on the DocuFast WhatsApp number';
+    t.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.2-1.2-.2-.2-.4-.3z"/></svg>';
+    t.append('WHATSAPP ORDER · from DocuFast');
+    div.insertBefore(t, div.children[1] || null);
+  }
   if (job.isTest) { const t = document.createElement('div'); t.className = 'jtag'; t.style.cssText = 'background:#EDE7FF;color:#4C2BB5;'; t.textContent = 'TEST ORDER · no money'; div.insertBefore(t, div.children[1] || null); }
   if (kind === 'hold') {
     const t = document.createElement('div'); t.className = 'jtag'; t.textContent = 'PAY AT COUNTER · waiting for customer'; div.insertBefore(t, div.children[1] || null);
@@ -749,6 +756,21 @@ async function loadInsights() {
     const v = document.createElement('span'); v.className = 'val'; v.textContent = n2 + ' (' + Math.round(n2 / of * 100) + '%)';
     row.append(l, t, v); host.append(row);
   });
+  // Where orders came from (WhatsApp and app orders are sent to the shop by DocuFast).
+  const s = a.sources || { whatsapp: 0, app: 0, web: 0 };
+  const sTotal = Math.max(1, s.whatsapp + s.app + s.web);
+  const sHost = document.getElementById('insSrc'); sHost.textContent = '';
+  [['WhatsApp (DocuFast)', s.whatsapp, 'wa'], ['DocuFast app', s.app, ''], ['Your page / QR', s.web, '']].forEach(([name, n2, cls]) => {
+    const row = document.createElement('div'); row.className = 'mixrow' + (cls ? ' ' + cls : '');
+    const l = document.createElement('span'); l.className = 'lab'; l.textContent = name;
+    const t = document.createElement('span'); t.className = 'track'; const i = document.createElement('i'); i.style.width = Math.round(n2 / sTotal * 100) + '%'; t.append(i);
+    const v = document.createElement('span'); v.className = 'val'; v.textContent = n2 + ' (' + Math.round(n2 / sTotal * 100) + '%)';
+    row.append(l, t, v); sHost.append(row);
+  });
+  const dfOrders = s.whatsapp + s.app;
+  document.getElementById('insSrcNote').textContent = dfOrders
+    ? `${dfOrders} order${dfOrders === 1 ? '' : 's'} came to you through DocuFast` + (s.whatsapp ? `, ${s.whatsapp} of them on WhatsApp` + (s.whatsappRevenue ? ` (${rsIns(s.whatsappRevenue)} printed)` : '') : '') + '.'
+    : 'Orders customers place on the DocuFast WhatsApp number and app show up here too.';
 }
 
 if (IN_APP) loadDashboard();

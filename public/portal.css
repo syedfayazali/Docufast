@@ -176,6 +176,8 @@
 .jerr{margin-top:8px;font-size:12.5px;font-weight:600;color:#912018;background:var(--red-t);border-radius:10px;padding:7px 10px}
 .jtag{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;letter-spacing:.03em;color:#9A3E0B;background:#FFE4D1;border-radius:8px;padding:3px 8px;margin:6px 0 2px}
 .jtag.cash{color:#7A5600;background:#FFF1C9}
+.jtag.wa{color:#0B6B3A;background:#DCF8E6}
+.jtag.wa svg{width:13px;height:13px;flex:none}
 .jcard .retry-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--navy-deep);font-weight:600;font-size:14px;cursor:pointer}
 .jcard .retry-btn+.retry-btn{margin-top:8px}
 .jcard .retry-btn.go-btn{background:var(--orange);border-color:var(--orange);color:#fff}

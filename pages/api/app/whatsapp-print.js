@@ -4,6 +4,7 @@
 //                                      straight into the private file store (max 20 MB, 15 minutes)
 //   { action:'create', blobUrl, filename, copies, colorMode, duplex, shopSlug, appRef }
 //                                   -> { code, amount, pages, shop, payUrl }
+//   { action:'list', refs:[...] }  -> { orders: [...] }   for the DocuFast admin's "WhatsApp prints" page
 // Pages, price and payment are worked out exactly like a website order (createJobAndRespond):
 // the bot only names the choices, it never sets any money.
 import crypto from 'crypto';
@@ -16,6 +17,7 @@ import { payPath } from '@/lib/whatsapp/payLink';
 import { getBaseUrl } from '@/lib/baseUrl';
 import { maskAadhaar } from '@/lib/mask';
 import { getJob } from '@/lib/orders/jobs';
+import { query } from '@/lib/core/db';
 
 export const MAX_WA_BYTES = 20 * 1024 * 1024;
 const TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png', 'image/webp'];
@@ -54,9 +56,25 @@ async function handler(req, res) {
       serviceId: null, couponCode: null, accountCode: null, exactSize: false, consent: true,
     });
     if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
+    await query(`UPDATE jobs SET source='whatsapp' WHERE code=$1`, [out.code]);   // shown to the shop as a WhatsApp order
     if (!out.razorpayEnabled) throw fail(503, 'Online payment is not available right now.');
     const job = await getJob(out.code);
     return { code: out.code, amount: out.amount, pages: job?.pages || null, copies: job?.copies || null, payUrl: getBaseUrl(req) + payPath(out.code) };
+  }
+
+  if (b.action === 'list') {
+    const refs = (Array.isArray(b.refs) ? b.refs : []).map(String).filter((r) => /^[a-f0-9]{48}$/.test(r)).slice(0, 2000);
+    if (!refs.length) return { orders: [] };
+    const { rows } = await query(
+      `SELECT j.code, j.app_ref, j.status, j.filename, j.pages, j.copies, j.color_mode, j.duplex, j.amount,
+              j.payment_provider, j.created_at, j.printed_at, j.collected_at, s.name AS shop
+       FROM jobs j LEFT JOIN shops s ON s.id = j.shop_id
+       WHERE j.app_ref = ANY($1) ORDER BY j.created_at DESC LIMIT 300`, [refs]);
+    return { orders: rows.map((r) => ({
+      code: r.code, ref: r.app_ref, status: r.status, filename: r.filename, pages: r.pages, copies: r.copies,
+      colorMode: r.color_mode, duplex: r.duplex, amount: r.amount, isTest: r.payment_provider === 'test',
+      createdAt: r.created_at, printedAt: r.printed_at, collectedAt: r.collected_at, shop: r.shop,
+    })) };
   }
 
   throw fail(400, 'Unknown action');
