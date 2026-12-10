@@ -7,12 +7,16 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 export function initBatch(ctx) {
   const b = { active: false, items: [], seq: 0 };
+  let can = { color: true, duplex: true };   // what the shop can print (set by app.js)
+  let glossyOn = false;                      // the shop offers glossy photo paper
+  b.setGlossy = (on) => { glossyOn = on; if (!on) b.items.forEach(i => { i.paper = 'plain'; }); };
+  b.setAbilities = (c) => { can = c; b.items.forEach(i => { if (!can.color) i.colorMode = 'bw'; if (!can.duplex) i.duplex = false; }); };
   let ticketTimer = null;
 
   const list = () => b.items;
   const ready = () => b.items.filter(i => i.status === 'ready');
   const busy = () => b.items.some(i => i.status === 'queued' || i.status === 'uploading');
-  const lineTotal = i => ctx.perPage(i.colorMode, i.duplex) * i.pages * i.copies;
+  const lineTotal = i => ctx.perPage(i.colorMode, i.duplex, i.paper || 'plain') * i.pages * i.copies;
   const subtotal = () => ready().reduce((a, i) => a + lineTotal(i), 0);
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -26,7 +30,7 @@ export function initBatch(ctx) {
     files = files.slice(0, Math.max(room, 0));
     for (const f of files) {
       b.items.push({ id: ++b.seq, file: f, name: f.name, status: 'queued', pct: 0, pages: 1, copies: 1,
-        colorMode: ctx.state.colorMode, duplex: ctx.state.duplex === 'double', error: '' });
+        colorMode: can.color ? ctx.state.colorMode : 'bw', duplex: can.duplex && ctx.state.duplex === 'double' && ctx.state.paper !== 'glossy', paper: glossyOn ? ctx.state.paper : 'plain', error: '' });
     }
     document.body.classList.add('batch-mode');
     $('batchPanel').style.display = 'block';
@@ -135,8 +139,9 @@ export function initBatch(ctx) {
       b.items.map(it => `<div class="b-card" data-id="${it.id}">
         <div class="b-title">${esc(it.name)}<small>${plural(it.pages, 'page')}</small></div>
         <div class="b-ctl">
-          <label>Colour<select data-k="colorMode"><option value="bw"${it.colorMode === 'bw' ? ' selected' : ''}>Black &amp; white</option><option value="color"${it.colorMode === 'color' ? ' selected' : ''}>Colour</option></select></label>
-          <label>Sides<select data-k="duplex"><option value="0"${it.duplex ? '' : ' selected'}>Single-sided</option><option value="1"${it.duplex ? ' selected' : ''}>Double-sided</option></select></label>
+          <label>Colour<select data-k="colorMode"><option value="bw"${it.colorMode === 'bw' ? ' selected' : ''}>Black &amp; white</option><option value="color"${it.colorMode === 'color' ? ' selected' : ''}${can.color ? '' : ' disabled'}>Colour${can.color ? '' : ' (not at this shop)'}</option></select></label>
+          <label>Sides<select data-k="duplex"><option value="0"${it.duplex ? '' : ' selected'}>Single-sided</option><option value="1"${it.duplex ? ' selected' : ''}${can.duplex && it.paper !== 'glossy' ? '' : ' disabled'}>Double-sided${can.duplex ? '' : ' (not at this shop)'}</option></select></label>${glossyOn ? `
+          <label>Paper<select data-k="paper"><option value="plain"${it.paper === 'glossy' ? '' : ' selected'}>Normal</option><option value="glossy"${it.paper === 'glossy' ? ' selected' : ''}>Glossy photo</option></select></label>` : ''}
           <label>Copies<span class="b-step"><button type="button" data-cp="-1">−</button><input type="number" min="1" max="500" value="${it.copies}" data-k="copies" inputmode="numeric"><button type="button" data-cp="1">+</button></span></label>
         </div>
         <div class="b-line" data-line>${ctx.rs(lineTotal(it))}</div>
@@ -144,7 +149,7 @@ export function initBatch(ctx) {
   }
   $('batchOpts').addEventListener('click', e => {
     const all = e.target.closest('[data-all]');
-    if (all) { b.items.forEach(i => { i.colorMode = all.dataset.all; }); renderOptions(); ctx.updatePrice(); return; }
+    if (all) { if (all.dataset.all === 'color' && !can.color) return; b.items.forEach(i => { i.colorMode = all.dataset.all; }); renderOptions(); ctx.updatePrice(); return; }
     const cp = e.target.closest('[data-cp]');
     if (cp) {
       const it = b.items.find(i => String(i.id) === cp.closest('.b-card').dataset.id);
@@ -157,6 +162,7 @@ export function initBatch(ctx) {
     const it = b.items.find(i => String(i.id) === e.target.closest('.b-card').dataset.id);
     if (k === 'copies') it.copies = Math.min(500, Math.max(1, parseInt(e.target.value, 10) || 1));
     else if (k === 'duplex') it.duplex = e.target.value === '1';
+    else if (k === 'paper') { it.paper = e.target.value === 'glossy' ? 'glossy' : 'plain'; if (it.paper === 'glossy') it.duplex = false; renderOptions(); }
     else it.colorMode = e.target.value;
     refreshLine(it); ctx.updatePrice();
   });
@@ -166,7 +172,7 @@ export function initBatch(ctx) {
   }
 
   // ---- price + review ----
-  b.payload = () => ready().map(i => ({ filename: i.name, blobUrl: i.blobUrl, pages: i.pages, copies: i.copies, colorMode: i.colorMode, duplex: i.duplex }));
+  b.payload = () => ready().map(i => ({ filename: i.name, blobUrl: i.blobUrl, pages: i.pages, copies: i.copies, colorMode: i.colorMode, duplex: i.duplex, paper: i.paper === 'glossy' ? 'glossy' : undefined }));
   b.totals = function () {
     const discount = ctx.state.coupon ? ctx.state.coupon.discount : 0;
     return { subtotal: subtotal(), discount, total: subtotal() - discount, files: ready().length };

@@ -321,7 +321,17 @@
           <label class="fld">B&amp;W double-sided<input id="sDuplexBw" inputmode="decimal" class="sin" placeholder="same"></label>
           <label class="fld">Colour double-sided<input id="sDuplexColor" inputmode="decimal" class="sin" placeholder="same"></label>
         </div>
+        <label class="fld" style="max-width:340px;">Glossy photo paper (per page)<input id="sGlossy" inputmode="decimal" class="sin" placeholder="not offered"></label>
+        <p class="hint" style="margin-top:-4px;">Leave empty if you don't keep glossy paper. When set, customers can choose it. If you have no photo printer set up in the PC app, glossy orders wait until you load glossy paper and press Print.</p>
         <button class="btn primary" id="savePrices" type="button">Save prices</button>
+
+        <div class="sub-h">What your printer can do</div>
+        <p class="hint" style="margin-top:0;">Customers are only offered what you can print. The DocuFast PC app checks your printer by itself; change it here if it is wrong.</p>
+        <div class="grid2">
+          <label class="fld">Colour printing<select id="sCapColor" class="sin"><option value="auto">Auto</option><option value="yes">Yes, I can print colour</option><option value="no">No, black &amp; white only</option></select><small class="cap-note" id="sCapColorNote"></small></label>
+          <label class="fld">Double-sided printing<select id="sCapDuplex" class="sin"><option value="auto">Auto</option><option value="yes">Yes, both sides</option><option value="no">No, one side only</option></select><small class="cap-note" id="sCapDuplexNote"></small></label>
+        </div>
+        <button class="btn" id="saveCaps" type="button">Save</button>
 
         <div class="sub-h">Pay at counter</div>
         <label class="tgl"><input type="checkbox" id="sCounterOn"><span></span> Let customers order online and pay at your counter</label>

@@ -22,7 +22,7 @@ async function handler(req, res) {
     if (!(await rateLimit('jobs:' + clientIp(req), 20, 600))) {
       return res.status(429).json({ error: 'Too many orders from this connection. Please wait a few minutes.' });
     }
-    const { filename: rawFilename, blobUrl, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, consent, accountCode, exactSize } = req.body || {};
+    const { filename: rawFilename, blobUrl, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, consent, accountCode, exactSize, paper } = req.body || {};
     const filename = maskAadhaar(rawFilename);
     if (!filename || !blobUrl || !pages || !copies) {
       return res.status(400).json({ error: 'Missing filename, blobUrl, pages, or copies' });
@@ -40,7 +40,7 @@ async function handler(req, res) {
 
     const appRef = /^[A-Za-z0-9_-]{24,80}$/.test(String((req.body || {}).appRef || '')) ? String(req.body.appRef) : null;
     const testMode = (req.body || {}).testMode === true && isOwner(req);   // owner's test orders: no money
-    return createJobAndRespond({ res, testMode, appRef, delivery: (req.body || {}).delivery || null, signature: cleanSignature((req.body || {}).signature), filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true });
+    return createJobAndRespond({ res, testMode, appRef, delivery: (req.body || {}).delivery || null, signature: cleanSignature((req.body || {}).signature), filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true, paper });
 
   } catch (err) {
     console.error('Unhandled error in /api/jobs:', err.message, err.stack);
@@ -48,7 +48,8 @@ async function handler(req, res) {
   }
 }
 
-export async function createJobAndRespond({ res, testMode, appRef, delivery, signature, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent }) {
+export async function createJobAndRespond({ res, testMode, appRef, delivery, signature, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent, paper }) {
+  paper = paper === 'glossy' ? 'glossy' : null;
   // Auto-detect page count from file bytes server-side — this is the
   // authoritative count used for billing, regardless of what the client sent.
   const claimed = Math.min(100000, Math.max(1, parseInt(pages, 10) || 1));
@@ -80,7 +81,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
   const code = generateCode();
   // Shop, prices, service fee and coupon are all resolved on the server by one
   // shared function — the client only names them, it never sets any money.
-  const q = await quoteOrder({ shopSlug, serviceId, colorMode: mode, duplex, pages: pageCount, copies: copyCount, couponCode });
+  const q = await quoteOrder({ shopSlug, serviceId, colorMode: mode, duplex, pages: pageCount, copies: copyCount, couponCode, paper });
   if (q.error) return res.status(400).json({ error: q.error });
   const shopId = q.shop ? q.shop.id : null;
   const service = q.service;
@@ -101,7 +102,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
     amount, status: 'pending_payment',
     serviceId: service?.id, serviceName: service?.name, serviceFee: service ? service.fee : null,
     couponCode: q.coupon ? q.coupon.code : null, discount: q.discount || null,
-    consent: !!consent, deleteTokenHash: deleteToken.hash, exactSize: !!exactSize, appRef, signature,
+    consent: !!consent, deleteTokenHash: deleteToken.hash, exactSize: !!exactSize, appRef, signature, paper,
   };
 
   // Business account: bill to the account instead of taking payment now.

@@ -13,6 +13,8 @@ import { countWaitingJobs } from '@/lib/printing/queue';
 import { getShopByApiKey } from '@/lib/shops/shops';
 import { getPlan } from '@/lib/plans';
 import { api } from '@/lib/api';
+import { query } from '@/lib/core/db';
+import { cleanCaps } from '@/lib/shops/abilities';
 
 async function handler(req, res) {
 
@@ -20,6 +22,9 @@ async function handler(req, res) {
   const machineId = req.headers['x-machine-id'] || null;
   const machineName = req.headers['x-machine-name'] || null;
   const { printerName, printerId } = req.body || {};
+  // What the PC's printer(s) can do, from Windows (PC app 2.2+). Saved so customers only see what it can print.
+  const caps = cleanCaps((req.body || {}).caps);
+  const saveCaps = (id) => (caps && id ? query(`UPDATE printers SET caps=$2 WHERE id=$1`, [id, JSON.stringify(caps)]).catch(() => {}) : null);
 
   // Support both old AGENT_KEY (single-shop) and per-shop api_key
   let shopId = null, shopPlan = null;
@@ -46,12 +51,14 @@ async function handler(req, res) {
     }
     const printer = await registerPrinter({ shopId, printerId, name: printerName });
     await recordAgentInfo(printer.id, { push: req.headers['x-push-state'], version: req.headers['x-agent-version'], reason: req.headers['x-push-reason'], printerState: req.headers['x-printer-state'] }).catch(() => {});
+    await saveCaps(printer.id);
     const waiting = await countWaitingJobs(shopId).catch(() => 0);
     return res.status(200).json({ ok: true, printerId: printer.id, shopId, waiting });
   }
 
   if (printerId) {
     await heartbeatPrinter(printerId).catch(() => {});
+    await saveCaps(printerId);
     await recordAgentInfo(printerId, { push: req.headers['x-push-state'], version: req.headers['x-agent-version'], reason: req.headers['x-push-reason'], printerState: req.headers['x-printer-state'] }).catch(() => {});
   }
 

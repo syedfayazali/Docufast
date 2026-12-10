@@ -6,6 +6,7 @@ import { normalizePrices } from '@/lib/pricing';
 import { DELIVERY, TOWN } from '@/lib/nearby';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
+import { shopAbilities } from '@/lib/shops/abilities';
 
 // Public settings for the customer page. With ?shop=<slug> it also returns
 // that shop's price list so the page shows the same numbers the server bills.
@@ -23,6 +24,8 @@ async function handler(req, res) {
     // Doorstep delivery is offered when the shop has set its location.
     out.delivery = shop && shop.lat != null && shop.lng != null ? { available: true, ...DELIVERY, town: TOWN.name } : { available: false };
     out.printerProblem = st.printerProblem;
+    // What this shop can print: the page greys out the rest (colour, double-sided, photo tools).
+    const ab = await shopAbilities(shop?.id); out.can = { color: ab.color, duplex: ab.duplex };
     out.counter = shop && shop.counter_on ? { available: true, max: shop.counter_max } : { available: false };
   } catch {
     out.prices = normalizePrices(null);

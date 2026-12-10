@@ -5,6 +5,7 @@ import { setStaffPin } from '@/lib/shops/staffPin';
 import { validatePrices, normalizePrices } from '@/lib/pricing';
 import { getShopHours, setShopHours } from '@/lib/shops/listing';
 import { api } from '@/lib/api';
+import { shopAbilities, setShopAbilities } from '@/lib/shops/abilities';
 
 // A shop owner manages their OWN shop only. Everything here is keyed to the shop
 // that signed in with its code and PIN; there is no way to name another shop.
@@ -15,10 +16,14 @@ async function handler(req, res, auth) {
   if (req.method === 'GET') {
     const s = await getShopSettings(id);
     return res.status(200).json({ prices: normalizePrices(s.prices), retentionMinutes: s.retention_minutes, agentKey: auth.shop.api_key,
-      counter: { on: s.counter_on !== false, max: s.counter_max ?? 20000, auto: s.counter_auto || 0 }, hours: await getShopHours(id) });
+      counter: { on: s.counter_on !== false, max: s.counter_max ?? 20000, auto: s.counter_auto || 0 }, hours: await getShopHours(id), abilities: await shopAbilities(id) });
   }
   if (req.method === 'PATCH') {
-    const { prices, retentionMinutes, newPin, counter, hours } = req.body || {};
+    const { prices, retentionMinutes, newPin, counter, hours, abilities } = req.body || {};
+    if (abilities) {
+      try { return res.status(200).json({ ok: true, abilities: await setShopAbilities(id, abilities) }); }
+      catch (e) { return res.status(400).json({ error: e.message }); }
+    }
     if (hours !== undefined) {
       try { return res.status(200).json({ ok: true, hours: await setShopHours(id, hours?.open, hours?.close) }); }
       catch (e) { return res.status(400).json({ error: e.message }); }

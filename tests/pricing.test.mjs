@@ -17,3 +17,12 @@ test('a shop with its own prices is charged its own prices', () => {
 test('order codes are 6 characters with no look-alike letters', () => {
   for (let i = 0; i < 200; i++) assert.match(generateCode(), /^[A-HJ-NP-Z2-9]{6}$/);
 });
+
+test('glossy photo paper has its own price, only when the shop offers it', async () => {
+  const { calcAmount, normalizePrices } = await import('../lib/pricing.js');
+  const shop = { bw: 200, color: 1000, glossy: 2500 };
+  assert.equal(calcAmount(shop, { mode: 'color', duplex: false, pages: 2, copies: 3, paper: 'glossy' }), 2500 * 6);
+  assert.equal(calcAmount(shop, { mode: 'color', duplex: false, pages: 2, copies: 3 }), 1000 * 6);
+  assert.equal(normalizePrices({ bw: 200, color: 1000 }).glossy, null);
+  assert.equal(calcAmount({ bw: 200, color: 1000 }, { mode: 'bw', duplex: false, pages: 1, copies: 1, paper: 'glossy' }), 200);
+});

@@ -46,7 +46,7 @@ async function handler(req, res) {
       try { buffer = await readBytes(it.blobUrl); } catch { return res.status(400).json({ error: `${filename} could not be verified. Please upload it again.` }); }
       const p = await pagesOf(filename, buffer);
       if (p.error) return res.status(400).json({ error: `${filename}: ${p.error}` });
-      prepared.push({ filename, blobUrl: it.blobUrl, pages: p.pages, copies: it.copies, colorMode: it.colorMode, duplex: !!it.duplex });
+      prepared.push({ filename, blobUrl: it.blobUrl, pages: p.pages, copies: it.copies, colorMode: it.colorMode, duplex: !!it.duplex, paper: it.paper === 'glossy' ? 'glossy' : null });
     }
 
     const q = await quoteBatch({ shopSlug, items: prepared, couponCode });
@@ -64,7 +64,7 @@ async function handler(req, res) {
       tokens[code] = dt.token;
       return {
         code, shopId, filename: p.filename, blobUrl: p.blobUrl, pages: l.pages, copies: l.copies,
-        colorMode: l.mode, duplex: l.duplex, amount: l.total, status: 'pending_payment',
+        colorMode: l.mode, duplex: l.duplex, paper: l.paper, amount: l.total, status: 'pending_payment',
         // The coupon is recorded once, on the first file, so it is counted as used once.
         couponCode: i === 0 && q.coupon ? q.coupon.code : null, discount: l.discount || null,
         consent: consent === true, deleteTokenHash: dt.hash, appRef,

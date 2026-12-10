@@ -5,6 +5,7 @@ import { authStaff } from '@/lib/staff';
 import { browserPush, shopChannel, ownerChannel } from '@/lib/wake';
 import { deliveryFlags } from '@/lib/delivery/deliveries';
 import { api } from '@/lib/api';
+import { listGlossyWaiting } from '@/lib/printing/queue';
 
 async function handler(req, res) {
 
@@ -33,6 +34,8 @@ async function handler(req, res) {
   const jobs = (await listRecentJobs({ shopId, limit: 100 })).map(publicView);
   // Orders going out with a DocuFast delivery executive (the board shows a badge so staff keep them aside).
   try { const f = await deliveryFlags(jobs.map(j => j.code)); jobs.forEach(j => { if (f[j.code]) j.delivery = f[j.code]; }); } catch { /* board works without it */ }
+  // Glossy-paper orders held until the shop loads glossy paper (the board shows a Print button).
+  try { const w = new Set((await listGlossyWaiting(shopId)).map(j => j.code)); jobs.forEach(j => { if (w.has(j.code)) j.waitingForPaper = true; }); } catch { /* optional */ }
   const revenue = jobs.filter(j => j.status === 'printed').reduce((s, j) => s + j.amount, 0);
 
   const today = shopId ? await getShopToday(shopId).catch(() => null) : null;

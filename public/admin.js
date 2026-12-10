@@ -81,15 +81,34 @@ async function loadSettings() {
     const res = await fetch('/api/admin/settings', { headers: authHeaders() }); if (!res.ok) return;
     const d = await res.json();
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
-    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor);
+    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); $s('sGlossy').value = toR(d.prices.glossy);
     $s('sRetention').value = d.retentionMinutes ?? '';
     if (d.counter) { $s('sCounterOn').checked = !!d.counter.on; $s('sCounterMax').value = toR(d.counter.max); $s('sCounterAuto').value = d.counter.auto ? toR(d.counter.auto) : '0'; }
     $s('sKey').dataset.k = d.agentKey || '';
     showHours(d.hours);
+    showAbilities(d.abilities);
   } catch { /* optional */ }
 }
+// ---- What the printer can do (colour, double-sided) ----
+function showAbilities(a) {
+  if (!a) return;
+  const det = v => (v === true ? 'yes' : v === false ? 'no' : 'not checked yet');
+  $s('sCapColor').value = a.choice.color; $s('sCapDuplex').value = a.choice.duplex;
+  $s('sCapColor').options[0].textContent = `Auto (printer says: ${det(a.detected.color)})`;
+  $s('sCapDuplex').options[0].textContent = `Auto (printer says: ${det(a.detected.duplex)})`;
+  $s('sCapColorNote').textContent = a.color ? 'Customers can choose colour.' : 'Customers see "black & white only". Colour and photo prints are turned off.';
+  $s('sCapDuplexNote').textContent = a.duplex ? 'Customers can choose double-sided.' : 'Customers see "one side only".';
+  $s('sCapColorNote').style.color = a.color ? '' : '#9A3E0B'; $s('sCapDuplexNote').style.color = a.duplex ? '' : '#9A3E0B';
+}
+$s('saveCaps').onclick = async () => {
+  const res = await fetch('/api/admin/settings', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ abilities: { color: $s('sCapColor').value, duplex: $s('sCapDuplex').value } }) });
+  const d = await res.json().catch(() => ({}));
+  const m = $s('setMsg'); m.style.color = res.ok ? '' : '#C0412B'; m.textContent = res.ok ? 'Saved. Customers now see only what you can print.' : (d.error || 'Could not save.');
+  if (res.ok) showAbilities(d.abilities);
+};
 $s('savePrices').onclick = () => {
-  const prices = { bw: toP('sBw'), color: toP('sColor'), duplexBw: toP('sDuplexBw'), duplexColor: toP('sDuplexColor') };
+  const prices = { bw: toP('sBw'), color: toP('sColor'), duplexBw: toP('sDuplexBw'), duplexColor: toP('sDuplexColor'), glossy: toP('sGlossy') };
   if (prices.bw === null || prices.color === null || Number.isNaN(prices.bw) || Number.isNaN(prices.color)) { $s('setMsg').style.color = '#C0412B'; $s('setMsg').textContent = 'Black & white and colour prices are required.'; return; }
   setCall({ prices });
 };
@@ -484,7 +503,7 @@ soundBtn.addEventListener('click', () => setSound(!soundOn));
 const VIBES = { new: [120, 60, 120], hold: [80, 80, 80, 80, 200], fail: [400, 100, 400] };
 function alertSound(kind) {
   if (vibrateOn && navigator.vibrate) { try { navigator.vibrate(VIBES[kind] || 120); } catch {} }
-  if (soundOn && window.DFSound) window.DFSound.play(kind);
+  if (soundOn && window.DFSound) window.DFSound.play(kind === 'glossy' ? 'hold' : kind);
 }
 function beep() { alertSound('new'); }
 
@@ -495,6 +514,7 @@ const ALERT = {
   new:  { icon: 'printer', title: n => 'New paid order' + (n > 1 ? 's' : ''), sub: 'Printing automatically' },
   hold: { icon: 'store', title: n => 'Pay-at-counter order' + (n > 1 ? 's' : ''), sub: 'Prints when the customer gives the code' },
   fail: { icon: 'bell', title: () => 'Print problem', sub: 'Check the printer, then tap Retry print' },
+  glossy: { icon: 'printer', title: n => 'Glossy paper order' + (n > 1 ? 's' : ''), sub: 'Load glossy photo paper, then press Print on the order' },
 };
 let toastTimer = null;
 function showAlert(kind, codes) {
@@ -520,12 +540,13 @@ function notifyNewPaid(jobs) {
     if (j.status === 'on_hold' && !seenHold.has(j.code)) { seenHold.add(j.code); fresh.hold.push(j.code); }
     if (j.status === 'paid' && j.printError && !seenFail.has(j.code)) { seenFail.add(j.code); fresh.fail.push(j.code); }
   });
-  document.getElementById('navDot').classList.toggle('show', jobs.some(j => j.status === 'on_hold' || (j.status === 'paid' && j.printError)));
+  document.getElementById('navDot').classList.toggle('show', jobs.some(j => j.status === 'on_hold' || j.waitingForPaper || (j.status === 'paid' && j.printError)));
   if (firstLoad) { firstLoad = false; return; }
   fresh.new = fresh.new.filter(c => !fresh.fail.includes(c));
   newCodes = new Set([...fresh.new, ...fresh.hold]);
   // most urgent first; one sound per refresh
   if (fresh.fail.length) showAlert('fail', fresh.fail);
+  else if (fresh.new.some(c => jobs.find(j => j.code === c && j.waitingForPaper))) showAlert('glossy', fresh.new.filter(c => jobs.find(j => j.code === c && j.waitingForPaper)));
   else if (fresh.new.length) showAlert('new', fresh.new);
   else if (fresh.hold.length) showAlert('hold', fresh.hold);
 }
@@ -552,6 +573,23 @@ function jobCard(job, kind) {
   }
   div.append(file, meta);
   const cash = '₹' + (job.amount / 100).toFixed(2);
+  if (job.paper === 'glossy') {
+    // The customer paid for glossy photo paper.
+    const g = document.createElement('div'); g.className = 'jtag glossy';
+    g.textContent = job.waitingForPaper ? 'GLOSSY PHOTO PAPER · load it, then press Print' : 'GLOSSY PHOTO PAPER';
+    div.insertBefore(g, div.children[1] || null);
+    if (job.waitingForPaper && kind === 'queue') {
+      const b = document.createElement('button'); b.className = 'retry-btn go-btn'; b.textContent = 'Glossy paper loaded — print now';
+      b.addEventListener('click', async () => {
+        if (!(await dfConfirm(`Is glossy photo paper loaded in the printer?\n${job.code} will print now.`, { ok: 'Yes, print now' }))) return;
+        b.disabled = true; b.textContent = 'Sending to printer…';
+        const r = await fetch(`/api/admin/jobs/${encodeURIComponent(job.code)}/paper-ready`, { method: 'POST', headers: authHeaders() });
+        if (!r.ok) { const d = await r.json().catch(() => ({})); b.disabled = false; b.textContent = 'Glossy paper loaded — print now'; alert(d.error || 'Could not start printing.'); return; }
+        refresh();
+      });
+      setTimeout(() => div.appendChild(b), 0);
+    }
+  }
   if (job.source === 'whatsapp') {
     // Sent to this shop by the DocuFast WhatsApp bot (paid online).
     const t = document.createElement('div'); t.className = 'jtag wa'; t.title = 'The customer ordered on the DocuFast WhatsApp number';
@@ -590,7 +628,7 @@ function jobCard(job, kind) {
 
 let boardSig = '';
 function renderBoard(jobs) {
-  const sig = JSON.stringify(jobs.map(j => [j.code, j.status, j.printError || '', j.printedAt || '', j.attempts || 0, j.delivery || '', j.collectedAt || '']));
+  const sig = JSON.stringify(jobs.map(j => [j.code, j.status, j.printError || '', j.printedAt || '', j.attempts || 0, j.delivery || '', j.collectedAt || '', j.waitingForPaper ? 1 : 0]));
   if (sig === boardSig) return;   // nothing changed: don't rebuild or flash the cards
   boardSig = sig;
   const cols = {

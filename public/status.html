@@ -212,7 +212,7 @@ function render(data) {
   if (stage === 'collected' || stage === 'expired' || stage === 'refunded') { if (timer) clearInterval(timer); }
 }
 
-const HIST_LABEL = { pending_payment: 'Order created', on_hold: 'Pay at counter chosen', paid: 'Payment received', printed: 'Printed', collected: 'Collected at the shop', print_failed: 'Print problem', retry: 'Print retried', reprint: 'Sent to print again', refunded: 'Refunded', expired: 'Expired — file removed', file_deleted: 'File deleted at your request' };
+const HIST_LABEL = { pending_payment: 'Order created', on_hold: 'Pay at counter chosen', paid: 'Payment received', printed: 'Printed', collected: 'Collected at the shop', print_failed: 'Print problem', retry: 'Print retried', reprint: 'Sent to print again', refunded: 'Refunded', expired: 'Expired — file removed', file_deleted: 'File deleted at your request', paper_ready: 'Glossy paper loaded at the shop' };
 function renderHistory(list) {
   $('histWrap').style.display = list.length ? 'block' : 'none';
   const ul = $('hist'); ul.innerHTML = '';

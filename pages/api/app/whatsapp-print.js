@@ -54,6 +54,7 @@ async function handler(req, res) {
       filename: maskAadhaar(cleanName(b.filename)), blobUrl: b.blobUrl, buffer, pages: 1,
       copies: b.copies, colorMode: b.colorMode, duplex: !!b.duplex, shopSlug: String(b.shopSlug || ''),
       serviceId: null, couponCode: null, accountCode: null, exactSize: false, consent: true,
+      paper: b.paper === 'glossy' ? 'glossy' : null,
     });
     if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
     await query(`UPDATE jobs SET source='whatsapp' WHERE code=$1`, [out.code]);   // shown to the shop as a WhatsApp order
@@ -67,13 +68,13 @@ async function handler(req, res) {
     if (!refs.length) return { orders: [] };
     const { rows } = await query(
       `SELECT j.code, j.app_ref, j.status, j.filename, j.pages, j.copies, j.color_mode, j.duplex, j.amount,
-              j.payment_provider, j.created_at, j.printed_at, j.collected_at, s.name AS shop
+              j.payment_provider, j.created_at, j.printed_at, j.collected_at, j.paper, s.name AS shop
        FROM jobs j LEFT JOIN shops s ON s.id = j.shop_id
        WHERE j.app_ref = ANY($1) ORDER BY j.created_at DESC LIMIT 300`, [refs]);
     return { orders: rows.map((r) => ({
       code: r.code, ref: r.app_ref, status: r.status, filename: r.filename, pages: r.pages, copies: r.copies,
       colorMode: r.color_mode, duplex: r.duplex, amount: r.amount, isTest: r.payment_provider === 'test',
-      createdAt: r.created_at, printedAt: r.printed_at, collectedAt: r.collected_at, shop: r.shop,
+      createdAt: r.created_at, printedAt: r.printed_at, collectedAt: r.collected_at, shop: r.shop, paper: r.paper === 'glossy' ? 'glossy' : 'plain',
     })) };
   }
 

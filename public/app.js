@@ -26,7 +26,8 @@ function privateUploadsEnabled() { return loadConfig().then(c => !!c.privateUplo
 // Display prices (paise per page) come from the shop's price list; the server
 // recomputes the amount from the same list when the order is created.
 let prices = { bw: 200, color: 800, duplexBw: null, duplexColor: null };
-function perPage(mode, duplex) {
+function perPage(mode, duplex, paper = state.paper) {
+  if (paper === 'glossy' && prices.glossy) return prices.glossy;   // glossy photo paper: its own price
   const single = mode === 'color' ? prices.color : prices.bw;
   const dbl = mode === 'color' ? prices.duplexColor : prices.duplexBw;
   return duplex && dbl ? dbl : single;
@@ -101,7 +102,7 @@ async function compressImageIfNeeded(file) {
 }
 
 function payLabel() { if (payBtn && payBtn.dataset.test) return 'Place test order (free)'; return state.account ? 'Bill to ' + state.account.name + ' & print' : (delivery && delivery.on() ? 'Pay & get it delivered' : 'Pay & print'); }
-const state = { exact: false, account: null, file: null, blobUrl: null, pages: 1, copies: 1, colorMode: 'bw', duplex: 'single', service: null, coupon: null };
+const state = { exact: false, account: null, file: null, blobUrl: null, pages: 1, copies: 1, colorMode: 'bw', duplex: 'single', paper: 'plain', service: null, coupon: null };
 
 const dropzone = document.getElementById('dropzone');
 const fileInput = document.getElementById('fileInput');
@@ -146,14 +147,65 @@ loadConfig().then(cfg => {
     if (cfg.verified) { const b = document.createElement('span'); b.className = 'vbadge'; b.textContent = '\u2713 Verified DocuFast shop'; b.title = 'The DocuFast team has checked this shop'; line.append(' ', b); }
     if (cfg.printerProblem) { const w = document.createElement('div'); w.className = 'shop-warn'; w.textContent = "This shop's printer is not ready right now. Please try again in a few minutes."; line.append(w); }
   }
+  applyAbilities(cfg.can);
+  // Glossy photo paper: offered only when the shop has set a glossy price.
+  if (prices.glossy) document.getElementById('paperGroup').style.display = '';
+  batch.setGlossy && batch.setGlossy(!!prices.glossy);
   renderPriceLabels();
 });
+
+// Glossy photo paper is one-sided: choosing it switches to single-sided and greys out double-sided.
+function setPaper(p) {
+  state.paper = p === 'glossy' && prices.glossy ? 'glossy' : 'plain';
+  document.querySelectorAll('.cards[data-group="paper"] .ocard').forEach(o => o.classList.toggle('active', o.dataset.value === state.paper));
+  const dbl = document.querySelector('.cards[data-group="duplex"] .ocard[data-value="double"]');
+  const glossy = state.paper === 'glossy';
+  document.getElementById('paperNote').style.display = glossy ? '' : 'none';
+  if (dbl && !dbl.classList.contains('nocap')) { dbl.classList.toggle('glossyoff', glossy); dbl.disabled = glossy; }
+  if (glossy && state.duplex === 'double') { state.duplex = 'single'; document.querySelectorAll('.cards[data-group="duplex"] .ocard').forEach(o => o.classList.toggle('active', o.dataset.value === 'single')); }
+  renderPriceLabels(); updatePrice();
+}
+
+// ---- What this shop can print ----
+// Options the shop's printer can't do are greyed out and can't be picked (the server refuses them too).
+let can = { color: true, duplex: true };
+function lockCard(group, value, note) {
+  const card = document.querySelector(`.cards[data-group="${group}"] .ocard[data-value="${value}"]`);
+  if (!card) return;
+  card.classList.add('nocap'); card.disabled = true; card.setAttribute('aria-disabled', 'true');
+  card.title = note;
+  const sp = card.querySelector('span'); if (sp) { sp.id = ''; sp.textContent = 'Not at this shop'; }
+  const row = card.closest('.cards');
+  if (!row.nextElementSibling || !row.nextElementSibling.classList.contains('cap-msg')) {
+    const m = document.createElement('div'); m.className = 'cap-msg'; m.textContent = note; row.after(m);
+  }
+}
+function applyAbilities(c) {
+  if (!c) return;
+  can = { color: c.color !== false, duplex: c.duplex !== false };
+  if (!can.color) {
+    lockCard('color', 'color', 'This shop prints black & white only.');
+    if (state.colorMode === 'color') setColourMode('bw');
+    // Passport photos and photo collages need a colour printer.
+    document.querySelectorAll('#modes .mode[data-tool="tool-passport-photo"], #modes .mode[data-tool="tool-photo-collage"]').forEach(b => {
+      b.classList.add('nocap'); b.setAttribute('aria-disabled', 'true'); b.title = 'Needs a colour printer. This shop prints black & white only.';
+      const sub = b.querySelector('.tsub'); if (sub) sub.textContent = 'Needs colour · not here';
+      b.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); setStatus('Photo prints need a colour printer. This shop prints black & white only.', 'err'); }, true);
+    });
+  }
+  if (!can.duplex) {
+    lockCard('duplex', 'double', 'This shop prints on one side only.');
+    if (state.duplex === 'double') { state.duplex = 'single'; document.querySelectorAll('.cards[data-group="duplex"] .ocard').forEach(o => o.classList.toggle('active', o.dataset.value === 'single')); }
+  }
+  batch.setAbilities && batch.setAbilities(can);
+}
 function renderPriceLabels() {
   document.getElementById('priceBw').textContent = rs(prices.bw) + ' per page';
-  document.getElementById('priceColor').textContent = rs(prices.color) + ' per page';
-  const dbl = perPage(state.colorMode, true);
-  const single = perPage(state.colorMode, false);
-  document.getElementById('priceDouble').textContent = dbl === single ? 'Both sides of the sheet' : rs(dbl) + ' per page';
+  if (can.color) document.getElementById('priceColor').textContent = rs(prices.color) + ' per page';
+  if (prices.glossy) document.getElementById('priceGlossy').textContent = rs(prices.glossy) + ' per page · for photos';
+  const dbl = perPage(state.colorMode, true, 'plain');
+  const single = perPage(state.colorMode, false, 'plain');
+  if (can.duplex) document.getElementById('priceDouble').textContent = dbl === single ? 'Both sides of the sheet' : rs(dbl) + ' per page';
 }
 
 // --- File pick ---
@@ -292,10 +344,12 @@ async function handleFile(file, { skipCompress = false, signature = null } = {})
 document.querySelectorAll('.cards').forEach(row => {
   row.querySelectorAll('.ocard').forEach(card => {
     card.addEventListener('click', () => {
+      if (card.classList.contains('nocap')) return;   // the shop can't print this
       row.querySelectorAll('.ocard').forEach(o => o.classList.remove('active'));
       card.classList.add('active');
       if (row.dataset.group === 'color') state.colorMode = card.dataset.value;
       if (row.dataset.group === 'duplex') state.duplex = card.dataset.value;
+      if (row.dataset.group === 'paper') setPaper(card.dataset.value);
       renderPriceLabels();
       updatePrice();
     });
@@ -329,6 +383,7 @@ function updatePrice() {
       ['Pages × copies', `${state.pages} × ${state.copies}`],
       ['Colour', state.colorMode === 'color' ? 'Colour' : 'Black & white'],
       ['Sides', state.duplex === 'double' ? 'Double-sided' : 'Single-sided'],
+      ...(state.paper === 'glossy' ? [['Paper', 'Glossy photo paper']] : []),
       ...(state.service ? [['Service', state.service.name + (fee ? ' · ' + rs(fee) : '')]] : []),
       ['Rate', rs(per) + ' per page'],
       ...(discount ? [['Coupon ' + state.coupon.code, '− ' + rs(discount)]] : []),
@@ -418,6 +473,7 @@ async function startOrder(mode) {
         consent: consentChk.checked,
         accountCode: state.account ? state.account.code : undefined,
         exactSize: state.exact ? true : undefined,
+        paper: state.paper === 'glossy' ? 'glossy' : undefined,
         appRef,
         delivery: delivery ? delivery.payload() : undefined,
         testMode: testMode || undefined,
@@ -641,7 +697,8 @@ const tools = initTools({
   onFile: (file, meta) => {
     state.service = meta.service || null;
     state.exact = !!meta.exact;
-    if (meta.forceColour) setColourMode('color');
+    if (meta.forceColour && can.color) setColourMode('color');
+    if (meta.forceColour && prices.glossy) setPaper('glossy');   // photo sheets: glossy paper when the shop has it
     filenameLabel.textContent = file.name;
     next1.style.display = '';
     handleFile(file, { skipCompress: true });
@@ -679,7 +736,7 @@ async function applyCoupon() {
     const res = await fetch('/api/coupons/check', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, shopSlug, items: batch.active ? batch.payload() : undefined, serviceId: state.service ? state.service.id : undefined,
-        colorMode: state.colorMode, duplex: state.duplex === 'double', pages: state.pages, copies: state.copies }),
+        colorMode: state.colorMode, duplex: state.duplex === 'double', pages: state.pages, copies: state.copies, paper: state.paper === 'glossy' ? 'glossy' : undefined }),
     });
     const d = await res.json();
     if (d.valid) { state.coupon = { code: d.code, discount: d.discount }; setCouponMsg(`✓ ${d.code} applied — you save ${rs(d.discount)}`, 'ok'); }

@@ -1,9 +1,10 @@
 import { isLegacyAgentKey } from '@/lib/auth';
 import { listRecentUnpaidRazorpayJobs, markPaid, findExpiredPrintedBlobs, clearJobBlob } from '@/lib/orders/jobs';
 import { checkAndBindMachine } from '@/lib/printing/printers';
-import { listPendingPrintJobs, assignPrinter, claimUnassignedJobs } from '@/lib/printing/queue';
+import { listPendingPrintJobs, assignPrinter, claimUnassignedJobs, listGlossyWaiting } from '@/lib/printing/queue';
 import { getShopByApiKey } from '@/lib/shops/shops';
-import { getPlan } from '@/lib/plans';
+import { getPlan, canRoutePrinters } from '@/lib/plans';
+import { printKind } from '@/lib/printing/kind';
 import { findCapturedPayment, isConfigured } from '@/lib/razorpay';
 import { deleteFile } from '@/lib/blob';
 import { privateEnabled, signFileLink } from '@/lib/privateBlob';
@@ -61,12 +62,13 @@ async function handler(req, res) {
   const printerId = req.headers['x-printer-id'] || null;
   const machineId = req.headers['x-machine-id'] || null;
 
-  let shopId = null, shopPrintMode = 'pc';
+  let shopId = null, shopPrintMode = 'pc', printerRouting = true;
   if (!isLegacyAgentKey(agentKey)) {
     const shop = await getShopByApiKey(agentKey);
     if (!shop) return res.status(401).json({ error: 'Invalid agent key' });
     shopId = shop.id;
     shopPrintMode = shop.print_mode || 'pc';
+    printerRouting = canRoutePrinters(shop);
 
     // One-shop-key-one-computer enforcement (same as heartbeat.js).
     const bind = await checkAndBindMachine(shopId, machineId, null, getPlan(shop.plan) ? getPlan(shop.plan).maxPrinters : 1);
@@ -103,6 +105,10 @@ async function handler(req, res) {
 
   return res.status(200).json({
     serverTime: Date.now(),
+    // PC Pro (several printers): the PC app may send B&W, colour and photo orders to different printers.
+    printerRouting,
+    // Paid glossy-paper orders waiting until the shop loads glossy paper (the PC shows them with a Print button).
+    glossyWaiting: shopId ? (await listGlossyWaiting(shopId).catch(() => [])).map(j => ({ code: j.code, filename: j.filename, pages: j.pages, copies: j.copies })) : [],
     jobs: jobs.map(j => ({
       code: j.code,
       filename: j.filename,
@@ -115,6 +121,7 @@ async function handler(req, res) {
       colorMode: j.color_mode,
       duplex: j.duplex,
       exactSize: !!j.exact_size,
+      kind: printKind(j),   // 'bw' | 'color' | 'photo': which of the shop's printers it goes to
       attempt: (j.print_attempts || 0) + 1,
     })),
   });
