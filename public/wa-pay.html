@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>DocuFast — Pay for your print</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0A2E6E;color:#fff;font:15px 'Segoe UI',system-ui,sans-serif;padding:18px}
+.card{width:100%;max-width:380px;background:#fff;color:#0B2160;border-radius:18px;padding:22px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.b{font-size:22px;font-weight:800;margin-bottom:4px}.b b{color:#F4B000}
+.sub{color:#5b6b8c;font-size:13px;margin-bottom:16px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;text-align:left;margin:0 0 16px;font-size:14px}
+dt{color:#5b6b8c}dd{margin:0;font-weight:600;text-align:right}
+.total{font-size:28px;font-weight:800;margin:6px 0 14px}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:#F4B000;font-weight:800;font-size:16px;color:#071F4D;cursor:pointer}
+button:disabled{opacity:.6}
+.msg{margin-top:12px;font-size:14px;color:#5b6b8c;min-height:20px}
+.ok{font-size:44px;margin:4px 0}
+.small{font-size:12px;color:#8a97b3;margin-top:14px}
+</style></head>
+<body><div class="card" id="card">
+<div class="b">Docu<b>Fast</b> India</div><div class="sub">Print order from WhatsApp</div>
+<div id="body"><p class="msg">Loading your order…</p></div>
+<div class="small">Secure payment by Razorpay · UPI, cards, net banking</div>
+</div>
+<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+<script>
+var q = new URLSearchParams(location.search), code = (q.get('c') || '').toUpperCase(), t = q.get('t') || '';
+var body = document.getElementById('body'), job = null;
+function inr(p) { return '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+function esc(s) { var d = document.createElement('div'); d.textContent = String(s == null ? '' : s); return d.innerHTML; }
+function done() {
+  body.innerHTML = '<div class="ok">✅</div><p style="font-weight:700;font-size:17px;margin:4px 0">Payment received</p>'
+    + '<p class="msg">Order <b>' + esc(code) + '</b> is sent to the shop for printing. We will message you on WhatsApp when it is ready.<br><br>You can close this page now.</p>';
+}
+function show() {
+  if (job.paid) return done();
+  if (job.status === 'expired' || job.status === 'refunded') { body.innerHTML = '<p class="msg">This order has expired. Please send your file again on WhatsApp.</p>'; return; }
+  body.innerHTML = '<dl><dt>Order</dt><dd>' + esc(job.code) + '</dd><dt>Shop</dt><dd>' + esc(job.shop) + '</dd>'
+    + '<dt>Pages</dt><dd>' + esc(job.pages) + ' × ' + esc(job.copies) + ' cop' + (job.copies > 1 ? 'ies' : 'y') + '</dd>'
+    + '<dt>Print</dt><dd>' + (job.colorMode === 'color' ? 'Colour' : 'Black & white') + ', ' + (job.duplex ? 'both sides' : 'one side') + '</dd></dl>'
+    + '<div class="total">' + inr(job.amount) + '</div><button id="pay" type="button">Pay ' + inr(job.amount) + '</button><p class="msg" id="m"></p>';
+  document.getElementById('pay').onclick = pay;
+}
+function pay() {
+  var btn = document.getElementById('pay'), m = document.getElementById('m');
+  if (!window.Razorpay) { m.textContent = 'The payment window could not load. Check your internet and try again.'; return; }
+  btn.disabled = true; m.textContent = 'Opening secure payment…';
+  new Razorpay({
+    key: job.razorpayKeyId, order_id: job.razorpayOrderId, amount: job.amount, currency: 'INR',
+    name: 'DocuFast India', description: 'Print order ' + job.code, theme: { color: '#0B2160' },
+    modal: { ondismiss: function () { btn.disabled = false; m.textContent = 'Payment not completed.'; } },
+    handler: function (r) {
+      m.textContent = 'Confirming payment…';
+      fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) })
+        .then(function (x) { if (!x.ok) throw new Error(); done(); })
+        .catch(function () { m.textContent = 'Payment received. Confirming it can take a minute; you will get a WhatsApp message.'; });
+    },
+  }).open();
+}
+fetch('/api/jobs/' + encodeURIComponent(code) + '/checkout?t=' + encodeURIComponent(t))
+  .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Could not load the order'); return j; }); })
+  .then(function (j) { job = j; show(); })
+  .catch(function (e) { body.innerHTML = '<p class="msg">' + esc(e.message) + '</p>'; });
+</script></body></html>
