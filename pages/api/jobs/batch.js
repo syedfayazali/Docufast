@@ -12,6 +12,7 @@ import { checkCheckoutDelivery, insertCheckoutDelivery, markDeliveryPaidForJob }
 import { readBytes } from '@/lib/privateBlob';
 import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
+import { prepareOrderPdf } from '@/lib/pdfUnlock';
 import { maskAadhaar } from '@/lib/mask';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
@@ -23,6 +24,7 @@ async function pagesOf(name, buffer) {
   const ext = name.toLowerCase().split('.').pop();
   const problem = fileProblem(ext, buffer);
   if (problem) return { error: problem };
+  if (ext === 'pdf') { const prep = await prepareOrderPdf(buffer); if (prep.error) return { error: prep.error, code: 'pdf_password' }; buffer = prep.buffer; }
   if (ext === 'pdf') { const n = await countPdfPages(buffer); return n ? { pages: n } : { error: 'We could not read the page count of this PDF. Please save it again as a normal PDF.' }; }
   if (IMAGES.includes(ext)) return { pages: 1 };
   if (ext === 'docx') { const n = countDocxPages(buffer); return n ? { pages: n } : { error: 'We could not read the page count of this Word file. Please save it as a PDF instead.' }; }

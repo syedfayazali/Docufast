@@ -119,6 +119,33 @@ test('after payment the shop PC gets it, prints it, and status shows printed', a
   assert.ok(st.body.job.printedAt);
 });
 
+test('restricted PDF (admit card style, opens without a password) is accepted and the shop gets an unlocked copy', async () => {
+  const r = await actor().post('/api/jobs', { filename: 'admit-card.pdf', blobUrl: fileUrl('restricted-aes256.pdf'), pages: 1, copies: 1, colorMode: 'bw', shopSlug: 'test-shop', consent: true });
+  assert.equal(r.status, 201, r.text);
+  const st = await actor().get(`/api/jobs/${r.body.code}`);
+  assert.equal(st.body.job.pages, 2, 'pages counted from the unlocked copy');
+  assert.equal((await actor().post(`/api/jobs/${r.body.code}/pay`)).status, 200);
+  const p = await actor().get('/api/agent/pending', agentHeaders());
+  const j = p.body.jobs.find(x => x.code === r.body.code);
+  assert.ok(j, 'paid restricted-PDF order reaches the shop PC');
+  const dl = await fetch(j.blobUrl);
+  assert.equal(dl.status, 200);
+  const bytes = Buffer.from(await dl.arrayBuffer());
+  assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+  assert.ok(!/\/Encrypt\s/.test(bytes.toString('latin1')), 'the printer gets an unlocked copy');
+  await actor().post(`/api/agent/${r.body.code}/result`, { success: true }, agentHeaders());
+});
+
+test('a PDF that really needs a password is refused before payment, with a clear code', async () => {
+  const det = await actor().post('/api/detect-pages', { filename: 'aadhaar.pdf', blobUrl: fileUrl('password-RAVI1998.pdf') });
+  assert.equal(det.status, 200);
+  assert.equal(det.body.code, 'pdf_password');
+  const r = await actor().post('/api/jobs', { filename: 'aadhaar.pdf', blobUrl: fileUrl('password-RAVI1998.pdf'), pages: 1, copies: 1, colorMode: 'bw', shopSlug: 'test-shop', consent: true });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.code, 'pdf_password');
+  assert.match(r.body.error, /password/i);
+});
+
 test('shop portal: PIN sign-in sees the order; wrong PIN refused; collect marks handed over', async () => {
   assert.equal((await actor({ 'x-staff-slug': 'test-shop', 'x-staff-pin': '000000' }).get('/api/admin/jobs')).status, 401);
   assert.equal((await actor().get('/api/admin/jobs')).status, 401);

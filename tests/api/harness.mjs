@@ -5,7 +5,7 @@
 //   TEST_PG=postgresql://postgres@localhost:5433   (a Postgres server you can create databases on)
 //   npm run test:api
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 
@@ -41,6 +41,8 @@ export async function start() {
   dbUrl = `${base}/${dbName}`;
   mkdirSync(FILES, { recursive: true });
   writeFileSync(FILES + '/one.pdf', pdf(1)); writeFileSync(PUSH_FILE, ''); writeFileSync(FILES + '/three.pdf', pdf(3));
+  // Real locked PDFs (tests/fixtures): a restricted admit-card style one and one that needs a password.
+  for (const n of ['restricted-aes256.pdf', 'password-RAVI1998.pdf']) copyFileSync(new URL(`../fixtures/${n}`, import.meta.url), FILES + '/' + n);
 
   const env = { ...process.env, NODE_ENV: 'development', DATABASE_URL: dbUrl, DATABASE_SSL: '0', OWNER_KEY, SESSION_SECRET: 'test-session-' + randomBytes(8).toString('hex'),
     DF_TEST_FILES: FILES, DF_TEST_PUSH_FILE: PUSH_FILE, DF_TEST_GOOGLE: '1', GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com', FILE_LINK_SECRET: 'test-file-links-' + randomBytes(6).toString('hex'), RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', BREVO_API_KEY: '', RESEND_API_KEY: '', SUPABASE_URL: '', USE_SUPABASE: '', PRIVATE_BLOB_READ_WRITE_TOKEN: '', NEXT_TELEMETRY_DISABLED: '1' };

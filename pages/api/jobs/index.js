@@ -9,6 +9,7 @@ import { createOrder, isConfigured } from '@/lib/razorpay';
 import { readBytes } from '@/lib/privateBlob';
 import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
+import { prepareOrderPdf } from '@/lib/pdfUnlock';
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 import { maskAadhaar } from '@/lib/mask';
 import { checkCheckoutDelivery, insertCheckoutDelivery, markDeliveryPaidForJob } from '@/lib/delivery/deliveries';
@@ -56,6 +57,13 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
   const ext = filename.toLowerCase().split('.').pop();
   const problem = fileProblem(ext, buffer);
   if (problem) return res.status(400).json({ error: problem });
+  if (ext === 'pdf') {
+    // Restricted PDFs (admit cards, hall tickets) open without a password: unlock and carry on.
+    // Only PDFs that truly need a password are refused.
+    const prep = await prepareOrderPdf(buffer);
+    if (prep.error) return res.status(400).json({ error: prep.error, code: 'pdf_password' });
+    buffer = prep.buffer;
+  }
 
   let pageCount = claimed;
   if (ext === 'pdf') {

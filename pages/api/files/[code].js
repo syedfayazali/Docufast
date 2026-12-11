@@ -6,6 +6,7 @@ import { Readable } from 'stream';
 import { getJob, logFileAccess } from '@/lib/orders/jobs';
 import { privateEnabled, readPrivate, verifyFileLink, isBlobUrl } from '@/lib/privateBlob';
 import { api } from '@/lib/api';
+import { isEncryptedPdf, unlockPdf } from '@/lib/pdfUnlock';
 
 // Big scans take a while to stream to the shop; raise the function time limit.
 export const config = { api: { responseLimit: false }, maxDuration: 60 };
@@ -31,6 +32,22 @@ async function handler(req, res) {
 
   if (privateEnabled()) {
     const f = await readPrivate(job.blob_url);
+    if (f && /\.pdf$/i.test(job.filename || '')) {
+      // Restricted PDFs (admit cards etc.) carry "no printing" flags that make
+      // printer software refuse them. They open without a password, so hand the
+      // shop a normal, unlocked copy. Everything else is sent byte-for-byte.
+      const bytes = Buffer.from(await new Response(f.stream).arrayBuffer());
+      let out = bytes;
+      if (isEncryptedPdf(bytes)) {
+        const r = await unlockPdf(bytes, '');
+        if (r.ok) out = r.buffer;
+        else console.warn('[files] restricted PDF could not be unlocked', code, r.error || 'needs password');
+      }
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Length', String(out.length));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).send(out);
+    }
     if (f) {
       res.setHeader('Content-Type', f.contentType);
       if (f.size) res.setHeader('Content-Length', String(f.size));

@@ -13,6 +13,7 @@ import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 //   Other — returns null (user must enter manually)
 
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
+import { prepareOrderPdf } from '@/lib/pdfUnlock';
 import { api } from '@/lib/api';
 
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
@@ -48,14 +49,20 @@ async function handler(req, res) {
     const buffer = await bufferFromRequest(req);
     const ext = (filename || '').toLowerCase().split('.').pop();
 
+    let buffer2 = buffer;
     const problem = fileProblem(ext, buffer);
     if (problem) return res.status(200).json({ pages: null, problem, filename });
+    if (ext === 'pdf') {
+      const prep = await prepareOrderPdf(buffer);
+      if (prep.error) return res.status(200).json({ pages: null, problem: prep.error, code: 'pdf_password', filename });
+      buffer2 = prep.buffer;
+    }
 
     let pages = null;
     let method = 'unknown';
 
     if (ext === 'pdf') {
-      pages = await countPdfPages(buffer);
+      pages = await countPdfPages(buffer2);
       method = 'pdf-parse';
     } else if (ext === 'docx') {
       pages = countDocxPages(buffer);
