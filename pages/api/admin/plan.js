@@ -18,7 +18,7 @@ async function handler(req, res, auth) {
     return res.status(200).json({
       billing: billingState(shop), payEnabled: isConfigured(),
       auto: { on: autoOn, status: shop.sub_status || null, term: shop.sub_term || null },
-      plans: PLANS.filter(p => !p.comingSoon).map(p => ({ id: p.id, family: p.family, name: p.name, monthly: p.price, yearly: yearlyPrice(p), maxPrinters: p.maxPrinters })),
+      plans: PLANS.filter(p => !p.comingSoon).map(p => ({ id: p.id, family: p.family, name: p.name, monthly: p.price, yearly: yearlyPrice(p), maxPrinters: p.maxPrinters, blurb: p.blurb, features: p.features })),
       extras: Object.values(EXTRAS), featuredUntil,
     });
   }

@@ -202,11 +202,8 @@ function paintPrinting(d) {
   }
   if (NATIVE_SHOP) paintThisPhone();
 }
-if (NATIVE_SHOP) document.querySelectorAll('[data-goplans]').forEach(b => { b.style.display = 'none'; });
-document.querySelectorAll('[data-goplans]').forEach(b => b.onclick = () => {
-  document.querySelector('#viewTabs [data-view=settings]')?.click();
-  setTimeout(() => document.getElementById('planCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-});
+// "See plans" opens the Subscription page (in the DF Shop app too: it shows the plans; buying stays outside the app).
+document.querySelectorAll('[data-goplans]').forEach(b => b.onclick = () => openSetPage('sub'));
 async function loadPrinting() {
   if (IN_APP) return;
   try { const r = await fetch('/api/admin/printing', { headers: authHeaders() }); if (r.ok) paintPrinting(await r.json()); } catch { /* optional */ }
@@ -316,34 +313,36 @@ async function loadPlan() {
   const card = document.getElementById('planCard');
   try {
     const res = await fetch('/api/admin/plan', { headers: authHeaders() });
-    if (!res.ok) return;
+    if (!res.ok) { paintSubUnknown(); return; }
     planData = await res.json();
     const b = planData.billing;
+    paintSubscription(planData);
     if (b.state === 'free') { card.style.display = 'none'; return; }   // own shop: no plan
     paintExtras();
     loadReferrals();
-    const label = { trial: 'Free trial', active: 'Plan active', grace: 'Plan ended — renew now', expired: 'Plan paused — renew to take orders' }[b.state];
-    const until = new Date(b.until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-    document.getElementById('planTitle').textContent = `${label} · ${(planData.plans.find(x => x.id === b.plan) || {}).name || b.plan.toUpperCase()}`;
-    document.getElementById('planInfo').textContent = b.daysLeft >= 0 ? `Until ${until} (${b.daysLeft} days left)` : `Ended ${until}`;
     const pick = document.getElementById('planPick');
     const fam = { mobile: 'Mobile (phone printing)', pc: 'PC (Windows app)' };
     pick.innerHTML = Object.keys(fam).map(f => `<optgroup label="${fam[f]}">` + planData.plans.filter(p => p.family === f).map(p => `<option value="${p.id}"${p.id === b.plan ? ' selected' : ''}>${p.name}</option>`).join('') + '</optgroup>').join('');
     const paint = () => {
-      const p = planData.plans.find(x => x.id === pick.value);
+      const p = planData.plans.find(x => x.id === pick.value) || planData.plans[0];
       const auto = planData.auto.on;
       pick.disabled = auto;
       document.getElementById('payMonthly').textContent = auto ? `Auto-renew is ON (${planData.auto.term})` : `Subscribe ${rsn(p.monthly)} / month · AutoPay`;
       document.getElementById('payYearly').textContent = auto ? 'Stop auto-renew' : `Subscribe ${rsn(p.yearly)} / year · AutoPay (save ${Math.round((1 - p.yearly / (p.monthly * 12)) * 100)}%)`;
       document.getElementById('payMonthly').disabled = auto;
       document.getElementById('payOnce').style.display = auto ? 'none' : '';
+      markPickedPlan(p.id);
     };
     pick.onchange = paint; paint();
+    document.getElementById('planTitle').textContent = planData.auto.on ? 'Auto-renew is on' : b.state === 'active' ? 'Renew or change your plan' : 'Subscribe';
+    document.getElementById('planInfo').textContent = planData.auto.on ? 'Your plan renews by itself. To change plan, stop auto-renew first.' : 'Pick a plan above, then pay by UPI, card or net banking. AutoPay renews it by itself; you can stop it any time.';
     // DF Shop Android app: no buying inside the app (Google Play billing rules). The plan shows
     // here; renewals and changes happen outside the app with DocuFast India.
     if (NATIVE_SHOP) {
       card.querySelector('.row-wrap').style.display = 'none';
-      document.getElementById('planMsg').textContent = 'To renew or change your plan, contact DocuFast India.';
+      document.getElementById('planTitle').textContent = b.state === 'active' ? 'Renew or change your plan' : 'How to subscribe';
+      document.getElementById('planInfo').textContent = '';
+      document.getElementById('planMsg').textContent = 'To subscribe, renew or change your plan, contact DocuFast India.';
     }
     document.getElementById('payMonthly').onclick = () => payPlan('monthly');
     document.getElementById('payYearly').onclick = () => planData.auto.on ? stopAuto() : payPlan('yearly');
@@ -357,9 +356,98 @@ async function loadPlan() {
       b.state === 'grace' ? 'Your plan has ended. ' + (NATIVE_SHOP ? 'Contact DocuFast India to renew' : 'Tap to renew') + ' so customer orders do not stop.' :
       `Your ${b.state === 'trial' ? 'trial' : 'plan'} ends in ${b.daysLeft} day${b.daysLeft === 1 ? '' : 's'}. ${renew}`;
     bar.style.display = soon ? 'block' : 'none';
-    bar.onclick = () => document.querySelector('#viewTabs [data-view=settings]').click();
-  } catch { /* plan card is optional */ }
+    bar.onclick = () => openSetPage('sub');
+    scheduleSubNudge(b);
+  } catch { paintSubUnknown(); }
 }
+
+// ---- Subscription page: where the shop stands, days left, and the plans ----
+const escH = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDay = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const daysTxt = n => (n <= 0 ? 'Ends today' : `${n} day${n === 1 ? '' : 's'} left`);
+function paintSubUnknown() {
+  if ($s('subHeroTitle').textContent !== 'Checking your plan…') return;   // keep what we already showed
+  $s('subHeroTitle').textContent = 'Your plan'; $s('subHeroSub').textContent = 'Could not load. Open to try again.';
+  $s('subPill').textContent = 'Plan'; $s('subPlanName').textContent = 'Could not load your plan';
+  $s('subLine').textContent = 'Check your internet, then come back to this page.';
+}
+function paintSubscription(d) {
+  const b = d.billing, plan = d.plans.find(x => x.id === b.plan);
+  const name = plan ? plan.name : (b.plan ? String(b.plan).toUpperCase() : '');
+  const until = b.until ? fmtDay(b.until) : '';
+  const tone = b.state === 'free' || b.state === 'active' ? 'ok' : b.state === 'trial' ? (b.daysLeft <= 7 ? 'warn' : 'trial') : b.state === 'grace' ? 'warn' : 'bad';
+  // Settings menu: the first row
+  const hero = $s('subHero'); hero.className = 'sub-hero ' + tone;
+  const heroTitle = { free: 'Everything unlocked', trial: `Free trial · ${name}`, active: `Subscribed · ${name}`, grace: 'Your plan has ended', expired: 'Your shop is paused' }[b.state];
+  const heroSub = { free: 'No subscription needed for this shop', trial: `Ends ${until}. Subscribe to keep getting orders.`, active: d.auto.on ? `Renews by itself on ${until}` : `Valid till ${until}`, grace: 'Subscribe now so customer orders don\'t stop', expired: 'New customer orders are paused. Subscribe to restart.' }[b.state];
+  $s('subHeroTitle').textContent = heroTitle; $s('subHeroSub').textContent = heroSub;
+  const showDays = b.state === 'trial' || b.state === 'active';
+  $s('subHeroDays').hidden = !showDays; $s('subHeroDays').textContent = showDays ? daysTxt(b.daysLeft) : '';
+  // Subscription page: status card
+  $s('subStatus').className = 'card set-card sub-status ' + tone;
+  $s('subPill').textContent = { free: 'Owner account', trial: 'Free trial', active: 'Subscribed', grace: 'Plan ended', expired: 'Paused' }[b.state];
+  $s('subPlanName').textContent = b.state === 'free' ? 'All features' : name;
+  $s('subDays').hidden = !showDays;
+  if (showDays) { $s('subDaysNum').textContent = Math.max(0, b.daysLeft); $s('subDaysLbl').textContent = b.daysLeft === 1 ? 'day left' : 'days left'; }
+  $s('subLine').textContent = {
+    free: 'Every feature is unlocked for this shop and there is nothing to pay.',
+    trial: `Your free trial ends on ${until}. Everything works during the trial. Subscribe before then so customer orders don't stop.`,
+    active: `Your plan is valid till ${until}.`,
+    grace: `Your plan ended on ${until}. Orders keep coming for a few more days. Subscribe now so they don't stop.`,
+    expired: `Your plan ended on ${until}. New customer orders are paused; orders already paid still print. Subscribe to start again.`,
+  }[b.state];
+  const autoEl = $s('subAuto');
+  autoEl.textContent = b.state === 'free' ? '' : d.auto.on ? `Auto-renew is on (${d.auto.term}).` : b.state === 'active' ? `Auto-renew is off. Renew before ${until} to keep your shop open.` : '';
+  autoEl.hidden = !autoEl.textContent;
+  // The plans, grouped by how the shop prints
+  const wrap = $s('subPlansWrap');
+  if (b.state === 'free' || !d.plans.length) { wrap.hidden = true; return; }
+  const fams = [['mobile', 'Mobile · print from a phone'], ['pc', 'PC · print from a shop computer']];
+  $s('subPlansHead').textContent = b.state === 'active' ? 'All plans' : 'Choose a plan';
+  $s('subPlans').innerHTML = fams.map(([f, label]) => {
+    const list = d.plans.filter(p => p.family === f); if (!list.length) return '';
+    return `<div class="sub-fam">${escH(label)}</div>` + list.map(p => {
+      const save = p.yearly && p.monthly ? Math.round((1 - p.yearly / (p.monthly * 12)) * 100) : 0;
+      return `<button type="button" class="card sub-plan${p.id === b.plan ? ' current' : ''}" data-plan="${escH(p.id)}">
+        <span class="sp-top"><b>${escH(p.name)}</b>${p.id === b.plan ? '<em>Your plan</em>' : ''}</span>
+        ${p.blurb ? `<small class="sp-blurb">${escH(p.blurb)}</small>` : ''}
+        <span class="sp-price"><b>${rsn(p.monthly)}</b> / month<span class="sp-year">or ${rsn(p.yearly)} / year${save > 0 ? ` · save ${save}%` : ''}</span></span>
+        ${(p.features || []).length ? `<ul>${p.features.slice(0, 5).map(x => `<li>${escH(x)}</li>`).join('')}</ul>` : ''}
+      </button>`;
+    }).join('');
+  }).join('');
+  wrap.hidden = false;
+  $s('subPlans').querySelectorAll('[data-plan]').forEach(el => el.onclick = () => {
+    const pick = $s('planPick');
+    if (!pick.disabled && [...pick.options].some(o => o.value === el.dataset.plan)) { pick.value = el.dataset.plan; pick.onchange && pick.onchange(); }
+    else markPickedPlan(el.dataset.plan);
+    if (!NATIVE_SHOP && !planData.auto.on) $s('planCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  markPickedPlan(b.plan);
+}
+function markPickedPlan(id) { document.querySelectorAll('#subPlans [data-plan]').forEach(el => el.classList.toggle('picked', el.dataset.plan === id)); }
+
+// Ask to subscribe, after the shop has explored: only on a trial in its last 7 days, or when the plan
+// has ended; only after 90 seconds in the app; at most once a day on this phone or computer.
+let subNudgeTimer = null;
+function scheduleSubNudge(b) {
+  clearTimeout(subNudgeTimer);
+  if (!b || !['trial', 'grace', 'expired'].includes(b.state) || (b.state === 'trial' && b.daysLeft > 7)) return;
+  const key = 'df_sub_nudge', today = new Date().toLocaleDateString('en-CA');
+  if (ls.get(key) === today) return;
+  subNudgeTimer = setTimeout(() => {
+    if (ls.get(key) === today || setHash() === 'sub' || document.querySelector('.pm-sheet:not([hidden])')) return;
+    $s('subNudgeTitle').textContent = b.state === 'trial' ? (b.daysLeft <= 0 ? 'Your free trial ends today' : `Your free trial ends in ${b.daysLeft} day${b.daysLeft === 1 ? '' : 's'}`) : b.state === 'grace' ? 'Your plan has ended' : 'Your shop is paused';
+    $s('subNudgeBody').textContent = b.state === 'trial' ? 'We hope DocuFast is helping your shop. Subscribe to keep getting customer orders after the trial.'
+      : b.state === 'grace' ? 'Customer orders keep coming for a few more days. Subscribe now so they don\'t stop.'
+      : 'New customer orders are paused until you subscribe. Orders already paid still print.';
+    $s('subNudge').hidden = false;
+    ls.set(key, today);
+  }, 90000);
+}
+$s('subNudgeLater').onclick = () => { $s('subNudge').hidden = true; };
+$s('subNudgeGo').onclick = () => { $s('subNudge').hidden = true; openSetPage('sub'); };
+$s('subNudge').onclick = e => { if (e.target === $s('subNudge')) $s('subNudge').hidden = true; };
 async function loadReferrals() {
   const res = await fetch('/api/admin/referrals', { headers: authHeaders() }).catch(() => null);
   if (!res || !res.ok) return;
@@ -751,9 +839,33 @@ function clearError() {
 
 
 
+// ---- Settings: a short menu; each row opens its own page ----
+// Opening a page adds "#set-<page>" to the address, so the phone's Back button (and the browser's)
+// returns to the menu instead of leaving the app.
+const SET_PAGES = ['sub', 'profile', 'prices', 'printing', 'alerts', 'account', 'data'];
+const setHash = () => { const m = location.hash.match(/^#set-(\w+)$/); return m && SET_PAGES.includes(m[1]) ? m[1] : null; };
+const clearSetHash = () => { if (location.hash.startsWith('#set-')) history.replaceState(null, '', location.pathname + location.search); };
+clearSetHash();   // a reload never lands inside a page before sign-in
+function showSetPage(page) {
+  const p = SET_PAGES.includes(page) ? page : null;
+  $s('setHome').hidden = !!p;
+  document.querySelectorAll('#viewSettings .set-page').forEach(el => { el.hidden = el.dataset.page !== p; });
+  window.scrollTo({ top: 0 });
+}
+function openSetPage(page) {
+  const tab = document.querySelector('#viewTabs [data-view=settings]');
+  if (tab && !tab.classList.contains('on')) tab.click();
+  if (setHash() !== page) history.pushState({ setPage: page }, '', '#set-' + page);
+  showSetPage(page);
+}
+document.querySelectorAll('#setHome button[data-page]').forEach(b => b.addEventListener('click', () => openSetPage(b.dataset.page)));
+document.querySelectorAll('#viewSettings .set-back').forEach(b => b.addEventListener('click', () => { if (setHash()) history.back(); else showSetPage(null); }));
+window.addEventListener('popstate', () => { if (document.querySelector('#viewTabs [data-view=settings]')?.classList.contains('on')) showSetPage(setHash()); });
+
 // Orders / Insights / Plan & settings tabs
 document.getElementById('viewTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-view]'); if (!b) return;
+  clearSetHash(); showSetPage(null);   // a tab always opens at its start (settings: the menu)
   document.querySelectorAll('#viewTabs button').forEach(x => x.classList.toggle('on', x === b));
   const v = b.dataset.view;
   document.getElementById('viewOrders').style.display = v === 'orders' ? 'block' : 'none';
