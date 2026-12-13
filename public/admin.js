@@ -116,7 +116,7 @@ async function loadSettings() {
     const d = await res.json();
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
     $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy));
-    $s('sRetention').value = d.retentionMinutes ?? '';
+    $s('sRetention').value = d.retentionMinutes ?? ''; if ((d.retentionMinutes || 30) !== keepMinutes) { keepMinutes = d.retentionMinutes || 30; boardSig = ''; refresh(); }   // Reprint buttons follow the kept time
     if (d.counter) { $s('sCounterOn').checked = !!d.counter.on; $s('sCounterMax').value = toR(d.counter.max); $s('sCounterAuto').value = d.counter.auto ? toR(d.counter.auto) : '0'; }
     $s('sKey').dataset.k = d.agentKey || '';
     showHours(d.hours);
@@ -293,7 +293,7 @@ if (NATIVE_SHOP) {
   };
 }
 
-$s('saveRetention').onclick = () => setCall({ retentionMinutes: $s('sRetention').value.trim() === '' ? null : Number($s('sRetention').value) }, $s('saveRetention'), 'Saved.');
+$s('saveRetention').onclick = async () => { if (await setCall({ retentionMinutes: $s('sRetention').value.trim() === '' ? null : Number($s('sRetention').value) }, $s('saveRetention'), 'Saved.')) loadSettings(); };
 $s('savePin').onclick = async () => {
   const pin = $s('sNewPin').value.trim();
   if (await setCall({ newPin: pin }, $s('savePin'), 'PIN changed. Use the new PIN next time you sign in.')) { pinInput.value = pin; $s('sNewPin').value = ''; }
@@ -305,6 +305,15 @@ $s('expBtn').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(await res.blob()); a.download = 'orders.csv';
   document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
 };
+
+// How long printed files are kept (minutes): a printed order can be reprinted only within this time.
+let keepMinutes = 30;
+// A button that is working shows it and can't be tapped again until the server answers.
+async function busy(btn, label, work) {
+  if (!btn || btn.disabled) return;
+  const was = btn.textContent; btn.disabled = true; btn.textContent = label;
+  try { return await work(); } finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = was; } }
+}
 
 // ---- Plan & renewal ----
 let planData = null;
@@ -684,54 +693,47 @@ function jobCard(job, kind) {
   const file = document.createElement('div'); file.className = 'jfile'; file.textContent = job.filename; file.title = job.filename;
   const meta = document.createElement('div'); meta.className = 'jmeta';
   meta.textContent = `${job.pages} pg × ${job.copies} · ${job.colorMode === 'color' ? 'Colour' : 'B&W'}${job.duplex ? ' · Double-sided' : ''} · ₹${(job.amount / 100).toFixed(2)}`;
-  div.append(code);
-  if (job.delivery) { const dv = document.createElement('div'); dv.className = 'jmeta'; dv.style.cssText = 'font-weight:700;color:#7a5600;background:#FFF4D6;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0;'; dv.textContent = job.delivery === 'delivered' ? 'Delivered home' : job.delivery === 'picked_up' ? 'Collected by DocuFast executive' : 'HOME DELIVERY · keep aside for executive'; div.append(dv); }
-  if (job.serviceName) { const sv = document.createElement('div'); sv.className = 'jmeta'; sv.style.fontWeight = '700'; sv.style.color = 'var(--navy)'; sv.textContent = job.serviceName; div.append(sv); }
-  if (job.sigStatus) {
-    // Checked on the customer's phone before upload (Protected PDF tool).
-    const sg = document.createElement('div'); sg.className = 'jmeta';
-    const ok = job.sigStatus === 'valid', bad = job.sigStatus === 'changed';
-    sg.style.cssText = `font-weight:700;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0;${ok ? 'color:#166534;background:#E7F6EC;' : bad ? 'color:#9A1B12;background:#FDECEA;' : 'color:#7a5600;background:#FFF4D6;'}`;
-    sg.textContent = (ok ? 'Signature valid' : bad ? 'Signature broken' : job.sigStatus === 'added' ? 'Changed after signing' : job.sigStatus === 'untrusted' ? 'Signer not confirmed' : 'Signature not checked') + (job.sigSigner ? ' · ' + job.sigSigner : '');
-    sg.title = 'Digital signature checked on the customer\'s phone before upload';
-    div.append(sg);
-  }
-  div.append(file, meta);
   const cash = '₹' + (job.amount / 100).toFixed(2);
-  if (job.paper === 'glossy') {
-    // The customer paid for glossy photo paper.
-    const g = document.createElement('div'); g.className = 'jtag glossy';
-    g.textContent = job.waitingForPaper ? 'GLOSSY PHOTO PAPER · load it, then press Print' : 'GLOSSY PHOTO PAPER';
-    div.insertBefore(g, div.children[1] || null);
-    if (job.waitingForPaper && kind === 'queue') {
-      const b = document.createElement('button'); b.className = 'retry-btn go-btn'; b.textContent = 'Glossy paper loaded — print now';
-      b.addEventListener('click', async () => {
-        if (!(await dfConfirm(`Is glossy photo paper loaded in the printer?\n${job.code} will print now.`, { ok: 'Yes, print now' }))) return;
-        b.disabled = true; b.textContent = 'Sending to printer…';
-        const r = await fetch(`/api/admin/jobs/${encodeURIComponent(job.code)}/paper-ready`, { method: 'POST', headers: authHeaders() });
-        if (!r.ok) { const d = await r.json().catch(() => ({})); b.disabled = false; b.textContent = 'Glossy paper loaded — print now'; alert(d.error || 'Could not start printing.'); return; }
-        refresh();
-      });
-      setTimeout(() => div.appendChild(b), 0);
-    }
-  }
+  // Labels, always in the same order and one row: money first, then where it came from, then paper and extras.
+  const tags = document.createElement('div'); tags.className = 'jtags';
+  const tag = (cls, text, title) => { const t = document.createElement('span'); t.className = 'jtag' + (cls ? ' ' + cls : ''); t.textContent = text; if (title) t.title = title; tags.append(t); return t; };
+  if (kind === 'hold') tag('', 'PAY AT COUNTER · waiting for customer');
+  else if (job.payAtCounter && !job.collectedAt && (kind === 'queue' || kind === 'printed')) tag('cash', 'COLLECT ' + cash + ' AT COUNTER');
   if (job.source === 'whatsapp') {
     // Sent to this shop by the DocuFast WhatsApp bot (paid online).
-    const t = document.createElement('div'); t.className = 'jtag wa'; t.title = 'The customer ordered on the DocuFast WhatsApp number';
-    t.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.2-1.2-.2-.2-.4-.3z"/></svg>';
-    t.append('WHATSAPP ORDER · from DocuFast');
-    div.insertBefore(t, div.children[1] || null);
+    const t = tag('wa', 'WHATSAPP ORDER · from DocuFast', 'The customer ordered on the DocuFast WhatsApp number');
+    t.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.2-1.2-.2-.2-.4-.3z"/></svg>');
   }
-  if (job.isTest) { const t = document.createElement('div'); t.className = 'jtag'; t.style.cssText = 'background:#EDE7FF;color:#4C2BB5;'; t.textContent = 'TEST ORDER · no money'; div.insertBefore(t, div.children[1] || null); }
+  if (job.paper === 'glossy') tag('glossy', job.waitingForPaper ? 'GLOSSY PHOTO PAPER · load it, then press Print' : 'GLOSSY PHOTO PAPER');
+  if (job.delivery) tag('cash', job.delivery === 'delivered' ? 'DELIVERED HOME' : job.delivery === 'picked_up' ? 'COLLECTED BY DOCUFAST EXECUTIVE' : 'HOME DELIVERY · keep aside for executive');
+  if (job.serviceName) tag('svc', job.serviceName);
+  if (job.sigStatus) {
+    // Checked on the customer's phone before upload (Protected PDF tool).
+    const ok = job.sigStatus === 'valid', bad = job.sigStatus === 'changed';
+    tag(ok ? 'ok' : bad ? 'bad' : 'cash', (ok ? 'Signature valid' : bad ? 'Signature broken' : job.sigStatus === 'added' ? 'Changed after signing' : job.sigStatus === 'untrusted' ? 'Signer not confirmed' : 'Signature not checked') + (job.sigSigner ? ' · ' + job.sigSigner : ''),
+      'Digital signature checked on the customer\'s phone before upload');
+  }
+  if (job.isTest) tag('test', 'TEST ORDER · no money');
+  div.append(code);
+  if (tags.childElementCount) div.append(tags);
+  div.append(file, meta);
+  if (job.paper === 'glossy' && job.waitingForPaper && kind === 'queue') {
+    const b = document.createElement('button'); b.className = 'retry-btn go-btn'; b.textContent = 'Glossy paper loaded — print now';
+    b.addEventListener('click', async () => {
+      if (!(await dfConfirm(`Is glossy photo paper loaded in the printer?\n${job.code} will print now.`, { ok: 'Yes, print now' }))) return;
+      await busy(b, 'Sending to printer…', async () => {
+        const r = await fetch(`/api/admin/jobs/${encodeURIComponent(job.code)}/paper-ready`, { method: 'POST', headers: authHeaders() }).catch(() => null);
+        if (!r || !r.ok) { const d = r ? await r.json().catch(() => ({})) : {}; dfAlert(d.error || (r ? 'Could not start printing.' : 'No internet. Check the connection and try again.')); return; }
+        await refresh();
+      });
+    });
+    div.appendChild(b);
+  }
   if (kind === 'hold') {
-    const t = document.createElement('div'); t.className = 'jtag'; t.textContent = 'PAY AT COUNTER · waiting for customer'; div.insertBefore(t, div.children[1] || null);
     const b = document.createElement('button'); b.className = 'retry-btn go-btn'; b.textContent = 'Customer here — print';
-    b.addEventListener('click', async () => { if (await dfConfirm(`Print ${job.code} now?\nCheck the code on the customer's phone and collect ${cash}.`, { ok: 'Print now' })) markCollected(job.code); });
+    b.addEventListener('click', async () => { if (await dfConfirm(`Print ${job.code} now?\nCheck the code on the customer's phone and collect ${cash}.`, { ok: 'Print now' })) busy(b, 'Sending to printer…', () => markCollected(job.code)); });
     div.appendChild(b);
     return div;
-  }
-  if (job.payAtCounter && !job.collectedAt && (kind === 'queue' || kind === 'printed')) {
-    const t = document.createElement('div'); t.className = 'jtag cash'; t.textContent = 'COLLECT ' + cash + ' AT COUNTER'; div.insertBefore(t, div.children[1] || null);
   }
   if (kind === 'failed') {
     const err = document.createElement('div'); err.className = 'jerr'; err.textContent = job.printError || 'Print failed';
@@ -740,12 +742,14 @@ function jobCard(job, kind) {
   if (kind === 'printed') {
     const hv = document.createElement('div'); hv.className = 'jmeta';
     if (job.collectedAt) { hv.style.cssText = 'font-weight:700;color:#2E6B4F;'; hv.textContent = '✓ Collected ' + new Date(job.collectedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); div.appendChild(hv); }
-    else if (!job.delivery) { const b = document.createElement('button'); b.className = 'retry-btn'; b.style.marginRight = '6px'; b.textContent = job.payAtCounter ? 'Paid ' + cash + ' & collected' : 'Collected'; b.addEventListener('click', async () => { if (await dfConfirm(job.payAtCounter ? `Customer paid ${cash} and took ${job.code}?` : 'Hand over ' + job.code + '?\nCheck the code on the customer\'s phone first.', { ok: job.payAtCounter ? 'Yes, paid & collected' : 'Hand over' })) markCollected(job.code); }); div.appendChild(b); }
+    else if (!job.delivery) { const b = document.createElement('button'); b.className = 'retry-btn ok-btn'; b.textContent = job.payAtCounter ? 'Paid ' + cash + ' & collected' : 'Collected'; b.addEventListener('click', async () => { if (await dfConfirm(job.payAtCounter ? `Customer paid ${cash} and took ${job.code}?` : 'Hand over ' + job.code + '?\nCheck the code on the customer\'s phone first.', { ok: job.payAtCounter ? 'Yes, paid & collected' : 'Hand over' })) busy(b, 'Saving…', () => markCollected(job.code)); }); div.appendChild(b); }
   }
-  if (kind === 'failed' || kind === 'printed') {
+  // Reprint only while the file is still kept (Settings > Orders & files); after that the button would only fail.
+  const canReprint = kind === 'printed' && (!job.printedAt || Date.now() - new Date(job.printedAt).getTime() < keepMinutes * 60000);
+  if (kind === 'failed' || canReprint) {
     const btn = document.createElement('button'); btn.className = 'retry-btn';
     btn.textContent = kind === 'failed' ? 'Retry print' : 'Reprint';
-    btn.addEventListener('click', () => kind === 'failed' ? retryPrint(job.code) : reprintJob(job.code));
+    btn.addEventListener('click', () => kind === 'failed' ? busy(btn, 'Sending to printer…', () => retryPrint(job.code)) : reprintJob(job.code, btn));
     div.appendChild(btn);
   }
   return div;
@@ -781,28 +785,30 @@ function renderBoard(jobs) {
   newCodes = new Set();
 }
 
-async function reprintJob(code) {
-  if (!(await dfConfirm('Print order ' + code + ' again?\nThis only works for 30 minutes after printing.', { ok: 'Reprint' }))) return;
-  const res = await fetch(`/api/admin/jobs/${code}/retry?reprint=1`, { method: 'POST', headers: authHeaders() });
-  if (!res.ok) {
-    const d = await res.json().catch(() => ({}));
-    alert(d?.error || 'Reprint failed.');
-    return;
-  }
-  refresh();
+async function reprintJob(code, btn) {
+  if (!(await dfConfirm(`Print order ${code} again?\nThis works for ${keepMinutes >= 120 ? Math.round(keepMinutes / 60) + ' hours' : keepMinutes + ' minutes'} after printing, while the file is kept.`, { ok: 'Reprint' }))) return;
+  await busy(btn, 'Sending to printer…', async () => {
+    const res = await fetch(`/api/admin/jobs/${code}/retry?reprint=1`, { method: 'POST', headers: authHeaders() }).catch(() => null);
+    if (!res || !res.ok) {
+      const d = res ? await res.json().catch(() => ({})) : {};
+      dfAlert(d?.error || (res ? 'Could not reprint. The file may already be deleted.' : 'No internet. Check the connection and try again.'));
+      return;
+    }
+    await refresh();
+  });
 }
 
 async function retryPrint(code) {
   const res = await fetch(`/api/admin/jobs/${code}/retry`, {
     method: 'POST',
     headers: authHeaders()
-  });
-  if (!res.ok) {
-    const d = await res.json().catch(() => ({}));
-    alert(d?.error || 'Retry failed — check your PIN.');
+  }).catch(() => null);
+  if (!res || !res.ok) {
+    const d = res ? await res.json().catch(() => ({})) : {};
+    dfAlert(d?.error || (res ? 'Could not retry. Check the printer and try again.' : 'No internet. Check the connection and try again.'));
     return;
   }
-  refresh();
+  await refresh();
 }
 
 async function copyShopLink() {
@@ -907,11 +913,13 @@ function delta(now, before) {
 }
 async function loadInsights() {
   const days = document.getElementById('insDays').value;
-  const res = await fetch('/api/admin/analytics?days=' + encodeURIComponent(days), { headers: authHeaders() });
-  if (!res.ok) return;
+  const ie = document.getElementById('insEmpty');
+  const res = await fetch('/api/admin/analytics?days=' + encodeURIComponent(days), { headers: authHeaders() }).catch(() => null);
+  if (!res || !res.ok) { ie.textContent = 'Could not load your numbers. Check the internet, then open Insights again.'; ie.style.display = 'block'; return; }
   const a = await res.json();
   const empty = !a.orders;
-  document.getElementById('insEmpty').style.display = empty ? 'block' : 'none';
+  ie.textContent = 'No orders in this period yet. Once customers start ordering, your busy hours and trends appear here.';
+  ie.style.display = empty ? 'block' : 'none';
   const k = document.getElementById('insKpis');
   k.innerHTML = `
     <div class="kpi"><div class="lbl">Orders</div><div class="num">${a.orders}</div><div class="sub">${delta(a.orders, a.previous.orders)}</div></div>
@@ -965,28 +973,38 @@ if (IN_APP) loadDashboard();
 
 // ---- Reviews: read and reply (the shop can never edit or delete one) ----
 const escR = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
 async function loadReviews() {
-  const res = await fetch('/api/admin/reviews', { headers: authHeaders() });
-  if (!res.ok) return;
+  const sum = document.getElementById('revSummary'), list = document.getElementById('revList');
+  const res = await fetch('/api/admin/reviews', { headers: authHeaders() }).catch(() => null);
+  if (!res || !res.ok) { sum.innerHTML = '<p class="hint">Could not load reviews. Check the internet, then open Reviews again.</p>'; return; }
   const { reviews, orderRatings = [] } = await res.json();
-  const avg = reviews.length ? (reviews.reduce((a, r) => a + r.rating, 0) / reviews.length).toFixed(1) : null;
-  document.getElementById('revSummary').textContent = avg ? `${avg} ★ from ${reviews.length} review${reviews.length > 1 ? 's' : ''}` : 'No reviews yet.';
-  document.getElementById('revList').innerHTML = reviews.map(r => `<div class="card" style="padding:14px 18px;margin-top:10px;">
-    <div style="display:flex;justify-content:space-between;gap:8px;"><b style="color:#F5A400;">${'★'.repeat(r.rating)}<span style="color:#C9CEDB;">${'★'.repeat(5 - r.rating)}</span></b><span style="font-size:12px;color:var(--slate);">${escR(r.name || 'Customer')} · ${new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span></div>
-    ${r.body ? `<div style="font-size:14px;margin-top:6px;">${escR(r.body)}</div>` : ''}
-    <div style="display:flex;gap:8px;margin-top:10px;"><input class="sin" id="rep-${r.id}" maxlength="500" style="flex:1;margin:0;" placeholder="Reply as the shop" value="${escR(r.reply || '')}"><button class="retry-btn" type="button" onclick="saveReply(${r.id})">${r.reply ? 'Update reply' : 'Reply'}</button></div></div>`).join('');
+  const avg = reviews.length ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length : 0;
+  const waiting = reviews.filter(r => !r.reply).length;
+  sum.innerHTML = reviews.length
+    ? `<div class="card rev-head"><div class="rev-avg">${avg.toFixed(1)}</div><div><div class="rev-stars">${stars(Math.round(avg))}</div><small>${reviews.length} review${reviews.length > 1 ? 's' : ''}${waiting ? ` · ${waiting} without your reply` : ' · all replied'}</small></div></div>`
+    : '<div class="card rev-head"><div><b>No reviews yet</b><small>Customers who paid through DocuFast can leave one after their order.</small></div></div>';
+  list.innerHTML = reviews.map(r => `<div class="card rev-card">
+    <div class="rev-top"><span class="rev-stars">${stars(r.rating)}</span><span class="rev-who">${escR(r.name || 'Customer')} · ${new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span></div>
+    ${r.body ? `<p class="rev-body">${escR(r.body)}</p>` : '<p class="rev-body muted">No comment, stars only.</p>'}
+    ${r.reply ? `<div class="rev-reply"><small>Your reply</small>${escR(r.reply)}</div>` : ''}
+    <div class="rev-form"><input class="sin" id="rep-${r.id}" maxlength="500" placeholder="${r.reply ? 'Change your reply' : 'Reply as the shop'}" value="${escR(r.reply || '')}"><button class="btn${r.reply ? '' : ' primary'}" type="button" data-reply="${r.id}">${r.reply ? 'Update' : 'Reply'}</button></div></div>`).join('');
+  list.querySelectorAll('[data-reply]').forEach(b => b.onclick = () => saveReply(Number(b.dataset.reply), b));
   if (orderRatings.length) {
     const oa = (orderRatings.reduce((a, r) => a + r.rating, 0) / orderRatings.length).toFixed(1);
-    document.getElementById('revList').insertAdjacentHTML('beforeend', `<div class="card" style="padding:14px 18px;margin-top:14px;"><b>Order ratings (private)</b>
-      <div class="note">${oa} ★ from ${orderRatings.length} repeat order${orderRatings.length > 1 ? 's' : ''}. Only you see these.</div>
-      ${orderRatings.slice(0, 20).map(r => `<div style="margin-top:8px;border-top:1px solid #eee;padding-top:8px;">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} <span class="note">${new Date(r.at).toLocaleDateString('en-IN')}</span>${r.body ? `<div>${escR(r.body)}</div>` : ''}</div>`).join('')}</div>`);
+    list.insertAdjacentHTML('beforeend', `<div class="card rev-card"><b>Order ratings (private)</b>
+      <p class="hint">${oa} ★ from ${orderRatings.length} repeat order${orderRatings.length > 1 ? 's' : ''}. Only you see these.</p>
+      ${orderRatings.slice(0, 20).map(r => `<div class="rev-private"><span class="rev-stars">${stars(r.rating)}</span> <span class="rev-who">${new Date(r.at).toLocaleDateString('en-IN')}</span>${r.body ? `<div>${escR(r.body)}</div>` : ''}</div>`).join('')}</div>`);
   }
 }
-async function saveReply(id) {
+async function saveReply(id, btn) {
   const reply = document.getElementById('rep-' + id).value;
-  const res = await fetch('/api/admin/reviews', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ id, reply }) });
-  if (!res.ok) { alert('Could not save the reply.'); return; }
-  loadReviews();
+  await busy(btn, 'Saving…', async () => {
+    const res = await fetch('/api/admin/reviews', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ id, reply }) }).catch(() => null);
+    if (!res || !res.ok) { saveToast(res ? 'Could not save the reply. Please try again.' : 'No internet. Check the connection and try again.', false); return; }
+    saveToast('Reply saved. Customers see it under the review.', true);
+    await loadReviews();
+  });
 }
 window.saveReply = saveReply;
 
@@ -1011,7 +1029,8 @@ window.markCollected = markCollected;
 document.getElementById('handForm').addEventListener('submit', async e => {
   e.preventDefault();
   const inp = document.getElementById('handCode');
-  if (await markCollected(inp.value)) inp.value = '';
+  if (!inp.value.trim()) { const m = document.getElementById('handMsg'); m.style.color = '#B3261E'; m.textContent = 'Type the order code from the customer\'s phone.'; inp.focus(); return; }
+  await busy(e.target.querySelector('button[type=submit]'), 'Checking…', async () => { if (await markCollected(inp.value)) inp.value = ''; });
 });
 
 
@@ -1058,8 +1077,8 @@ async function loadPayouts() {
     renderPayouts(await res.json());
   } catch { /* offline — keep what is shown */ }
 }
-document.getElementById('poSave').addEventListener('click', async () => {
-  const msg = document.getElementById('poMsg'); msg.textContent = 'Saving…'; msg.style.color = '';
+document.getElementById('poSave').addEventListener('click', e => busy(e.currentTarget, 'Saving…', async () => {
+  const msg = document.getElementById('poMsg'); msg.textContent = ''; msg.style.color = '';
   try {
     const res = await fetch('/api/admin/payouts', { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ upi: document.getElementById('poUpi').value, name: document.getElementById('poName').value }) });
@@ -1067,7 +1086,7 @@ document.getElementById('poSave').addEventListener('click', async () => {
     if (!res.ok) { msg.textContent = d.error || 'Could not save'; msg.style.color = '#B42318'; saveToast(d.error || 'Could not save', false); return; }
     renderPayouts(d); msg.textContent = 'Saved'; msg.style.color = '#0F7A4A'; saveToast('UPI ID saved.', true);
   } catch { msg.textContent = 'No internet. Try again.'; msg.style.color = '#B42318'; }
-});
+}));
 
 
 // ---- Board on phones: one column at a time ----

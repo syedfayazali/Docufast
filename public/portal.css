@@ -352,3 +352,17 @@
 .sub-plan ul{margin:10px 0 0;padding:0 0 0 18px;font-size:12.5px;line-height:1.55;color:#4A5878}
 .nudge-ic{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:var(--navy-tint);margin-bottom:12px}.nudge-ic .ic{width:26px;height:26px;color:var(--navy)}
 @media(min-width:900px){.set-home,.set-page{max-width:760px}}
+/* ---- Order cards, reviews (v2026-12-13b) ---- */
+.jtags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.jtags .jtag{margin:0}
+.jtag.svc{color:var(--navy);background:var(--navy-tint)}.jtag.ok{color:#166534;background:#E7F6EC}.jtag.bad{color:#9A1B12;background:#FDECEA}.jtag.test{color:#4C2BB5;background:#EDE7FF}
+.c-printed .jcard .retry-btn.ok-btn{background:var(--green);border-color:var(--green);color:#fff}
+.jcard .retry-btn:disabled,.sp .btn:disabled{opacity:.6;cursor:default}
+.rev-head{display:flex;align-items:center;gap:14px;padding:16px}.rev-head small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}.rev-head b{font-size:15px;color:var(--navy-deep)}
+.rev-avg{font-size:34px;font-weight:800;color:var(--navy-deep);line-height:1}
+.rev-stars{color:#F5A400;letter-spacing:1px;font-size:15px}
+.rev-card{padding:14px 16px;margin-top:10px}
+.rev-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.rev-who{font-size:12px;color:var(--muted)}
+.rev-body{font-size:14px;line-height:1.5;margin:8px 0 0;color:var(--navy-deep)}.rev-body.muted{color:var(--muted);font-style:italic}
+.rev-reply{margin-top:10px;padding:9px 12px;border-radius:12px;background:var(--navy-tint);font-size:13.5px;color:var(--navy-deep)}.rev-reply small{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:2px}
+.rev-form{display:flex;gap:8px;margin-top:10px}.rev-form .sin{flex:1;margin:0}
+.rev-private{margin-top:8px;border-top:1px solid var(--line);padding-top:8px;font-size:13.5px}
