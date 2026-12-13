@@ -347,7 +347,10 @@ test('owner adds a rider with their Gmail; rider signs in with Google, goes on d
   const si = await rider.post('/api/rider', { action: 'google', credential: 'test:Imran.Rider@gmail.com' });
   assert.equal(si.status, 200, si.text);
   assert.equal((await rider.get('/api/rider')).body.me.email, RIDER.email);
-  assert.equal((await rider.post('/api/rider', { action: 'duty', on: true })).status, 200);
+  const duty = await rider.post('/api/rider', { action: 'duty', on: true });
+  assert.equal(duty.status, 200, duty.text);
+  assert.equal(duty.body.onDuty, true, 'the answer says the state now saved, so the app can show it at once');
+  assert.equal((await rider.post('/api/rider', { action: 'duty', on: true })).body.onDuty, true, 'a second tap with the same choice changes nothing');
   assert.equal((await rider.post('/api/rider', { action: 'push', token: RIDER_PHONE, app: 'android-rider 1.0' })).status, 200);
   let me = await rider.get('/api/rider');
   assert.ok(!me.body.offers.some(o => o.code === S.dl.code), 'unpaid delivery is not offered');

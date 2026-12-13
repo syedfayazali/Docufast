@@ -29,6 +29,9 @@ module.exports = {
       // the frame rule of an earlier version and left "Shop & earnings" blank).
       { source: '/admin.html', headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }] },
       { source: '/admin', headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }] },
+      // DF Rider shows this page: same rule, so a rider never keeps an old copy after a fix.
+      { source: '/rider.html', headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }] },
+      { source: '/rider', headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }] },
     ];
   },
   // Shop invite links: software.docufastindia.com/r/SAIX482 -> the pricing page with the code.

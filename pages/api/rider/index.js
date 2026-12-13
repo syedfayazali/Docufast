@@ -44,14 +44,16 @@ async function handler(req, res) {
   if (req.method === 'GET') {
     const [jobs, offers, earn] = await Promise.all([listExecutiveJobs(me.id), listOpenOffers(me), riderEarnings(me.id)]);
     return res.status(200).json({
-      me: { name: me.name, phone: me.phone, email: me.google_email || null, onDuty: me.on_duty, vehicle: me.vehicle, upi: me.upi, upiName: me.upi_name, sharePct: Number(me.share_pct) },
+      me: { name: me.name, phone: me.phone, email: me.google_email || null, onDuty: me.on_duty, vehicle: me.vehicle, upi: me.upi, upiName: me.upi_name, sharePct: Number(me.share_pct),
+        // seconds since the last location reached us (null: none yet), so the app can say when it is not arriving
+        locAgeSec: me.loc_at ? Math.max(0, Math.round((Date.now() - new Date(me.loc_at).getTime()) / 1000)) : null },
       jobs, offers, earnings: earn,
     });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
     switch (b.action) {
-      case 'duty': await setRiderDuty(me.id, !!b.on); return res.status(200).json({ ok: true });
+      case 'duty': return res.status(200).json({ ok: true, onDuty: await setRiderDuty(me.id, !!b.on) });
       case 'accept': { const r = await acceptDelivery(me.id, b.id); return res.status(r.ok ? 200 : 409).json(r); }
       case 'location': {
         if (!(await rateLimit('rloc:' + me.id, 30, 60))) return res.status(429).json({ ok: false });

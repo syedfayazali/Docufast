@@ -25,6 +25,20 @@
 .duty .tr{width:44px;height:28px;border-radius:99px;background:#C3CAD7;position:relative;transition:background .2s}
 .duty .tr::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
 .duty.on{background:var(--green-t);color:#11703A}.duty.on .tr{background:var(--green)}.duty.on .tr::after{transform:translateX(16px)}
+.duty:disabled{cursor:default}.duty.busy{opacity:.85}.duty.busy .tr::after{animation:dpulse .8s ease-in-out infinite alternate}
+@keyframes dpulse{from{opacity:1}to{opacity:.35}}
+@keyframes dspin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:18px;height:18px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:dspin .7s linear infinite;vertical-align:-4px}
+.dutycard{background:#fff;border:1px solid var(--line);border-radius:22px;padding:18px;text-align:center;margin-top:12px}
+.dutycard .ring{width:58px;height:58px;border-radius:50%;background:#EEF0F4;color:var(--muted);display:grid;place-items:center;margin:0 auto 10px}
+.dutycard b{display:block;font-size:17px;color:var(--navy-deep)}.dutycard p{margin:4px 0 14px;color:var(--muted);font-size:14px}
+.startbtn{height:56px;font-size:17px;background:var(--green)!important;border-color:var(--green)!important;color:#fff!important}
+.warnbar{display:flex;gap:10px;align-items:flex-start;background:var(--orange-t);border:1px solid #F7C9A9;color:#7A3410;border-radius:16px;padding:12px 14px;margin-top:12px;font-size:13.5px}
+.warnbar b{display:block;font-size:14px;color:#7A3410}.warnbar .btn{margin-top:8px;min-height:36px;font-size:13px}
+.netbar{background:#FEECEB;color:#912018;border-radius:14px;padding:10px 14px;font-size:13.5px;font-weight:600;margin-bottom:12px;display:none}
+.netbar.show{display:block}
+.boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--navy);color:#fff;text-align:center;padding:24px}
+.boot .spin{width:34px;height:34px;border-width:3.5px;color:var(--gold)}
 .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px}
 .stat b{display:block;font-size:20px;font-weight:800}.stat span{font-size:11.5px;color:var(--muted)}
@@ -46,8 +60,9 @@
 .digits{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
 .digits div{height:56px;border-radius:14px;background:#fff;border:2px solid #E3E8EF;display:grid;place-items:center;font-family:var(--mono);font-size:26px;font-weight:700;color:var(--navy)}
 .digits div.cur{border-color:var(--orange)}.digits div.f{border-color:var(--navy)}
-.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
-.keys button{height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 17px Inter,sans-serif;color:var(--navy-deep);cursor:pointer}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.keys button{height:48px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 19px Inter,sans-serif;color:var(--navy-deep);cursor:pointer}
+.keys button.fn{font-size:14px;color:var(--muted)}
 .keys button:active{background:var(--navy-tint)}
 .donerow{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:8px}
 .donerow i.ok{width:36px;height:36px;border-radius:11px;background:var(--green-t);color:var(--green);display:grid;place-items:center;font-style:normal;font-weight:800}
@@ -70,6 +85,13 @@
 </style>
 </head>
 <body class="sp">
+
+<!-- OPENING (first load) -->
+<main id="bootView" class="boot">
+  <span class="spin"></span>
+  <div id="bootTxt" style="font-weight:600;">Opening DF Rider…</div>
+  <button class="btn" type="button" id="bootRetry" style="display:none;background:var(--gold);border-color:var(--gold);color:var(--navy-deep);">Try again</button>
+</main>
 
 <!-- SIGN IN -->
 <main id="loginView" style="display:none;">
@@ -94,7 +116,7 @@
       <span class="avatar" id="avatar">R</span>
       <div class="who-txt"><div class="sub" style="font-size:12px;">DocuFast rider</div><div class="shop-title" id="myName">Rider</div></div>
     </div>
-    <button class="duty" id="dutyBtn" type="button"><span id="dutyTxt">Off duty</span><span class="tr"></span></button>
+    <button class="duty" id="dutyBtn" type="button" aria-pressed="false"><span id="dutyTxt">Off duty</span><span class="tr"></span></button>
   </header>
 
   <nav class="tabs tabs3" id="tabs" aria-label="Rider sections">
@@ -107,12 +129,18 @@
     <div class="toast" id="toast" role="status"></div>
 
     <section id="v-today">
+      <div class="netbar" id="netBar" role="status"></div>
       <div class="stats3">
         <div class="stat"><b id="sToday" style="color:#11703A;">₹0</b><span>Earned today</span></div>
         <div class="stat"><b id="sCount">0</b><span>Deliveries</span></div>
         <div class="stat"><b id="sKm">0 km</b><span>Travelled</span></div>
       </div>
-      <div id="offDuty" class="empty" style="display:none;"><b>You are off duty</b>Switch on duty at the top to get new orders near you.</div>
+      <div id="offDuty" class="dutycard" style="display:none;">
+        <span class="ring"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 7M12 10L10 6H7"/></svg></span>
+        <b>You are off duty</b><p>Start duty to get new delivery orders near you.</p>
+        <button class="btn block startbtn" type="button" id="startDuty">Start duty</button>
+      </div>
+      <div id="locWarn" class="warnbar" style="display:none;" role="alert"></div>
       <div id="offers"></div>
       <div id="active"></div>
       <h2 style="font-size:15px;margin:18px 2px 0;" id="doneTitle"></h2>
@@ -174,15 +202,22 @@
 const $ = id => document.getElementById(id);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = p => '₹' + (Math.round(p) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const NO_NET = 'No internet. Check your connection and try again.';
+// Never throws: a lost connection comes back as status 0 with a message, so no button stays stuck.
 const api = async (method, body) => {
-  const r = await fetch('/api/rider', { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  try {
+    const r = await fetch('/api/rider', { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  } catch { return { ok: false, status: 0, data: { error: NO_NET } }; }
 };
 const nav = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=two-wheeler`;
 const PH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>';
 const GO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg>';
 
 let state = null, seenOffers = null, codes = {}, earnPeriod = 'week';
+// Duty: while a change is being saved the switch shows it at once and ignores more taps;
+// refreshes that started before the change was saved are dropped, so the switch never jumps back.
+let dutyBusy = false, dutyWant = null, dutyEpoch = 0, loadSeq = 0, shownSeq = 0;
 
 // DF Rider app: result of tapping Accept on a ringing offer
 window.dfNativeEvent = ev => {
@@ -238,10 +273,9 @@ function jobCard(j) {
     <div class="two"><a class="btn" href="${nav(j.lat, j.lng)}" target="_blank" rel="noopener" style="background:var(--orange);border-color:var(--orange);color:#fff;">${GO} Navigate</a><a class="btn" href="tel:${esc(j.phone)}">${PH} Call customer</a></div>
     <div class="codebox"><b style="font-size:14px;">At the door? Ask for the 4-digit code</b><div class="sub">It is on the customer's DocuFast app. Hand over only after it matches.</div>
       <div class="digits">${[0, 1, 2, 3].map(i => `<div class="${i === c.length ? 'cur' : c[i] ? 'f' : ''}">${c[i] || ''}</div>`).join('')}</div>
-      <div class="keys">${['1','2','3','4','5','6','7','8','9','0'].map(k => `<button type="button" onclick="key('${j.id}','${k}')">${k}</button>`).join('')}</div>
+      <div class="keys">${['1','2','3','4','5','6','7','8','9'].map(k => `<button type="button" onclick="key('${j.id}','${k}')">${k}</button>`).join('')}<button type="button" class="fn" onclick="codes['${j.id}']='';paint()">Clear</button><button type="button" onclick="key('${j.id}','0')">0</button><button type="button" class="fn" aria-label="Delete last digit" onclick="unkey('${j.id}')">⌫</button></div>
       <div class="msg" id="m-${j.id}" style="color:#B42318;"></div></div>
     <button class="btn block" type="button" ${c.length === 4 ? '' : 'disabled'} style="height:56px;margin-top:12px;font-size:16px;${c.length === 4 ? 'background:var(--green);border-color:var(--green);color:#fff;' : ''}" onclick="deliver('${j.id}', this)">${c.length === 4 ? '✓ Code matches, hand over' : "Enter the customer's code"}</button>
-    ${c ? `<button class="link-btn" type="button" onclick="codes['${j.id}']='';paint()">Clear code</button>` : ''}
   </section>`;
 }
 const hidden = new Set();
@@ -252,12 +286,12 @@ function paint() {
   $('signedAs').textContent = me.email ? 'Signed in with Google as ' + me.email : '';
   const ini = me.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   $('avatar').textContent = ini; $('avatar2').textContent = ini;
-  $('dutyBtn').classList.toggle('on', me.onDuty); $('dutyTxt').textContent = me.onDuty ? 'On duty' : 'Off duty';
+  paintDuty();
   $('sToday').textContent = inr(e.today.amount); $('sCount').textContent = e.today.count; $('sKm').textContent = e.today.km + ' km';
   const active = d.jobs.filter(j => j.status !== 'delivered'), done = d.jobs.filter(j => j.status === 'delivered');
   const offers = d.offers.filter(o => !hidden.has(o.id));
   $('offDuty').style.display = me.onDuty || active.length ? 'none' : 'block';
-  $('offers').innerHTML = offers.map(offerCard).join('') + (me.onDuty && !offers.length && !active.length ? '<div class="empty"><b>Waiting for orders…</b>New deliveries near you appear here with a sound.</div>' : '');
+  $('offers').innerHTML = offers.map(offerCard).join('') + (me.onDuty && !offers.length && !active.length ? '<div class="empty"><b>You are on duty. Waiting for orders…</b>New deliveries near you appear here with a sound. Keep DF Rider open or in the background.</div>' : '');
   $('active').innerHTML = active.map(jobCard).join('');
   $('doneTitle').textContent = done.length ? 'Delivered today' : '';
   $('done').innerHTML = done.map(j => `<div class="donerow"><i class="ok">✓</i><div style="flex:1;min-width:0;"><div class="big" style="font-size:14px;">${esc(j.name)}</div><div class="sub">From ${esc(j.shop_name)} · ${new Date(j.delivered_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</div></div><b style="color:#11703A;">+${inr(j.rider_pay ?? j.pay)}</b></div>`).join('');
@@ -280,11 +314,21 @@ function paint() {
   syncLocation();
 }
 
+function showNet(text) { const n = $('netBar'); n.textContent = text || ''; n.classList.toggle('show', !!text); }
 async function load() {
+  const seq = ++loadSeq, ep = dutyEpoch;
   const r = await api('GET');
-  if (r.status === 401) { $('loginView').style.display = 'block'; $('app').style.display = 'none'; stopLocation(); return; }
-  if (!r.ok) return;
-  $('loginView').style.display = 'none'; $('app').style.display = 'block';
+  if (seq < shownSeq) return;                       // a newer answer is already on screen
+  if (r.status === 401) { shownSeq = seq; $('bootView').style.display = 'none'; $('loginView').style.display = 'block'; $('app').style.display = 'none'; stopLocation(); return; }
+  if (!r.ok) {
+    const why = r.status === 0 ? 'No internet. Trying again…' : 'Could not refresh. Trying again…';
+    if (!state) { $('bootTxt').textContent = r.status === 0 ? 'No internet. Check your connection.' : 'Could not open DF Rider just now.'; $('bootRetry').style.display = ''; }
+    else showNet(why);
+    return;
+  }
+  if (dutyBusy || ep !== dutyEpoch) return;          // duty changed while this was on its way: it may be old
+  shownSeq = seq; showNet('');
+  $('bootView').style.display = 'none'; $('loginView').style.display = 'none'; $('app').style.display = 'block';
   const ids = r.data.offers.map(o => o.id);
   if (seenOffers) {
     const fresh = ids.filter(id => !seenOffers.has(id));
@@ -299,18 +343,25 @@ async function load() {
 }
 function hideOffer(id) { hidden.add(id); paint(); }
 async function accept(id, btn) {
-  btn.disabled = true; btn.textContent = 'Accepting…';
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Accepting…';
   const r = await api('POST', { action: 'accept', id });
-  if (!r.ok) toast(r.data.error || 'Could not accept', 'fail');
+  if (!r.ok) { toast(r.data.error || 'Could not accept', 'fail'); paint(); }
   else { stopRing(); window.DFSound && DFSound.play('accepted'); toast('Accepted. Go to the shop.', 'new'); }
   load();
 }
-async function pickup(id, btn) { btn.disabled = true; const r = await api('POST', { action: 'pickup', id }); if (!r.ok) toast(r.data.error || 'Could not update', 'fail'); load(); }
-function key(id, k) { const c = codes[id] || ''; codes[id] = c.length >= 4 ? k : c + k; paint(); }
+async function pickup(id, btn) {
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Saving…';
+  const r = await api('POST', { action: 'pickup', id });
+  if (!r.ok) { toast(r.data.error || 'Could not update', 'fail'); paint(); }
+  load();
+}
+function key(id, k) { const c = codes[id] || ''; if (c.length >= 4) return; codes[id] = c + k; paint(); }
+function unkey(id) { codes[id] = (codes[id] || '').slice(0, -1); paint(); }
 async function deliver(id, btn) {
-  btn.disabled = true;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Checking code…';
   const job = state.jobs.find(j => j.id === id);
   const r = await api('POST', { action: 'deliver', id, otp: codes[id] });
+  if (!r.ok && r.status === 0) { paint(); const m = $('m-' + id); if (m) m.textContent = NO_NET; return; }   // keep the code: nothing was checked
   if (!r.ok) { codes[id] = ''; paint(); const m = $('m-' + id); if (m) m.textContent = r.data.error || 'That code is wrong.'; window.DFSound && DFSound.play('wrongcode'); return; }
   delete codes[id];
   window.DFSound && DFSound.play('delivered'); navigator.vibrate && navigator.vibrate([100, 50, 100]);
@@ -320,22 +371,70 @@ async function deliver(id, btn) {
   load();
 }
 $('doneBtn').onclick = () => $('doneOverlay').classList.remove('show');
-$('dutyBtn').onclick = async () => { const on = !state.me.onDuty; await api('POST', { action: 'duty', on }); if (on) { window.DFSound && DFSound.play('duty'); askLocation(); } load(); };
+// ---- Duty
+function paintDuty() {
+  if (!state) return;
+  const on = dutyBusy ? dutyWant : !!state.me.onDuty, b = $('dutyBtn'), big = $('startDuty');
+  b.classList.toggle('on', on); b.classList.toggle('busy', dutyBusy); b.disabled = dutyBusy; b.setAttribute('aria-pressed', String(on));
+  $('dutyTxt').textContent = dutyBusy ? (dutyWant ? 'Starting…' : 'Stopping…') : on ? 'On duty' : 'Off duty';
+  big.disabled = dutyBusy; big.innerHTML = dutyBusy && dutyWant ? '<span class="spin"></span> Starting duty…' : 'Start duty';
+}
+async function setDuty(on) {
+  if (dutyBusy || !state) return;                    // one change at a time: extra taps do nothing
+  const carrying = state.jobs.filter(j => j.status === 'assigned' || j.status === 'picked_up').length;
+  dutyBusy = true; dutyWant = on; dutyEpoch++; paintDuty();
+  if (on && !IN_APP) askLocation();                  // browser: ask for location while the tap is fresh
+  const r = await api('POST', { action: 'duty', on });
+  dutyBusy = false; dutyEpoch++;
+  if (r.status === 401) { paintDuty(); return load(); }
+  if (!r.ok) { paintDuty(); toast(r.status === 0 ? 'No internet. Duty not changed. Try again.' : (r.data.error || 'Could not change duty. Try again.'), 'fail'); return; }
+  state.me.onDuty = 'onDuty' in r.data ? !!r.data.onDuty : on;
+  if (!state.me.onDuty) state.offers = [];
+  paint();
+  if (state.me.onDuty) { window.DFSound && DFSound.play('duty'); toast('You are on duty. New orders near you will ring.', 'new'); }
+  else toast(carrying ? `You are off duty. Finish your ${carrying} order${carrying > 1 ? 's' : ''}; location stays on until then.` : 'You are off duty. You will not get new orders.', 'hold');
+  load();
+}
+$('dutyBtn').onclick = () => setDuty(!state.me.onDuty);
+$('startDuty').onclick = () => setDuty(true);
 
 // Live location: shared while on duty or carrying an order; the customer sees it only for their own order.
-let watchId = null, lastSent = 0, lastPos = null;
-function askLocation() { if (!navigator.geolocation || watchId !== null) return;
-  watchId = navigator.geolocation.watchPosition(p => { lastPos = p.coords; sendLocation(); }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }); }
+// In the DF Rider app the phone itself sends location (also with the screen off) and asks for the
+// permission; asking from the page too made two permission requests at once, and Android drops one.
+const IN_APP = !!(window.DFNative && window.DFNative.setRiderTracking);
+let watchId = null, lastSent = 0, lastPos = null, locProblem = '', lastTracking = null, needSince = 0;
+function askLocation() { if (IN_APP || !navigator.geolocation || watchId !== null) return;
+  watchId = navigator.geolocation.watchPosition(p => { lastPos = p.coords; setLocProblem(''); sendLocation(); }, err => {
+    if (err.code === 1) { stopLocation(); setLocProblem('denied'); }     // permission refused
+    else if (err.code === 2) setLocProblem('off');                        // GPS switched off / no fix; keeps watching
+  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }); }
 function stopLocation() { if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+function setLocProblem(p) { if (p === locProblem) return; locProblem = p; paintLoc(); }
+function paintLoc() {
+  const w = $('locWarn'), need = state && (state.me.onDuty || state.jobs.some(j => j.status === 'assigned' || j.status === 'picked_up'));
+  // also from the server: on duty for over a minute and no location has reached us for 2.5 minutes
+  const stale = need && needSince && Date.now() - needSince > 75000 && (state.me.locAgeSec == null || state.me.locAgeSec > 150);
+  const problem = locProblem || (stale ? 'stale' : '');
+  if (!need || !problem) { w.style.display = 'none'; return; }
+  w.innerHTML = problem === 'stale'
+    ? '<div><b>We are not getting your location</b>Allow location for DF Rider and turn on GPS, so you get nearby orders and customers can track you.<br><button class="btn" type="button" id="locRetry">Try again</button></div>'
+    : problem === 'denied'
+    ? '<div><b>Location is not allowed</b>Allow location for DF Rider (phone Settings &gt; Apps &gt; DF Rider &gt; Permissions &gt; Location) so you get nearby orders and customers can track you.<br><button class="btn" type="button" id="locRetry">Try again</button></div>'
+    : '<div><b>Location is off</b>Turn on location (GPS) on your phone so you get nearby orders and customers can track you.</div>';
+  w.style.display = 'flex';
+  const b = $('locRetry'); if (b) b.onclick = () => { setLocProblem(''); lastTracking = null; askLocation(); syncLocation(); };
+}
 function sendLocation(force) {
   if (!lastPos || (!force && Date.now() - lastSent < 15000)) return;
   lastSent = Date.now(); api('POST', { action: 'location', lat: lastPos.latitude, lng: lastPos.longitude });
 }
 function syncLocation() {
   const need = state && (state.me.onDuty || state.jobs.some(j => j.status === 'assigned' || j.status === 'picked_up'));
-  if (need) askLocation(); else stopLocation();
-  // DF Rider Android app: keep sending location with the screen off
-  try { window.DFNative && window.DFNative.setRiderTracking(!!need); } catch {}
+  if (need) { if (locProblem !== 'denied') askLocation(); } else stopLocation();
+  // DF Rider Android app: keep sending location with the screen off. Told only when it changes,
+  // so the phone does not ask for location permission again on every refresh.
+  if (!!need !== lastTracking) { if (need && !lastTracking) needSince = Date.now(); if (!need) needSince = 0; lastTracking = !!need; try { window.DFNative && window.DFNative.setRiderTracking(!!need); } catch {} }
+  paintLoc();
 }
 setInterval(() => sendLocation(), 15000);
 
@@ -347,8 +446,13 @@ $('earnSeg').addEventListener('click', e => { const b = e.target.closest('button
   document.querySelectorAll('#earnSeg button').forEach(x => x.classList.toggle('on', x === b)); earnPeriod = b.dataset.p; paint(); });
 // profile
 $('saveMe').onclick = async () => {
+  const b = $('saveMe'); if (b.disabled) return;
+  b.disabled = true; b.textContent = 'Saving…'; $('meMsg').textContent = '';
   const r = await api('POST', { action: 'profile', vehicle: $('mVehicle').value, upi: $('mUpi').value, upiName: $('mUpiName').value });
-  $('meMsg').style.color = r.ok ? '#11703A' : '#B42318'; $('meMsg').textContent = r.ok ? 'Saved.' : (r.data.error || 'Could not save.'); if (r.ok) load();
+  b.disabled = false; b.textContent = 'Save';
+  if (r.ok) { Object.assign(state.me, { vehicle: $('mVehicle').value.toUpperCase().replace(/\s+/g, ' ').trim() || null, upi: $('mUpi').value.trim().toLowerCase() || null, upiName: $('mUpiName').value.trim() || null }); }
+  $('meMsg').style.color = r.ok ? '#11703A' : '#B42318'; $('meMsg').textContent = r.ok ? '✓ Saved' : (r.data.error || 'Could not save.');
+  clearTimeout($('meMsg').h); if (r.ok) { $('meMsg').h = setTimeout(() => { $('meMsg').textContent = ''; }, 4000); load(); }
 };
 (function soundPicker() {
   const box = $('soundSets'); if (!window.DFSound) return;
@@ -379,11 +483,12 @@ if (NATIVE_G) {
   };
   document.head.appendChild(sc);
 }).catch(() => {});
-$('outBtn').onclick = async () => { try { window.DFNative && window.DFNative.disablePush && window.DFNative.disablePush(); } catch {} await new Promise(r => setTimeout(r, 400)); await api('POST', { action: 'logout' }); try { window.google && google.accounts.id.disableAutoSelect(); } catch {} state = null; stopLocation(); load(); };
+$('outBtn').onclick = async () => { $('outBtn').disabled = true; $('outBtn').textContent = 'Signing out…'; try { window.DFNative && window.DFNative.disablePush && window.DFNative.disablePush(); } catch {} await new Promise(r => setTimeout(r, 400)); await api('POST', { action: 'logout' }); try { window.google && google.accounts.id.disableAutoSelect(); } catch {} state = null; stopLocation(); lastTracking = null; $('outBtn').disabled = false; $('outBtn').textContent = 'Sign out'; load(); };
 
+$('bootRetry').onclick = () => { $('bootRetry').style.display = 'none'; $('bootTxt').textContent = 'Opening DF Rider…'; load(); };
 load();
-setInterval(() => { if (document.visibilityState === 'visible' && !$('doneOverlay').classList.contains('show')) load(); }, 8000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+setInterval(() => { if (document.visibilityState === 'visible' && !dutyBusy && !$('doneOverlay').classList.contains('show')) load(); }, 8000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (locProblem === 'denied') { locProblem = ''; lastTracking = null; } load(); } });
 </script>
 </body>
 </html>
