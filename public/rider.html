@@ -39,6 +39,25 @@
 .netbar.show{display:block}
 .boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--navy);color:#fff;text-align:center;padding:24px}
 .boot .spin{width:34px;height:34px;border-width:3.5px;color:var(--gold)}
+/* Radar while on duty and waiting for orders */
+.radar-card{background:var(--navy);color:#fff;border-radius:22px;padding:22px 18px 18px;text-align:center;margin-top:12px;overflow:hidden}
+.radar{position:relative;width:min(220px,62vw);aspect-ratio:1;margin:0 auto 14px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,193,7,.10) 0 1px,transparent 1.5px) 0 0/14px 14px,radial-gradient(circle at 50% 50%,#12357A 0,#0B2559 70%);
+  box-shadow:0 0 0 1px rgba(255,193,7,.35),0 0 30px rgba(255,193,7,.12) inset}
+.radar .ring{position:absolute;border:1px solid rgba(255,193,7,.28);border-radius:50%;inset:var(--i)}
+.radar .ax{position:absolute;background:rgba(255,193,7,.18)}.radar .ax.h{left:0;right:0;top:50%;height:1px}.radar .ax.v{top:0;bottom:0;left:50%;width:1px}
+.radar .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(255,193,7,0) 0deg,rgba(255,193,7,0) 290deg,rgba(255,193,7,.45) 358deg,rgba(255,224,130,.9) 360deg);animation:rsweep 2.6s linear infinite}
+.radar .ping{position:absolute;left:50%;top:50%;width:14%;aspect-ratio:1;margin:-7% 0 0 -7%;border-radius:50%;border:2px solid rgba(255,193,7,.7);animation:rping 2.6s ease-out infinite}
+.radar .ping.p2{animation-delay:1.3s}
+.radar .me{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--gold);color:var(--navy);display:grid;place-items:center;box-shadow:0 0 0 4px rgba(255,193,7,.25)}
+.radar .blip{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#FFE08A;box-shadow:0 0 10px #FFC107;opacity:0;animation:rblip 2.6s linear infinite}
+.radar-card b{display:block;font-size:17px;color:#fff}.radar-card p{margin:4px auto 0;max-width:300px;color:rgba(255,255,255,.75);font-size:13.5px}
+.radar-card .dots::after{content:"";animation:rdots 1.5s steps(4) infinite}
+@keyframes rsweep{to{transform:rotate(360deg)}}
+@keyframes rping{from{transform:scale(1);opacity:.9}to{transform:scale(6.5);opacity:0}}
+@keyframes rblip{0%,4%{opacity:0;transform:scale(.4)}8%{opacity:1;transform:scale(1.3)}30%{opacity:.8;transform:scale(1)}70%,100%{opacity:0}}
+@keyframes rdots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media (prefers-reduced-motion:reduce){.radar .sweep,.radar .ping,.radar .blip,.radar-card .dots::after{animation:none}.radar .ping{display:none}.radar .blip{opacity:.7}}
 .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px}
 .stat b{display:block;font-size:20px;font-weight:800}.stat span{font-size:11.5px;color:var(--muted)}
@@ -142,6 +161,19 @@
       </div>
       <div id="locWarn" class="warnbar" style="display:none;" role="alert"></div>
       <div id="offers"></div>
+      <section id="radar" class="radar-card" style="display:none;" aria-live="polite">
+        <div class="radar" aria-hidden="true">
+          <span class="ring" style="--i:16%"></span><span class="ring" style="--i:32%"></span><span class="ring" style="--i:0"></span>
+          <span class="ax h"></span><span class="ax v"></span>
+          <span class="sweep"></span><span class="ping"></span><span class="ping p2"></span>
+          <span class="blip" style="left:70%;top:30%;animation-delay:.25s"></span>
+          <span class="blip" style="left:26%;top:64%;animation-delay:1.35s"></span>
+          <span class="blip" style="left:63%;top:76%;animation-delay:1.9s"></span>
+          <span class="me"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 7M12 10L10 6H7"/></svg></span>
+        </div>
+        <b>Searching for orders near you<span class="dots"></span></b>
+        <p>You are on duty. A new delivery rings here with a sound. Keep DF Rider open or in the background.</p>
+      </section>
       <div id="active"></div>
       <h2 style="font-size:15px;margin:18px 2px 0;" id="doneTitle"></h2>
       <div id="done"></div>
@@ -291,7 +323,9 @@ function paint() {
   const active = d.jobs.filter(j => j.status !== 'delivered'), done = d.jobs.filter(j => j.status === 'delivered');
   const offers = d.offers.filter(o => !hidden.has(o.id));
   $('offDuty').style.display = me.onDuty || active.length ? 'none' : 'block';
-  $('offers').innerHTML = offers.map(offerCard).join('') + (me.onDuty && !offers.length && !active.length ? '<div class="empty"><b>You are on duty. Waiting for orders…</b>New deliveries near you appear here with a sound. Keep DF Rider open or in the background.</div>' : '');
+  $('offers').innerHTML = offers.map(offerCard).join('');
+  // the radar is fixed markup, only shown or hidden, so its sweep does not restart on every refresh
+  $('radar').style.display = me.onDuty && !offers.length && !active.length ? '' : 'none';
   $('active').innerHTML = active.map(jobCard).join('');
   $('doneTitle').textContent = done.length ? 'Delivered today' : '';
   $('done').innerHTML = done.map(j => `<div class="donerow"><i class="ok">✓</i><div style="flex:1;min-width:0;"><div class="big" style="font-size:14px;">${esc(j.name)}</div><div class="sub">From ${esc(j.shop_name)} · ${new Date(j.delivered_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</div></div><b style="color:#11703A;">+${inr(j.rider_pay ?? j.pay)}</b></div>`).join('');
