@@ -1209,14 +1209,24 @@ function renderPrinters(printers) {
     const minsAgo = p.last_seen ? Math.round((Date.now() - new Date(p.last_seen)) / 60000) : null;
     const statusClass = p.status === 'online' ? 'online' : minsAgo !== null && minsAgo < 15 ? 'warn' : 'offline';
     const ago = m => m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' days';
-    const statusText = p.status === 'online' ? `Online · ${p.jobs_today || 0} orders today`
+    // PC app online, but the printer itself reported off / error (paper, jam, toner).
+    const troubled = p.status === 'online' && (p.printer_state === 'offline' || p.printer_state === 'error');
+    const printed = `${p.jobs_today || 0} printed today`;
+    const statusText = p.status === 'online'
+      ? (troubled ? `PC online, printer ${p.printer_state === 'offline' ? 'off or unplugged' : 'needs attention'} · ${printed}` : `Online · ${printed}`)
       : minsAgo !== null ? `Offline for ${ago(minsAgo)}` : 'Never connected';
+    const major = parseInt(String(p.agent_version || ''), 10);
+    const pushText = p.status !== 'online' ? 'Live push: off (PC offline)'
+      : p.push_state === 'connected' ? 'Live push: connected'
+      : p.push_state ? 'Live push: ' + p.push_state + ' (checking every few seconds instead)'
+      : major && major < 2 ? 'Live push: not in this PC app version, update the PC app'
+      : 'Live push: not reported';
     const div = document.createElement('div');
-    div.className = 'printer-card ' + statusClass;
+    div.className = 'printer-card ' + (troubled ? 'warn' : statusClass);
     div.innerHTML = `<div class="printer-shop-lbl">${escHtml(p.shop_name || '')}</div>
       <div class="printer-name">${escHtml(p.name)}</div>
-      <div class="printer-status ${statusClass}">${statusText}</div>
-      <div style="font-size:11px;color:#5B6478;margin-top:4px;">${p.push_state === 'connected' ? 'Live push: connected' : p.push_state ? 'Live push: ' + p.push_state + ' (polling)' : 'Live push: not reported'}${p.push_state === 'down' && p.push_reason ? ' — ' + escHtml(p.push_reason) : ''}${p.agent_version ? ' · v' + p.agent_version : ''}</div>`;
+      <div class="printer-status ${troubled ? 'warn' : statusClass}">${statusText}</div>
+      <div style="font-size:11px;color:#5B6478;margin-top:4px;">${pushText}${p.status === 'online' && p.push_state === 'down' && p.push_reason ? ' — ' + escHtml(p.push_reason) : ''}${p.agent_version ? ' · v' + escHtml(p.agent_version) : ''}</div>`;
     grid.appendChild(div);
   });
 }
