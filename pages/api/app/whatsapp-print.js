@@ -8,6 +8,8 @@
 //          "Pay at counter"); if the shop says no (limit, online only) the order stays payable online and
 //          counterError says why.
 //        delivery { name, phone, address, lat, lng }: doorstep delivery, priced and checked exactly like the website's.
+//        files [{ blobUrl, filename }, …] (2–10) instead of blobUrl/filename: several files sent together on WhatsApp,
+//          one order with one payment (the website's multi-file order); the answer adds codes:[…] and files.
 //   { action:'list', refs:[...] }  -> { orders: [...] }   for the DocuFast admin's "WhatsApp prints" page
 // Pages, price and payment are worked out exactly like a website order (createJobAndRespond):
 // the bot only names the choices, it never sets any money.
@@ -23,10 +25,45 @@ import { maskAadhaar } from '@/lib/mask';
 import { getJob } from '@/lib/orders/jobs';
 import { query } from '@/lib/core/db';
 import { holdForCounter } from '@/lib/orders/counter';
+import { createBatchAndRespond } from '@/pages/api/jobs/batch';
 
 export const MAX_WA_BYTES = 20 * 1024 * 1024;
 const TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png', 'image/webp'];
 const cleanName = (s) => String(s || 'document.pdf').replace(/[\u0000-\u001f/\\]/g, ' ').trim().slice(-80) || 'document.pdf';
+
+// Several files sent together on WhatsApp: one order, one payment (each file still prints and tracks on its own).
+async function createMany(req, b) {
+  const appRef = String(b.appRef || '');
+  if (!/^[a-f0-9]{48}$/.test(appRef)) throw fail(400, 'Invalid reference');
+  const files = b.files.slice(0, 11);
+  if (files.length < 1 || files.length > 10) throw fail(400, 'Send 1 to 10 files in one order.');
+  for (const f of files) {
+    if (!f || !isBlobUrl(f.blobUrl) || !new URL(f.blobUrl).pathname.startsWith('/wa/')) throw fail(400, 'Invalid file');
+  }
+  const dl = b.delivery && typeof b.delivery === 'object' && b.payMode !== 'counter'
+    ? { name: String(b.delivery.name || ''), phone: String(b.delivery.phone || ''), address: String(b.delivery.address || ''), lat: Number(b.delivery.lat), lng: Number(b.delivery.lng) }
+    : null;
+  let status = 200, out = null;
+  const cap = { status(c) { status = c; return cap; }, json(o) { out = o; return cap; } };
+  await createBatchAndRespond({
+    res: cap, appRef, delivery: dl, testMode: false, consent: true, couponCode: null, accountCode: null, shopSlug: String(b.shopSlug || ''),
+    items: files.map((f) => ({ blobUrl: f.blobUrl, filename: maskAadhaar(cleanName(f.filename)), copies: b.copies, colorMode: b.colorMode, duplex: !!b.duplex, paper: b.paper === 'glossy' ? 'glossy' : null })),
+  });
+  if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
+  if (!out.razorpayEnabled) throw fail(503, 'Online payment is not available right now.');
+  const codes = out.jobs.map((j) => j.code);
+  await query(`UPDATE jobs SET source='whatsapp' WHERE code = ANY($1)`, [codes]);
+  const base = {
+    code: codes[0], codes, amount: out.amount, deliveryFee: out.deliveryFee || 0, payUrl: getBaseUrl(req) + payPath(codes[0]),
+    pages: out.jobs.reduce((t, j) => t + (j.pages || 0), 0), copies: b.copies, files: out.jobs.length,
+  };
+  if (b.payMode === 'counter') {
+    const held = await holdForCounter(codes, out.tokens).catch((e) => ({ ok: false, error: e?.message }));
+    if (held.ok) base.counter = true, base.autoPrint = !!held.autoPrint;
+    else base.counterError = held.error || 'This shop takes online payment only.';
+  }
+  return base;
+}
 
 async function handler(req, res) {
   await requireCustomerApp(req);
@@ -43,6 +80,7 @@ async function handler(req, res) {
     return { token, pathname };
   }
 
+  if (b.action === 'create' && Array.isArray(b.files)) return createMany(req, b);
   if (b.action === 'create') {
     const appRef = String(b.appRef || '');
     if (!/^[a-f0-9]{48}$/.test(appRef)) throw fail(400, 'Invalid reference');

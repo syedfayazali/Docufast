@@ -34,7 +34,8 @@ function show() {
   if (job.paid) return done();
   if (job.status === 'expired' || job.status === 'refunded') { body.innerHTML = '<p class="msg">This order has expired. Please send your file again on WhatsApp.</p>'; return; }
   body.innerHTML = '<dl><dt>Order</dt><dd>' + esc(job.code) + '</dd><dt>Shop</dt><dd>' + esc(job.shop) + '</dd>'
-    + '<dt>Pages</dt><dd>' + esc(job.pages) + ' × ' + esc(job.copies) + ' cop' + (job.copies > 1 ? 'ies' : 'y') + '</dd>'
+    + (job.files > 1 ? '<dt>Files</dt><dd>' + esc(job.files) + '</dd>' : '')
+    + '<dt>Pages</dt><dd>' + esc(job.pages) + (job.files > 1 ? ' in all' : '') + ' × ' + esc(job.copies) + ' cop' + (job.copies > 1 ? 'ies' : 'y') + '</dd>'
     + '<dt>Print</dt><dd>' + (job.colorMode === 'color' ? 'Colour' : 'Black & white') + ', ' + (job.duplex ? 'both sides' : 'one side') + '</dd>'
     + (job.deliveryFee ? '<dt>Printing</dt><dd>' + inr(job.printAmount) + '</dd><dt>Home delivery</dt><dd>' + inr(job.deliveryFee) + (job.deliveryTo ? '<br><small>' + esc(job.deliveryTo) + '</small>' : '') + '</dd>' : '')
     + '</dl>'

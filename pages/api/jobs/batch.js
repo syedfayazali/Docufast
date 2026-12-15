@@ -32,10 +32,19 @@ async function pagesOf(name, buffer) {
 }
 
 async function handler(req, res) {
+  if (!(await rateLimit('jobs:' + clientIp(req), 20, 600))) return res.status(429).json({ error: 'Too many orders from this connection. Please wait a few minutes.' });
+  const b = req.body || {};
+  return createBatchAndRespond({
+    res, items: b.items, shopSlug: b.shopSlug, couponCode: b.couponCode, consent: b.consent, accountCode: b.accountCode,
+    appRef: b.appRef, delivery: b.delivery || null, testMode: b.testMode === true && isOwner(req),
+  });
+}
+
+// The order itself. Also used by the WhatsApp bot's multi-file print orders (pages/api/app/whatsapp-print.js),
+// which answers through a stand-in "res", so both make orders exactly the same way.
+export async function createBatchAndRespond({ res, items, shopSlug, couponCode, consent, accountCode, appRef: rawRef, delivery, testMode }) {
   try {
-    if (!(await rateLimit('jobs:' + clientIp(req), 20, 600))) return res.status(429).json({ error: 'Too many orders from this connection. Please wait a few minutes.' });
-    const { items, shopSlug, couponCode, consent, accountCode } = req.body || {};
-    const appRef = /^[A-Za-z0-9_-]{24,80}$/.test(String((req.body || {}).appRef || '')) ? String(req.body.appRef) : null;
+    const appRef = /^[A-Za-z0-9_-]{24,80}$/.test(String(rawRef || '')) ? String(rawRef) : null;
     if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'Add at least one file.' });
     if (items.length > MAX_BATCH_FILES) return res.status(400).json({ error: `You can send up to ${MAX_BATCH_FILES} files in one order.` });
 
@@ -54,7 +63,7 @@ async function handler(req, res) {
     const q = await quoteBatch({ shopSlug, items: prepared, couponCode });
     if (q.error) return res.status(400).json({ error: q.error });
     const shopId = q.shop ? q.shop.id : null;
-    const dl = checkCheckoutDelivery(q.shop, (req.body || {}).delivery || null);
+    const dl = checkCheckoutDelivery(q.shop, delivery || null);
     if (!dl.ok) return res.status(400).json({ error: dl.error });
     if (dl.quote && accountCode) return res.status(400).json({ error: 'Home delivery needs online payment. Remove the business account code or choose shop pickup.' });
     const deliveryFee = dl.quote ? dl.quote.feePaise : 0;
@@ -88,7 +97,7 @@ async function handler(req, res) {
     }
 
     // Owner's test orders: paid at no cost, then the real flow (shop PC, rider, tracking).
-    if ((req.body || {}).testMode === true && isOwner(req)) {
+    if (testMode === true) {
       for (const j of jobs) { await createJob({ ...j, paymentProvider: 'test' }); }
       if (dl.quote) await insertCheckoutDelivery({ orderRef: jobs[0].code, jobCode: jobs[0].code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
       for (const j of jobs) { await markPaid(j.code, 'test_free'); await markPrinted(j.code); }   // never sent to the shop PC

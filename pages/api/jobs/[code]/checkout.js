@@ -18,8 +18,14 @@ async function handler(req) {
   // Doorstep delivery booked with the order: its fee is in the same Razorpay order, so show it and the full total.
   const dl = await query(`SELECT fee, address FROM deliveries WHERE order_ref=$1 AND status <> 'cancelled' LIMIT 1`, [job.razorpay_order_id || job.code]).catch(() => ({ rows: [] }));
   const deliveryFee = Number(dl.rows[0]?.fee || 0);
-  const view = { code: job.code, shop: rows[0]?.name || 'DocuFast shop', pages: job.pages, copies: job.copies, colorMode: job.color_mode, duplex: job.duplex,
-    amount: job.amount + deliveryFee, printAmount: job.amount, deliveryFee, ...(deliveryFee ? { deliveryTo: String(dl.rows[0].address || '').slice(0, 120) } : {}) };
+  // Several files sent together share one Razorpay order: show and charge them together.
+  const all = job.razorpay_order_id
+    ? (await query(`SELECT amount, pages FROM jobs WHERE razorpay_order_id=$1`, [job.razorpay_order_id]).catch(() => ({ rows: [] }))).rows
+    : [];
+  const files = all.length > 1 ? all.length : 1;
+  const printAmount = files > 1 ? all.reduce((t, r) => t + r.amount, 0) : job.amount;
+  const view = { code: job.code, shop: rows[0]?.name || 'DocuFast shop', pages: files > 1 ? all.reduce((t, r) => t + (r.pages || 0), 0) : job.pages, copies: job.copies, colorMode: job.color_mode, duplex: job.duplex,
+    files, amount: printAmount + deliveryFee, printAmount, deliveryFee, ...(deliveryFee ? { deliveryTo: String(dl.rows[0].address || '').slice(0, 120) } : {}) };
   if (job.status !== 'pending_payment') return { ...view, paid: !['expired', 'refunded'].includes(job.status), status: job.status };
   if (job.payment_provider !== 'razorpay' || !job.razorpay_order_id) throw fail(409, 'This order cannot be paid online.');
   return { ...view, paid: false, razorpayOrderId: job.razorpay_order_id, razorpayKeyId: settings.razorpayKeyId() };
