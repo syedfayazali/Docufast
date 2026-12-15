@@ -11,6 +11,9 @@
 //        files [{ blobUrl, filename }, …] (2–10) instead of blobUrl/filename: several files sent together on WhatsApp,
 //          one order with one payment (the website's multi-file order); the answer adds codes:[…] and files.
 //   { action:'list', refs:[...] }  -> { orders: [...] }   for the DocuFast admin's "WhatsApp prints" page
+//   { action:'rate', code, appRef, rating } -> { ok } | 400 { error }   the customer's 1-5 star rating of a delivered/printed
+//          order, from WhatsApp (same private order rating as the app's); only for an order placed with that appRef
+//   create also takes tool ('passport'|'collage'|'idcard'|'ppcopy') and exactSize for sheets the bot made itself.
 // Pages, price and payment are worked out exactly like a website order (createJobAndRespond):
 // the bot only names the choices, it never sets any money.
 import crypto from 'crypto';
@@ -26,6 +29,17 @@ import { getJob } from '@/lib/orders/jobs';
 import { query } from '@/lib/core/db';
 import { holdForCounter } from '@/lib/orders/counter';
 import { createBatchAndRespond } from '@/pages/api/jobs/batch';
+import { getActiveService } from '@/lib/catalog/services';
+import { addOrderRating } from '@/lib/reviews/reviews';
+
+// Sheets the bot makes itself (passport photos, collage, ID card / passport copy): the same tool fee as the
+// website's tools when the owner has switched that fee on, and "print at true size" for the sized sheets.
+const TOOL_FEES = { passport: 'tool-passport-photo', collage: 'tool-photo-collage', idcard: 'tool-idcard', ppcopy: 'tool-passport-copy' };
+async function toolService(tool) {
+  const id = TOOL_FEES[tool];
+  if (!id) return null;
+  return (await getActiveService(id).catch(() => null)) ? id : null;
+}
 
 export const MAX_WA_BYTES = 20 * 1024 * 1024;
 const TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png', 'image/webp'];
@@ -99,7 +113,7 @@ async function handler(req, res) {
       res: cap, testMode: false, appRef, delivery: dl, signature: null,
       filename: maskAadhaar(cleanName(b.filename)), blobUrl: b.blobUrl, buffer, pages: 1,
       copies: b.copies, colorMode: b.colorMode, duplex: !!b.duplex, shopSlug: String(b.shopSlug || ''),
-      serviceId: null, couponCode: null, accountCode: null, exactSize: false, consent: true,
+      serviceId: await toolService(b.tool), couponCode: null, accountCode: null, exactSize: b.exactSize === true, consent: true,
       paper: b.paper === 'glossy' ? 'glossy' : null,
     });
     if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
@@ -131,6 +145,18 @@ async function handler(req, res) {
       // Unpaid: the signed pay link again, so the bot's "My orders" can offer a Pay button.
       ...(r.status === 'pending_payment' && r.payment_provider !== 'test' ? { payUrl: getBaseUrl(req) + payPath(r.code) } : {}),
     })) };
+  }
+
+  if (b.action === 'rate') {
+    const appRef = String(b.appRef || '');
+    if (!/^[a-f0-9]{48}$/.test(appRef)) throw fail(400, 'Invalid reference');
+    const job = await getJob(String(b.code || '').trim().toUpperCase());
+    // Same answer for "no such order" and "not yours", so a code can't be probed.
+    if (!job || !job.app_ref || job.app_ref.length !== appRef.length
+      || !crypto.timingSafeEqual(Buffer.from(job.app_ref), Buffer.from(appRef))) throw fail(404, 'No order found');
+    const r = await addOrderRating(job, { rating: b.rating, body: null });
+    if (r.error) throw fail(400, r.error);
+    return { ok: true };
   }
 
   throw fail(400, 'Unknown action');
