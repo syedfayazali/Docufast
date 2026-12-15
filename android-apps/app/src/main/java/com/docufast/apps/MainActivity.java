@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Message;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -291,6 +292,9 @@ public class MainActivity extends Activity {
     /** Rider page: on duty or carrying an order -> keep sharing location with the screen off. */
     void riderTracking(boolean on) {
         if (!on) { RiderService.stop(this); return; }
+        // going on duty: new orders ring as notifications, so ask again if they are not allowed
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && hasLocation())
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
         if (hasLocation()) RiderService.start(this);
         else {
             riderWaitingForPermission = true;
@@ -298,10 +302,67 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---- DF Rider: can a new order ring with the app closed? ----
+    private boolean notifyFromButton;
+
+    /** Notifications allowed, and the "New delivery offers" sound channel not turned off. */
+    boolean alertsAllowed() {
+        android.app.NotificationManager m = getSystemService(android.app.NotificationManager.class);
+        if (m == null || !m.areNotificationsEnabled()) return false;
+        android.app.NotificationChannel ch = m.getNotificationChannel(Notifs.OFFERS);
+        return ch == null || ch.getImportance() >= android.app.NotificationManager.IMPORTANCE_DEFAULT;
+    }
+    /** Android may stop the app in the background (battery saving) and miss orders. */
+    boolean backgroundAllowed() {
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        boolean unrestricted = pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+        android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
+        boolean blocked = Build.VERSION.SDK_INT >= 28 && am != null && am.isBackgroundRestricted();
+        return unrestricted && !blocked;
+    }
+    String alertCheck() {
+        return "{\"notify\":" + alertsAllowed() + ",\"battery\":" + backgroundAllowed() + "}";
+    }
+    void openAlertSettings(String which) {
+        if ("notify".equals(which)) {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notifyFromButton = true;
+                requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
+            } else openNotificationSettings();
+            return;
+        }
+        // battery: the app's own settings page (Battery > Unrestricted; on Xiaomi, Vivo, Oppo also Autostart)
+        openSettings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+    }
+    private void openNotificationSettings() {
+        android.app.NotificationManager m = getSystemService(android.app.NotificationManager.class);
+        Intent i = m != null && m.areNotificationsEnabled()
+                ? new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, Notifs.OFFERS)
+                : new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        openSettings(i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+    }
+    private void openSettings(Intent i) {
+        try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (ActivityNotFoundException e) {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (ActivityNotFoundException ignored) { }
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
         super.onRequestPermissionsResult(req, perms, results);
+        if (req == REQ_NOTIFY) {
+            // the rider tapped "Turn on" but Android no longer shows its question: open the settings page instead
+            if (notifyFromButton && !alertsAllowed()) openNotificationSettings();
+            notifyFromButton = false;
+            sendToPage("{\"type\":\"alerts\"}");
+            return;
+        }
         if (req != REQ_LOCATION) return;
+        // location answered: now ask for notifications (two questions at once and Android refuses the second)
+        if ("rider".equals(BuildConfig.FLAVOR) && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
         boolean granted = hasLocation();
         if (geoCallback != null) { geoCallback.invoke(geoOrigin, granted, false); geoCallback = null; }
         if (riderWaitingForPermission) { riderWaitingForPermission = false; if (granted) RiderService.start(this); }

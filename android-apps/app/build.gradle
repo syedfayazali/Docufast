@@ -36,6 +36,8 @@ android {
         rider {
             dimension "app"
             applicationId "in.docufast.rider"        // can never change after publishing
+            versionCode 4                            // 1.3: alert check (notifications, battery) for orders with the app closed
+            versionName "1.3"
             buildConfigField "String", "START_URL", "\"${SITE}/rider\""
             buildConfigField "String", "AUTH_SCHEME", '"dfrider"'
             manifestPlaceholders = [authScheme: "dfrider"]

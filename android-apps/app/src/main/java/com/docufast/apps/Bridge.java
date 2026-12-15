@@ -46,6 +46,13 @@ final class Bridge {
 
     /** The rider page after sign-in: alerts for new delivery offers on this phone. */
     @JavascriptInterface public void enablePush() { if ("rider".equals(BuildConfig.FLAVOR)) Push.register(a); }
+    /** Can a new order ring with the app closed? {"notify":bool,"battery":bool} (DF Rider 1.3+). */
+    @JavascriptInterface public String alertCheck() { return a.alertCheck(); }
+    /** Opens what fixes it: "notify" (allow notifications) or "battery" (run in the background). */
+    @JavascriptInterface public void openAlertSettings(String which) {
+        if (!"rider".equals(BuildConfig.FLAVOR)) return;
+        a.runOnUiThread(() -> a.openAlertSettings(which));
+    }
     /** DocuFast app: the signed-in customer's notifications (ref = their private print reference). */
     @JavascriptInterface public void customerPush(String ref) {
         if (!customer()) return;

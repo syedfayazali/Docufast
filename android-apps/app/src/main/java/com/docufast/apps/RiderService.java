@@ -44,8 +44,13 @@ public class RiderService extends Service implements LocationListener {
     public void onCreate() {
         super.onCreate();
         Notifs.ensure(this);
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, Notifs.ongoing(this, "On duty", "Sharing your location for deliveries"), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-        else startForeground(NOTE, Notifs.ongoing(this, "On duty", "Sharing your location for deliveries"));
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, Notifs.ongoing(this, "On duty", "Sharing your location and waiting for orders"), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            else startForeground(NOTE, Notifs.ongoing(this, "On duty", "Sharing your location and waiting for orders"));
+        } catch (RuntimeException e) {
+            // Android refused (e.g. restarting from the background on Android 14+): don't crash; push alerts still ring
+            stopSelf(); return;
+        }
         lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         try {
             if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 10000, 15, this, Looper.getMainLooper());

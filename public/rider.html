@@ -160,6 +160,7 @@
         <button class="btn block startbtn" type="button" id="startDuty">Start duty</button>
       </div>
       <div id="locWarn" class="warnbar" style="display:none;" role="alert"></div>
+      <div id="alertWarn" class="warnbar" style="display:none;" role="alert"></div>
       <div id="offers"></div>
       <section id="radar" class="radar-card" style="display:none;" aria-live="polite">
         <div class="radar" aria-hidden="true">
@@ -172,7 +173,7 @@
           <span class="me"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 7M12 10L10 6H7"/></svg></span>
         </div>
         <b>Searching for orders near you<span class="dots"></span></b>
-        <p>You are on duty. A new delivery rings here with a sound. Keep DF Rider open or in the background.</p>
+        <p>You are on duty. A new delivery rings with a sound, even with DF Rider closed or the screen off.</p>
       </section>
       <div id="active"></div>
       <h2 style="font-size:15px;margin:18px 2px 0;" id="doneTitle"></h2>
@@ -254,6 +255,7 @@ let dutyBusy = false, dutyWant = null, dutyEpoch = 0, loadSeq = 0, shownSeq = 0;
 // DF Rider app: result of tapping Accept on a ringing offer
 window.dfNativeEvent = ev => {
   if (typeof ev === 'string') { try { ev = JSON.parse(ev); } catch { return; } }
+  if (ev && ev.type === 'alerts') { paintAlerts(); return; }
   if (ev && ev.type === 'offer') { toast(ev.message || (ev.ok ? 'Accepted' : 'Could not accept'), ev.ok ? 'new' : 'fail'); load(); }
   if (ev && ev.type === 'google') {
     $('gNative').disabled = false;
@@ -445,6 +447,7 @@ function askLocation() { if (IN_APP || !navigator.geolocation || watchId !== nul
 function stopLocation() { if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
 function setLocProblem(p) { if (p === locProblem) return; locProblem = p; paintLoc(); }
 function paintLoc() {
+  paintAlerts();
   const w = $('locWarn'), need = state && (state.me.onDuty || state.jobs.some(j => j.status === 'assigned' || j.status === 'picked_up'));
   // also from the server: on duty for over a minute and no location has reached us for 2.5 minutes
   const stale = need && needSince && Date.now() - needSince > 75000 && (state.me.locAgeSec == null || state.me.locAgeSec > 150);
@@ -457,6 +460,31 @@ function paintLoc() {
     : '<div><b>Location is off</b>Turn on location (GPS) on your phone so you get nearby orders and customers can track you.</div>';
   w.style.display = 'flex';
   const b = $('locRetry'); if (b) b.onclick = () => { setLocProblem(''); lastTracking = null; askLocation(); syncLocation(); };
+}
+// DF Rider app: a new order rings with the app closed only if Android lets it. Check notifications
+// and background (battery) settings while on duty and show what to turn on. Older app versions
+// can't check, so they get the steps once (the rider taps "Done").
+function paintAlerts() {
+  const w = $('alertWarn');
+  if (!IN_APP || !state || !state.me.onDuty) { w.style.display = 'none'; return; }
+  let chk = null;
+  try { chk = window.DFNative.alertCheck ? JSON.parse(window.DFNative.alertCheck()) : null; } catch { chk = null; }
+  let html = '';
+  if (chk) {
+    if (!chk.notify) html = '<div><b>New orders will not ring</b>Notifications are off for DF Rider, so you only see orders with the app open.<br><button class="btn" type="button" data-fix="notify">Turn on notifications</button></div>';
+    else if (!chk.battery) html = '<div><b>Let DF Rider run in the background</b>Your phone may stop DF Rider to save battery and you miss orders. On the next screen tap <b style="display:inline">Battery</b> and choose <b style="display:inline">Unrestricted</b> (or No restrictions). On Xiaomi, Vivo, Oppo and Realme also turn on Autostart.<br><button class="btn" type="button" data-fix="battery">Open settings</button></div>';
+  } else if (localStorage.getItem('df_alert_tip') !== '1') {
+    html = '<div><b>Get orders with the app closed</b>On your phone open Settings &gt; Apps &gt; DF Rider. Turn on Notifications, and set Battery to Unrestricted (No restrictions). On Xiaomi, Vivo, Oppo and Realme also turn on Autostart.<br><button class="btn" type="button" data-fix="tip">Done</button></div>';
+  }
+  if (!html) { w.style.display = 'none'; return; }
+  if (w.innerHTML !== html) w.innerHTML = html;
+  w.style.display = 'flex';
+  const b = w.querySelector('[data-fix]');
+  b.onclick = () => {
+    const which = b.dataset.fix;
+    if (which === 'tip') { localStorage.setItem('df_alert_tip', '1'); paintAlerts(); return; }
+    try { window.DFNative.openAlertSettings(which); } catch {}
+  };
 }
 function sendLocation(force) {
   if (!lastPos || (!force && Date.now() - lastSent < 15000)) return;

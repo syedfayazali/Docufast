@@ -1,0 +1,5 @@
+DF Rider 1.3 (versionCode 4)
+
+- New delivery orders ring with DF Rider closed: the app now checks that notifications are on and that the phone lets it run in the background, and shows one button to fix each.
+- Going on duty asks for notifications again if they were turned off.
+- The app no longer stops if Android refuses to restart its background service.
