@@ -17,7 +17,11 @@ async function handler(req, res) {
     if (!shop) return res.status(404).json({ error: 'Shop not found' });
     const typed = String((req.body && req.body.confirm) || '').trim().toLowerCase();
     if (typed !== String(shop.name).trim().toLowerCase()) return res.status(400).json({ error: 'Type the shop name exactly to confirm.' });
-    try { await deleteShop(id); } catch (e) { console.error('delete shop failed:', e.message); return res.status(500).json({ error: 'Could not delete the shop.' }); }
+    try { await deleteShop(id); } catch (e) {
+      console.error('delete shop failed:', e.message);
+      if (e.userMessage) return res.status(409).json({ error: e.userMessage });
+      return res.status(500).json({ error: 'Could not delete the shop. Nothing was changed. Please try again.' });
+    }
     return res.status(200).json({ ok: true, deleted: shop.name });
   }
   const { printMode, listing, ownerEmail, active, verified, resetMachine, rotateKey, newStaffPin, staffPin, prices, retentionMinutes } = req.body || {};

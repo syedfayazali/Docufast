@@ -621,3 +621,41 @@ test('shop pages refuse a missing or wrong sign-in', async () => {
 test('scheduled jobs need the cron secret', async () => {
   for (const p of ['/api/cron/cleanup', '/api/cron/alerts']) assert.equal((await actor().get(p)).status, 401, p);
 });
+
+// ---------------------------------------------------------------- owner: pause, unlist and delete a shop (runs last)
+const nearbySlugs = async () => { const r = await actor().get('/api/nearby?lat=16.75&lng=78.0'); return (r.body.shops || r.body || []).map(s => s.slug); };
+test('owner pauses and resumes a shop; paused shops leave Print near you', async () => {
+  assert.equal((await owner.patch(`/api/shops/${S.shopId}`, { active: false })).status, 200);
+  assert.equal((await owner.get('/api/owner/stats')).body.shops.find(s => s.id === S.shopId)?.active ?? false, false);
+  assert.ok(!(await nearbySlugs()).includes('test-shop'), 'paused shop hidden');
+  assert.equal((await owner.patch(`/api/shops/${S.shopId}`, { active: true })).status, 200);
+  assert.ok((await nearbySlugs()).includes('test-shop'), 'back after resume');
+});
+test('owner can remove a shop from Print near you and the location is kept', async () => {
+  const [s] = await sql('SELECT lat, lng, area, open_time, close_time, phone FROM shops WHERE id=$1', [S.shopId]);
+  const off = await owner.patch(`/api/shops/${S.shopId}`, { listing: { ...s, listed: false } });
+  assert.equal(off.status, 200, off.text); assert.equal(off.body.listed, false);
+  assert.ok(!(await nearbySlugs()).includes('test-shop'), 'unlisted');
+  const [after] = await sql('SELECT lat, lng, listed FROM shops WHERE id=$1', [S.shopId]);
+  assert.equal(after.lat, s.lat); assert.equal(after.listed, false);
+});
+test('a shop with orders, a finished home delivery, payouts and reviews can be deleted', async () => {
+  const dueBefore = (await rider.get('/api/rider')).body.earnings;
+  assert.ok((await sql('SELECT count(*)::int AS n FROM deliveries WHERE shop_id=$1', [S.shopId]))[0].n > 0, 'test shop has a delivery (this used to block the delete)');
+  // a rider carrying a parcel right now blocks it, with a reason
+  const [d] = await sql(`INSERT INTO deliveries (order_ref, job_code, shop_id, name, phone, address, lat, lng, km, fee, otp, status)
+    VALUES ('moving-1','MOVING1',$1,'X','9000000000','addr',16.7,78,1,1000,'1234','picked_up') RETURNING id`, [S.shopId]);
+  const [{ name }] = await sql('SELECT name FROM shops WHERE id=$1', [S.shopId]);
+  const blocked = await owner.del(`/api/shops/${S.shopId}`, { confirm: name });
+  assert.equal(blocked.status, 409, blocked.text); assert.match(blocked.body.error, /MOVING1/);
+  await sql(`UPDATE deliveries SET status='cancelled' WHERE id=$1`, [d.id]);
+  assert.equal((await owner.del(`/api/shops/${S.shopId}`, { confirm: 'wrong name' })).status, 400);
+  const ok = await owner.del(`/api/shops/${S.shopId}`, { confirm: '  ' + name.toUpperCase() + ' ' });
+  assert.equal(ok.status, 200, ok.text);
+  assert.equal((await sql('SELECT count(*)::int AS n FROM shops WHERE id=$1', [S.shopId]))[0].n, 0, 'shop gone');
+  assert.equal((await sql('SELECT count(*)::int AS n FROM jobs WHERE shop_id=$1', [S.shopId]))[0].n, 0, 'orders gone');
+  assert.equal((await sql(`SELECT count(*)::int AS n FROM deliveries WHERE job_code='MOVING1'`))[0].n, 0, 'unfinished delivery removed');
+  assert.equal((await sql(`SELECT count(*)::int AS n FROM deliveries WHERE job_code=$1 AND shop_id IS NULL AND status='delivered'`, [S.dl.code]))[0].n, 1, 'delivered parcel kept for the rider');
+  assert.deepEqual((await rider.get('/api/rider')).body.earnings, dueBefore, 'rider earnings unchanged');
+  assert.equal((await owner.get('/api/owner/delivery')).status, 200, 'delivery list still loads');
+});

@@ -8,6 +8,16 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/console.css?v=2">
 <style>
+/* pressed-button feedback (see the fetch wrapper in the script) */
+.df-spin{display:inline-block;width:14px;height:14px;flex:0 0 14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dfSpin .7s linear infinite;vertical-align:-2px;margin-right:2px;opacity:.85}
+@keyframes dfSpin{to{transform:rotate(360deg)}}
+.is-busy{cursor:progress!important;opacity:.8}
+select.is-busy{opacity:.55}
+.work-note{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);z-index:2147482000;display:flex;align-items:center;gap:8px;max-width:min(92vw,460px);padding:10px 16px;border-radius:12px;background:#0B1F4D;color:#fff;font-size:13.5px;font-weight:600;box-shadow:0 10px 30px rgba(11,27,63,.25);opacity:0;pointer-events:none;transition:opacity .15s,transform .15s}
+.work-note.show{opacity:1;transform:translate(-50%,0)}
+.work-note.ok{background:#0F7A4F}.work-note.bad{background:#B3261E}
+.work-note .ic{font-size:16px}
+@media (prefers-reduced-motion:reduce){.df-spin{animation-duration:2s}}
 .po-totals{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}.po-totals div{flex:1;min-width:140px;background:#fff;border:1px solid var(--rule);border-radius:12px;padding:10px 14px}.po-totals b{display:block;font-size:20px;color:var(--navy-deep)}.po-totals span{font-size:12px;color:#5B6478}
 .po-due{font-size:26px;font-weight:700;color:var(--navy-deep);margin:2px 0}.po-due small{font-size:12px;font-weight:500;color:#5B6478;margin-left:6px}
 .po-upi{display:flex;align-items:center;gap:8px;background:#F5F7FB;border-radius:8px;padding:7px 10px;font-size:13px;margin:8px 0}.po-upi code{font-family:'JetBrains Mono',monospace;color:var(--navy-deep);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -356,11 +366,55 @@ let signedIn = false;
 // If the server says the session is gone (expired, signed out elsewhere),
 // drop back to the sign-in form instead of showing empty panels.
 const _fetch = window.fetch.bind(window);
+// Every button shows it was pressed: the button that started a change spins and is locked
+// until the server answers (no double taps), and a small note at the bottom says
+// Working… then Done, or what went wrong. Saving from a form shows its error in the form.
+let lastHit = null, lastHitAt = 0;
+document.addEventListener('click', e => { const b = e.target.closest('button, .link-btn, .text-btn, select, label'); if (b) { lastHit = b; lastHitAt = Date.now(); } }, true);
+document.addEventListener('change', e => { if (e.target.matches('select, input[type=checkbox], input[type=file]')) { lastHit = e.target; lastHitAt = Date.now(); } }, true);
+function markBusy(b) {
+  b._busyN = (b._busyN || 0) + 1; if (b._busyN > 1) return;
+  b._wasDisabled = b.disabled; b.disabled = true; b.classList.add('is-busy'); b.setAttribute('aria-busy', 'true');
+  if (b.tagName !== 'SELECT') b.insertAdjacentHTML('afterbegin', '<span class="df-spin" aria-hidden="true"></span>');
+}
+function unmarkBusy(b) {
+  if (!b || --b._busyN > 0) return;
+  b.disabled = !!b._wasDisabled; b.classList.remove('is-busy'); b.removeAttribute('aria-busy');
+  b.querySelectorAll(':scope > .df-spin').forEach(x => x.remove());
+}
+let workN = 0, noteTimer = null;
+function workNote(kind, text) {
+  const n = document.getElementById('workNote'); if (!n) return;
+  clearTimeout(noteTimer);
+  n.className = 'work-note show ' + kind;
+  n.innerHTML = (kind === 'busy' ? '<span class="df-spin"></span>' : kind === 'ok' ? '<i class="ic" data-ic="check"></i>' : '') + '<span></span>';
+  n.lastChild.textContent = text;
+  if (kind !== 'busy') noteTimer = setTimeout(() => { n.className = 'work-note'; }, kind === 'ok' ? 1600 : 5000);
+}
 window.fetch = async (...args) => {
-  const res = await _fetch(...args);
   const url = String(args[0] && args[0].url ? args[0].url : args[0]);
+  const method = String((args[1] && args[1].method) || 'GET').toUpperCase();
+  const change = method !== 'GET' && !/\/api\/owner\/(login|logout|session)$/.test(url);
+  const fresh = lastHit && lastHit.isConnected && Date.now() - lastHitAt < (change ? 30000 : 400);
+  const btn = fresh ? lastHit : null;
+  if (btn) { markBusy(btn); lastHit = null; }
+  if (change) { workN++; workNote('busy', 'Working…'); }
+  let res;
+  try { res = await _fetch(...args); }
+  catch (e) { unmarkBusy(btn); if (change && !--workN) workNote('bad', 'No internet. Nothing was changed.'); throw e; }
   const ownerCall = url.startsWith('/api/owner') || url.startsWith('/api/shops/');
   if (res.status === 401 && signedIn && ownerCall && !/\/api\/owner\/(login|password)$/.test(url)) showLogin('Your session ended. Please sign in again.');
+  if (change) {
+    let why = '';
+    if (!res.ok) { try { why = (await res.clone().json()).error || ''; } catch { /* not JSON */ } }
+    if (!--workN) {
+      const inForm = btn && btn.closest('.modal-bg.open .modal');   // the form shows its own error
+      if (res.ok) workNote('ok', 'Done');
+      else if (inForm) document.getElementById('workNote').className = 'work-note';
+      else workNote('bad', why || 'That did not work. Nothing was changed.');
+    }
+  }
+  unmarkBusy(btn);
   return res;
 };
 
@@ -699,16 +753,23 @@ function askForm(title, fields, okLabel, submit, note) {
     const l = document.createElement('label'); l.textContent = f.label;
     let i;
     if (f.type === 'select') { i = document.createElement('select'); (f.options || []).forEach(o => { const op = document.createElement('option'); op.value = o.value; op.textContent = o.label; i.appendChild(op); }); }
-    else { i = document.createElement('input'); i.value = f.value ?? ''; if (f.inputmode) i.inputMode = f.inputmode; }
+    else { i = document.createElement('input'); if (f.inputmode) i.inputMode = f.inputmode; }
+    i.value = f.value ?? (f.type === 'select' && f.options && f.options[0] ? f.options[0].value : '');
     w.append(l, i); box.appendChild(w); inputs[f.key] = i;
   });
   const msg = document.getElementById('fmMsg'); msg.textContent = '';
   document.getElementById('fmOk').textContent = okLabel;
   const bg = document.getElementById('fmBg'); bg.classList.add('open');
   document.getElementById('fmCancel').onclick = () => bg.classList.remove('open');
-  document.getElementById('fmOk').onclick = async () => {
+  const ok = document.getElementById('fmOk');
+  ok.onclick = async () => {
+    if (ok._busyN) return;
     const vals = {}; for (const k in inputs) vals[k] = inputs[k].value;
-    const err = await submit(vals);
+    msg.textContent = '';
+    markBusy(ok);
+    let err;
+    try { err = await submit(vals); } catch { err = 'Something went wrong. Please try again.'; }
+    finally { unmarkBusy(ok); }
     if (err) msg.textContent = err; else bg.classList.remove('open');
   };
 }
@@ -1051,13 +1112,15 @@ function openRowMenu(evt, id) {
   m.append(head(s.name),
     item('tag', 'Prices', () => openPrices(id)),
     item('image', 'Photos', () => openPhotos(id)),
-    item('pin', s.listed ? 'Print near you · listed' : 'List in Print near you', () => openListing(id)),
+    item('pin', s.listed ? 'Print near you · edit' : 'List in Print near you', () => openListing(id)),
+    ...(s.listed ? [item('eye', 'Remove from Print near you', () => setListed(id, false))] : []),
     item('clock', 'Keep files for reprint · ' + (s.retention_minutes == null ? '30 min' : s.retention_minutes + ' min'), () => setRetention(id, s.retention_minutes == null ? null : s.retention_minutes)),
     head('Access'),
     item('key', 'Set staff PIN', () => newStaffPin(id)),
     item('refresh', 'New print-agent key', () => rotateKey(id)),
     item('shield', s.verified_at ? 'Remove verified mark' : 'Mark as verified', () => toggleVerified(id, !s.verified_at)),
     head(''),
+    item(s.active ? 'clock' : 'play', s.active ? 'Pause shop' : 'Resume shop', () => setShopActive(id, !s.active)),
     item('trash', 'Delete shop…', () => deleteShopUi(id, s.name), 'danger'));
   m.classList.add('open');
   const rect = evt.currentTarget.getBoundingClientRect();
@@ -1070,6 +1133,18 @@ document.addEventListener('click', e => { if (!e.target.closest('#rowMenu')) clo
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeRowMenu(); closeQrPopover(); } });
 window.addEventListener('resize', closeRowMenu);
 document.getElementById('mainPane').addEventListener('scroll', closeRowMenu);
+
+async function setShopActive(id, on) {
+  const name = shopNames[id] || 'this shop';
+  if (!on && !(await dfConfirm('Pause ' + name + '?\n\nCustomers cannot send new orders to it and it is hidden from Print near you until you resume it. Nothing is deleted.', { ok: 'Pause' }))) return;
+  const r = await jsonPost('/api/shops/' + encodeURIComponent(id), 'PATCH', { active: on });
+  if (r.ok) loadDashboard();
+}
+async function setListed(id, on) {
+  const L = shopListing[id] || {};
+  const r = await jsonPost('/api/shops/' + encodeURIComponent(id), 'PATCH', { listing: { ...L, listed: on } });
+  if (r.ok) loadDashboard();
+}
 
 async function toggleVerified(id, on) {
   const r = await fetch('/api/shops/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ verified: on }) });
@@ -1423,10 +1498,10 @@ function openListing(id) {
     { key: 'open_time', label: 'Opens at (24-hour, e.g. 09:00)', value: L.open_time },
     { key: 'close_time', label: 'Closes at (e.g. 21:00)', value: L.close_time },
     { key: 'phone', label: 'Shop phone for customers (optional)', value: L.phone, inputmode: 'numeric' },
-    { key: 'listed', label: 'Show in "Print near you"? Type yes or no', value: L.listed ? 'yes' : 'no' },
+    { key: 'listed', label: 'Show in "Print near you"?', type: 'select', value: L.listed ? 'yes' : 'no', options: [{ value: 'yes', label: 'Yes, show it' }, { value: 'no', label: 'No, hide it' }] },
   ], 'Save', async v => {
     const [lat, lng] = String(v.loc || '').split(',').map(x => x.trim());
-    const listing = { area: v.area, lat: lat || '', lng: lng || '', open_time: v.open_time, close_time: v.close_time, phone: v.phone, listed: /^y/i.test(v.listed) };
+    const listing = { area: v.area, lat: lat || '', lng: lng || '', open_time: v.open_time, close_time: v.close_time, phone: v.phone, listed: v.listed === 'yes' };
     const r = await jsonPost('/api/shops/' + encodeURIComponent(id), 'PATCH', { listing });
     if (!r.ok) return r.data.error || 'Could not save.';
     loadDashboard();
@@ -1532,6 +1607,7 @@ async function cancelDlv(id) {
   loadDelivery();
 }
 
+document.body.insertAdjacentHTML('beforeend', '<div id="workNote" class="work-note" role="status" aria-live="polite"></div>');
 checkSession();
 // Live: refresh when the server pings; poll (30 s) only while push is down.
 let ownerLive = null, ownerPush = null;
