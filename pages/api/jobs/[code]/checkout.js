@@ -15,7 +15,11 @@ async function handler(req) {
   const job = await getJob(code);
   if (!job) throw fail(404, 'This order was not found. It may have expired; send your file again on WhatsApp.');
   const { rows } = await query(`SELECT name FROM shops WHERE id=$1`, [job.shop_id]);
-  const view = { code: job.code, shop: rows[0]?.name || 'DocuFast shop', pages: job.pages, copies: job.copies, colorMode: job.color_mode, duplex: job.duplex, amount: job.amount };
+  // Doorstep delivery booked with the order: its fee is in the same Razorpay order, so show it and the full total.
+  const dl = await query(`SELECT fee, address FROM deliveries WHERE order_ref=$1 AND status <> 'cancelled' LIMIT 1`, [job.razorpay_order_id || job.code]).catch(() => ({ rows: [] }));
+  const deliveryFee = Number(dl.rows[0]?.fee || 0);
+  const view = { code: job.code, shop: rows[0]?.name || 'DocuFast shop', pages: job.pages, copies: job.copies, colorMode: job.color_mode, duplex: job.duplex,
+    amount: job.amount + deliveryFee, printAmount: job.amount, deliveryFee, ...(deliveryFee ? { deliveryTo: String(dl.rows[0].address || '').slice(0, 120) } : {}) };
   if (job.status !== 'pending_payment') return { ...view, paid: !['expired', 'refunded'].includes(job.status), status: job.status };
   if (job.payment_provider !== 'razorpay' || !job.razorpay_order_id) throw fail(409, 'This order cannot be paid online.');
   return { ...view, paid: false, razorpayOrderId: job.razorpay_order_id, razorpayKeyId: settings.razorpayKeyId() };

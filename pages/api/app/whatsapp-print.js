@@ -2,8 +2,12 @@
 // Only the DocuFast customer app's server may call this (Vercel OIDC, see lib/identity/callerApp.js).
 //   { action:'upload', filename }  -> { token, pathname }   one-time permission to put ONE file
 //                                      straight into the private file store (max 20 MB, 15 minutes)
-//   { action:'create', blobUrl, filename, copies, colorMode, duplex, shopSlug, appRef }
-//                                   -> { code, amount, pages, shop, payUrl }
+//   { action:'create', blobUrl, filename, copies, colorMode, duplex, shopSlug, appRef, paper?, payMode?, delivery? }
+//                                   -> { code, amount, pages, shop, payUrl, deliveryFee, counter?, autoPrint?, counterError? }
+//        payMode 'counter': the order waits on hold and is paid at the shop (same rules as the website's
+//          "Pay at counter"); if the shop says no (limit, online only) the order stays payable online and
+//          counterError says why.
+//        delivery { name, phone, address, lat, lng }: doorstep delivery, priced and checked exactly like the website's.
 //   { action:'list', refs:[...] }  -> { orders: [...] }   for the DocuFast admin's "WhatsApp prints" page
 // Pages, price and payment are worked out exactly like a website order (createJobAndRespond):
 // the bot only names the choices, it never sets any money.
@@ -18,6 +22,7 @@ import { getBaseUrl } from '@/lib/baseUrl';
 import { maskAadhaar } from '@/lib/mask';
 import { getJob } from '@/lib/orders/jobs';
 import { query } from '@/lib/core/db';
+import { holdForCounter } from '@/lib/orders/counter';
 
 export const MAX_WA_BYTES = 20 * 1024 * 1024;
 const TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png', 'image/webp'];
@@ -49,8 +54,11 @@ async function handler(req, res) {
     // Answer through a stand-in "res" so the website's own order code runs unchanged.
     let status = 200, out = null;
     const cap = { status(c) { status = c; return cap; }, json(o) { out = o; return cap; } };
+    const dl = b.delivery && typeof b.delivery === 'object' && b.payMode !== 'counter'
+      ? { name: String(b.delivery.name || ''), phone: String(b.delivery.phone || ''), address: String(b.delivery.address || ''), lat: Number(b.delivery.lat), lng: Number(b.delivery.lng) }
+      : null;
     await createJobAndRespond({
-      res: cap, testMode: false, appRef, delivery: null, signature: null,
+      res: cap, testMode: false, appRef, delivery: dl, signature: null,
       filename: maskAadhaar(cleanName(b.filename)), blobUrl: b.blobUrl, buffer, pages: 1,
       copies: b.copies, colorMode: b.colorMode, duplex: !!b.duplex, shopSlug: String(b.shopSlug || ''),
       serviceId: null, couponCode: null, accountCode: null, exactSize: false, consent: true,
@@ -59,8 +67,15 @@ async function handler(req, res) {
     if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
     await query(`UPDATE jobs SET source='whatsapp' WHERE code=$1`, [out.code]);   // shown to the shop as a WhatsApp order
     if (!out.razorpayEnabled) throw fail(503, 'Online payment is not available right now.');
+    const base = { code: out.code, amount: out.amount, deliveryFee: out.deliveryFee || 0, payUrl: getBaseUrl(req) + payPath(out.code) };
+    if (b.payMode === 'counter') {
+      // Same as the website's "Pay at counter" button: proof of ownership is the order's own secret token.
+      const held = await holdForCounter([out.code], { [out.code]: out.deleteToken }).catch((e) => ({ ok: false, error: e?.message }));
+      if (held.ok) base.counter = true, base.autoPrint = !!held.autoPrint;
+      else base.counterError = held.error || 'This shop takes online payment only.';
+    }
     const job = await getJob(out.code);
-    return { code: out.code, amount: out.amount, pages: job?.pages || null, copies: job?.copies || null, payUrl: getBaseUrl(req) + payPath(out.code) };
+    return { ...base, pages: job?.pages || null, copies: job?.copies || null };
   }
 
   if (b.action === 'list') {
@@ -75,6 +90,8 @@ async function handler(req, res) {
       code: r.code, ref: r.app_ref, status: r.status, filename: r.filename, pages: r.pages, copies: r.copies,
       colorMode: r.color_mode, duplex: r.duplex, amount: r.amount, isTest: r.payment_provider === 'test',
       createdAt: r.created_at, printedAt: r.printed_at, collectedAt: r.collected_at, shop: r.shop, paper: r.paper === 'glossy' ? 'glossy' : 'plain',
+      // Unpaid: the signed pay link again, so the bot's "My orders" can offer a Pay button.
+      ...(r.status === 'pending_payment' && r.payment_provider !== 'test' ? { payUrl: getBaseUrl(req) + payPath(r.code) } : {}),
     })) };
   }
 
