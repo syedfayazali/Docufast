@@ -14,6 +14,8 @@ final class Notifs {
     private Notifs() {}
     // "2" ids: Android never changes a channel's sound once made, so new sounds need new channels.
     static final String STATUS = "status", OFFERS = "offers2", ORDERS = "orders2", PROBLEMS = "problems2", DONE = "done", ATTENTION = "attention";
+    // DF Shop 1.3: pay-at-counter orders and "needs attention" (printer stopped, orders waiting) ring with their own sounds
+    static final String COUNTER = "counter", NEEDS = "attention2";
     // DocuFast customer app: order updates, and offers & news (a separate channel customers can mute alone)
     static final String UPDATES = "order_updates", PROMOS = "promos";
     private static final String[] OLD = { "offers", "orders", "problems" };
@@ -39,6 +41,10 @@ final class Notifs {
         m.createNotificationChannel(loud(c, PROBLEMS, "Printing problems", "problem"));
         m.createNotificationChannel(loud(c, DONE, "Printed", "printed"));
         m.createNotificationChannel(loud(c, ATTENTION, "Phone printing stopped", "stopped"));
+        if ("shop".equals(BuildConfig.FLAVOR)) {
+            m.createNotificationChannel(loud(c, COUNTER, "Pay-at-counter orders", "counter"));
+            m.createNotificationChannel(loud(c, NEEDS, "Needs attention (printer, waiting orders)", "attention"));
+        }
     }
     private static NotificationChannel loud(Context c, String id, String name, String sound) {
         NotificationChannel ch = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH);

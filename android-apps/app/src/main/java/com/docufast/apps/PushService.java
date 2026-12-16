@@ -26,7 +26,8 @@ public class PushService extends FirebaseMessagingService {
         String ch = d.get("channel");
         if (MainActivity.customer()) {
             if (!Notifs.PROMOS.equals(ch)) ch = Notifs.UPDATES;
-        } else if (ch == null || !(ch.equals(Notifs.ORDERS) || ch.equals(Notifs.OFFERS) || ch.equals(Notifs.PROBLEMS) || ch.equals(Notifs.DONE) || ch.equals(Notifs.ATTENTION))) ch = Notifs.ORDERS;
+        } else if (ch == null || !(ch.equals(Notifs.ORDERS) || ch.equals(Notifs.OFFERS) || ch.equals(Notifs.PROBLEMS) || ch.equals(Notifs.DONE) || ch.equals(Notifs.ATTENTION)
+                || ch.equals(Notifs.COUNTER) || ch.equals(Notifs.NEEDS))) ch = Notifs.ORDERS;
         String tag = n.getTag();
         Notifs.ensure(this);
         // offer pictures: only from our own server, and small

@@ -1,0 +1,4 @@
+DF Shop 1.3 (versionCode 4)
+
+- Each alert has its own sound: paid orders, pay-at-counter orders, printing problems, needs attention (printer stopped or orders waiting), printed.
+- New sound channels "Pay-at-counter orders" and "Needs attention" (phone Settings > Apps > DF Shop > Notifications).
