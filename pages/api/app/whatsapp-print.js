@@ -14,6 +14,8 @@
 //   { action:'list', refs:[...] }  -> { orders: [...] }   for the DocuFast admin's "WhatsApp prints" page
 //   { action:'rate', code, appRef, rating } -> { ok } | 400 { error }   the customer's 1-5 star rating of a delivered/printed
 //          order, from WhatsApp (same private order rating as the app's); only for an order placed with that appRef
+//   create (one file) also takes pageRange ('2-5', '1, 3, 7'): only those pages of a PDF are printed and billed.
+//          A page the file doesn't have -> 400 { error, code:'bad_pages', total }. The answer adds selected:'2-5', ofPages.
 //   create also takes tool ('passport'|'collage'|'idcard'|'ppcopy') and exactSize for sheets the bot made itself.
 // Pages, price and payment are worked out exactly like a website order (createJobAndRespond):
 // the bot only names the choices, it never sets any money.
@@ -21,7 +23,10 @@ import crypto from 'crypto';
 import { generateClientTokenFromReadWriteToken } from 'blob2/client';
 import { api, fail } from '@/lib/api';
 import { requireCustomerApp } from '@/lib/identity/callerApp';
-import { privateEnabled, privateToken, readBytes, isBlobUrl } from '@/lib/privateBlob';
+import { privateEnabled, privateToken, readBytes, isBlobUrl, putPrivate } from '@/lib/privateBlob';
+import { parsePageRange, pagesLabel, pickPdfPages } from '@/lib/pageRange';
+import { prepareOrderPdf } from '@/lib/pdfUnlock';
+import { countPdfPages } from '@/lib/pagecount';
 import { createJobAndRespond } from '@/pages/api/jobs/index';
 import { payPath } from '@/lib/whatsapp/payLink';
 import { getBaseUrl } from '@/lib/baseUrl';
@@ -111,6 +116,26 @@ async function handler(req, res) {
     try { buffer = await readBytes(b.blobUrl); } catch { throw fail(400, 'Uploaded file could not be verified'); }
     if (!buffer || buffer.length > MAX_WA_BYTES) throw fail(400, 'File too large');
 
+    // Only some pages of a PDF: a new private file with just those pages is printed and billed.
+    let blobUrl = b.blobUrl, picked = null;
+    const rangeText = typeof b.pageRange === 'string' ? b.pageRange.slice(0, 200) : '';
+    if (rangeText.trim() && /\.pdf$/i.test(String(b.filename || '')) && !b.tool) {
+      const prep = await prepareOrderPdf(buffer);
+      if (prep.error) throw fail(400, prep.error, { code: 'pdf_password' });
+      const total = await countPdfPages(prep.buffer);
+      if (!total) throw fail(400, 'We could not read the page count of this PDF. Please save it again as a normal PDF and send it.');
+      const r = parsePageRange(rangeText, total);
+      if (r.error) throw fail(400, r.error, { code: 'bad_pages', total });
+      if (r.pages) {
+        let part;
+        try { part = await pickPdfPages(prep.buffer, r.pages); } catch { throw fail(400, 'We could not take those pages out of this PDF. Please send it again, or print all pages.', { code: 'bad_pages', total }); }
+        const name = cleanName(b.filename).replace(/[^\w.\-]+/g, '_');
+        const url = await putPrivate(`wa/${crypto.randomUUID()}-p-${name}`, part, 'application/pdf');
+        if (!url) throw fail(503, 'Secure storage is not configured');
+        blobUrl = url; buffer = part; picked = { selected: pagesLabel(r.pages), ofPages: total };
+      }
+    }
+
     // Answer through a stand-in "res" so the website's own order code runs unchanged.
     let status = 200, out = null;
     const cap = { status(c) { status = c; return cap; }, json(o) { out = o; return cap; } };
@@ -119,7 +144,7 @@ async function handler(req, res) {
       : null;
     await createJobAndRespond({
       res: cap, testMode: false, appRef, delivery: dl, signature: null,
-      filename: maskAadhaar(cleanName(b.filename)), blobUrl: b.blobUrl, buffer, pages: 1,
+      filename: maskAadhaar(cleanName(b.filename)), blobUrl, buffer, pages: 1,
       copies: b.copies, colorMode: b.colorMode, duplex: !!b.duplex, shopSlug: String(b.shopSlug || ''),
       serviceId: await toolService(b.tool), couponCode: null, accountCode: null, exactSize: b.exactSize === true, consent: true,
       paper: b.paper === 'glossy' ? 'glossy' : null,
@@ -135,7 +160,7 @@ async function handler(req, res) {
       else base.counterError = held.error || 'This shop takes online payment only.';
     }
     const job = await getJob(out.code);
-    return { ...base, pages: job?.pages || null, copies: job?.copies || null };
+    return { ...base, pages: job?.pages || null, copies: job?.copies || null, ...(picked || {}) };
   }
 
   if (b.action === 'list') {
