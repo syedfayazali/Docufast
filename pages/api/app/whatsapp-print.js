@@ -8,7 +8,8 @@
 //          "Pay at counter"); if the shop says no (limit, online only) the order stays payable online and
 //          counterError says why.
 //        delivery { name, phone, address, lat, lng }: doorstep delivery, priced and checked exactly like the website's.
-//        files [{ blobUrl, filename }, …] (2–10) instead of blobUrl/filename: several files sent together on WhatsApp,
+//        files [{ blobUrl, filename, copies?, colorMode?, duplex?, paper? }, …] (2–10) instead of blobUrl/filename: several files sent together on WhatsApp,
+//          each file's own settings, when given, win over the order's;
 //          one order with one payment (the website's multi-file order); the answer adds codes:[…] and files.
 //   { action:'list', refs:[...] }  -> { orders: [...] }   for the DocuFast admin's "WhatsApp prints" page
 //   { action:'rate', code, appRef, rating } -> { ok } | 400 { error }   the customer's 1-5 star rating of a delivered/printed
@@ -61,7 +62,14 @@ async function createMany(req, b) {
   const cap = { status(c) { status = c; return cap; }, json(o) { out = o; return cap; } };
   await createBatchAndRespond({
     res: cap, appRef, delivery: dl, testMode: false, consent: true, couponCode: null, accountCode: null, shopSlug: String(b.shopSlug || ''),
-    items: files.map((f) => ({ blobUrl: f.blobUrl, filename: maskAadhaar(cleanName(f.filename)), copies: b.copies, colorMode: b.colorMode, duplex: !!b.duplex, paper: b.paper === 'glossy' ? 'glossy' : null })),
+    // Each file may carry its own settings (the WhatsApp form sets documents and photos apart); otherwise the order's.
+    items: files.map((f) => ({
+      blobUrl: f.blobUrl, filename: maskAadhaar(cleanName(f.filename)),
+      copies: f.copies != null ? f.copies : b.copies,
+      colorMode: f.colorMode === 'color' || f.colorMode === 'bw' ? f.colorMode : b.colorMode,
+      duplex: typeof f.duplex === 'boolean' ? f.duplex : !!b.duplex,
+      paper: (f.paper !== undefined ? f.paper : b.paper) === 'glossy' ? 'glossy' : null,
+    })),
   });
   if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
   if (!out.razorpayEnabled) throw fail(503, 'Online payment is not available right now.');
