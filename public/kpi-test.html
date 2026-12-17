@@ -1,0 +1,10 @@
+<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/portal.css"></head>
+<body class="sp"><div class="shell"><main class="views" style="padding:14px"><section class="view"><div class="kpis">
+        <button type="button" class="kpi k1 kpi-tap" data-day="orders"><i class="ic" data-ic="receipt"></i><div><div class="num" id="kpiJobs">0</div><div class="lbl">Orders today</div></div><i class="ic kpi-chev" data-ic="arrowRight"></i></button>
+        <button type="button" class="kpi k2 kpi-tap" data-day="pages"><i class="ic" data-ic="file"></i><div><div class="num" id="kpiPages">0</div><div class="lbl">Pages printed</div></div><i class="ic kpi-chev" data-ic="arrowRight"></i></button>
+        <button type="button" class="kpi k3 kpi-tap" data-day="money"><i class="ic" data-ic="tag"></i><div><div class="num" id="kpiRevenue">₹0</div><div class="lbl">Collected today</div></div><i class="ic kpi-chev" data-ic="arrowRight"></i></button>
+        <div class="kpi k4"><i class="ic" data-ic="printer"></i><div><div class="num" id="kpiPending">0</div><div class="lbl">Waiting to print</div></div></div>
+      </div>
+
+      </section></main></div>
+<script src="/ui.js"></script><script>document.getElementById('kpiJobs').textContent='5';document.getElementById('kpiPages').textContent='1,250';document.getElementById('kpiRevenue').textContent='₹12,345.00';document.getElementById('kpiPending').textContent='0';window.dfIcons&&dfIcons(document)</script></body></html>
