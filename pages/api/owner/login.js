@@ -1,8 +1,9 @@
 // Owner sign-in. POST { password } -> sets a 12-hour HttpOnly session cookie.
-// Wrong passwords are counted; 5 misses lock sign-in for 10 minutes.
+// Wrong passwords are counted per IP; 5 misses lock that IP for 10 minutes.
 import { verifyOwnerPassword } from '@/lib/owner/owner';
 import { createOwnerSession, ownerCookie, sessionsConfigured } from '@/lib/auth';
 import { api } from '@/lib/api';
+import { clientIp } from '@/lib/core/rateLimit';
 
 async function handler(req, res) {
 
@@ -11,7 +12,7 @@ async function handler(req, res) {
   }
 
   const { password } = req.body || {};
-  const result = await verifyOwnerPassword(password);
+  const result = await verifyOwnerPassword(password, clientIp(req));
   if (!result.ok) return res.status(result.status || 401).json({ error: result.error });
 
   res.setHeader('Set-Cookie', ownerCookie(createOwnerSession()));

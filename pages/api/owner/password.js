@@ -4,6 +4,7 @@ import { verifyOwnerPassword, setOwnerPassword } from '@/lib/owner/owner';
 import { safeEqual } from '@/lib/auth';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
+import { clientIp } from '@/lib/core/rateLimit';
 
 const MIN_LENGTH = 10;
 
@@ -17,7 +18,7 @@ async function handler(req, res) {
     return res.status(400).json({ error: 'Choose a password different from the old shared key.' });
   }
 
-  const check = await verifyOwnerPassword(current);
+  const check = await verifyOwnerPassword(current, clientIp(req));
   if (!check.ok) return res.status(check.status || 401).json({ error: check.error === 'Wrong password' ? 'Current password is wrong' : check.error });
 
   await setOwnerPassword(next);
