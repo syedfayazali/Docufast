@@ -29,3 +29,8 @@ test('paise shown with decimals only when needed; long lists are cut', () => {
   const t = receiptText({ jobs: many, shop: 'S' });
   assert.match(t, /₹1\.50/); assert.match(t, /and 3 more files/); assert.match(t, /Paid online: ₹13\.50/);
 });
+test('paid at the counter: no payment id, counter wording', () => {
+  const t = receiptText({ jobs: [job({ razorpay_payment_id: 'counter' })], shop: 'Near Shop', counter: 'collected' });
+  assert.match(t, /Paid at the counter: ₹8\*/); assert.doesNotMatch(t, /Payment ID/); assert.match(t, /Thank you for collecting/);
+  assert.match(receiptText({ jobs: [job()], shop: 'S', counter: 'release' }), /printing now/);
+});
