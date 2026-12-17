@@ -104,9 +104,14 @@ export function initBatch(ctx) {
     const n = ready().length;
     const nxt = $('next1');
     if (busy()) { nxt.disabled = true; nxt.textContent = `Uploading ${b.items.filter(i => i.status === 'ready' || i.status === 'error').length + 1} of ${b.items.length}…`; fillBtn(); }
-    else if (nxt.classList.contains('filling')) dfFillDone(nxt);
-    else if (n === 0) { nxt.disabled = true; nxt.textContent = 'Add a file to continue'; }
-    else { nxt.disabled = false; nxt.textContent = `Continue with ${plural(n, 'file')}`; }
+    else {
+      // The last upload just finished: finish the progress fill AND put the button back. (Before, the
+      // fill finished but the button kept saying "Uploading 3 of 3…" and stayed off until something
+      // else redrew the list.)
+      if (nxt.classList.contains('filling')) dfFillDone(nxt);
+      if (n === 0) { nxt.disabled = true; nxt.textContent = 'Add a file to continue'; }
+      else { nxt.disabled = false; nxt.textContent = `Continue with ${plural(n, 'file')}`; }
+    }
     $('batchAdd').style.display = b.items.length >= MAX_FILES ? 'none' : '';
     ctx.setStatus(n ? `${plural(n, 'file')} ready` + (b.items.some(i => i.status === 'error') ? ' — remove the ones that failed' : '') : '', n ? 'ok' : '');
     ctx.updatePrice();
