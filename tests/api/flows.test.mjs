@@ -35,6 +35,16 @@ test('owner creates a shop, sets its PIN, prices, location and hours', async () 
   assert.equal(li.status, 200, li.text);
 });
 
+test('owner changes go into the admin audit log, without the PIN', async () => {
+  const rows = await sql(`SELECT actor, method, path, detail FROM admin_audit ORDER BY id`);
+  assert.ok(rows.some(r => r.actor === 'owner' && r.method === 'PATCH' && r.detail?.body?.prices?.color === 1000), 'price change logged');
+  const pin = rows.find(r => r.detail?.body && 'staffPin' in r.detail.body);
+  assert.ok(pin, 'PIN change logged');
+  assert.equal(pin.detail.body.staffPin, '[hidden]');
+  assert.ok(!JSON.stringify(rows).includes(SHOP_PIN), 'the PIN itself is never stored');
+  assert.ok(rows.some(r => r.path === '/api/owner/login' && r.detail?.signIn === 'refused'), 'refused sign-in logged');
+});
+
 test('the shop PC registers its printer', async () => {
   const r = await actor().post('/api/agent/heartbeat', { printerName: 'HP LaserJet' }, agentHeaders());
   assert.equal(r.status, 200, r.text);
