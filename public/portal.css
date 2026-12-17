@@ -406,3 +406,4 @@
 .rev-form{display:block}.rev-lbl{display:block;font-size:13px;font-weight:700;color:var(--navy-deep);margin-bottom:6px}
 .sp .rev-text{min-height:120px;font-size:16px;line-height:1.5;resize:vertical;font-family:inherit;margin:0}
 .rev-count{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:6px 0 10px}
+@media(max-width:420px){.kpis .kpi{gap:8px;padding:10px}.kpis .kpi>.ic{width:34px;height:34px;padding:7px}.kpis button.kpi{padding-right:22px}.kpis .num{font-size:20px}.kpis .kpi>.ic.kpi-chev{top:8px;right:8px;width:14px;height:14px;padding:0}}
