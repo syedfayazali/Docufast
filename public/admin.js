@@ -868,10 +868,117 @@ document.querySelectorAll('#setHome button[data-page]').forEach(b => b.addEventL
 document.querySelectorAll('#viewSettings .set-back').forEach(b => b.addEventListener('click', () => { if (setHash()) history.back(); else showSetPage(null); }));
 window.addEventListener('popstate', () => { if (document.querySelector('#viewTabs [data-view=settings]')?.classList.contains('on')) showSetPage(setHash()); });
 
+// ---- Today's lists behind the home totals (tap Orders today, Pages printed or Collected today) ----
+// Same rules as the totals: orders = paid or printed today; pages and money = printed orders only (India time).
+// Opening one adds "#day-<kind>" so the phone's Back button returns to the board.
+const DAY_KINDS = ['orders', 'pages', 'money'];
+const DAY_TITLES = { orders: 'Orders today', pages: 'Pages printed today', money: 'Collected today' };
+const dayHash = () => { const m = location.hash.match(/^#day-(\w+)$/); return m && DAY_KINDS.includes(m[1]) ? m[1] : null; };
+const clearDayHash = () => { if (location.hash.startsWith('#day-')) history.replaceState(null, '', location.pathname + location.search); };
+clearDayHash();
+let dayOrders = null, dayFilter = 'all', dayKind = null;
+const escD = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rsD = paise => '\u20B9' + (Math.round(paise) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const SRC_D = { whatsapp: 'WhatsApp', app: 'DocuFast app', web: 'QR scan' };
+const timeD = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+function dayWhat(j) {
+  const sides = j.pages > 1 ? (j.duplex ? ' · both sides' : ' · one side') : '';
+  const kind = j.serviceName || (j.colorMode === 'color' ? 'Colour' : 'Black and white');
+  return `${kind} · ${plural(j.pages, 'page')} × ${j.copies}${sides}${j.paper === 'glossy' ? ' · glossy paper' : ''}`;
+}
+function dayStatus(j) {
+  if (j.status === 'printed') return j.collectedAt ? ['Collected', 'st-done'] : ['Printed', 'st-ok'];
+  if (j.printError) return ['Needs attention', 'st-bad'];
+  if (j.waitingForPaper) return ['Waiting for glossy paper', 'st-wait'];
+  return ['To print', 'st-new'];
+}
+const dayPaid = j => j.isTest ? 'Test' : j.payAtCounter ? 'At counter' : 'Online';
+const dayPages = j => (j.pages || 0) * (j.copies || 1);
+const daySheets = j => (j.duplex ? Math.ceil((j.pages || 0) / 2) : (j.pages || 0)) * (j.copies || 1);
+function dayChips(list, key) {
+  return `<div class="day-chips" role="group" aria-label="Show">${list.map(([id, label]) =>
+    `<button type="button" class="day-chip${dayFilter === id ? ' on' : ''}" data-f="${id}" aria-pressed="${dayFilter === id}">${escD(label)}</button>`).join('')}</div>`;
+}
+function dayRow(j, right, sub) {
+  const [st, cls] = dayStatus(j);
+  return `<div class="card day-row"><div class="day-row-main"><div class="day-row-top"><b>${escD(j.code)}</b><span class="day-t">${timeD(j.createdAt)}</span><span class="src src-${j.source}">${SRC_D[j.source] || 'QR scan'}</span>${sub === 'status' ? `<span class="st ${cls}">${st}</span>` : ''}</div>
+    <div class="day-what">${escD(dayWhat(j))}</div></div><div class="day-amt">${right}</div></div>`;
+}
+function bar(label, val, max, text, cls) {
+  return `<div class="mixrow ${cls || ''}"><span class="lab">${label}</span><span class="track"><i style="width:${max ? Math.round(val / max * 100) : 0}%"></i></span><span class="val">${text}</span></div>`;
+}
+function renderDay() {
+  const body = $s('dayBody'); if (!dayKind) return;
+  if (!dayOrders) { body.innerHTML = '<p class="hint">Loading…</p>'; return; }
+  const all = dayOrders, printed = all.filter(j => j.status === 'printed');
+  const bySrc = (list, f) => ['whatsapp', 'app', 'web'].map(s => [s, list.filter(j => j.source === s)]).map(([s, l]) => [s, l, f(l)]);
+  const sum = (l, f) => l.reduce((a, j) => a + f(j), 0);
+  let html = '';
+  if (dayKind === 'money') {
+    const total = sum(printed, j => j.amount), online = sum(printed.filter(j => !j.payAtCounter && !j.isTest), j => j.amount), counter = sum(printed.filter(j => j.payAtCounter), j => j.amount);
+    const src = bySrc(printed, l => sum(l, j => j.amount)), max = Math.max(1, ...src.map(x => x[2]));
+    const list = printed.filter(j => dayFilter === 'all' || j.source === dayFilter);
+    const waiting = all.filter(j => j.status !== 'printed');
+    html = `<div class="card day-hero"><div class="day-big">${rsD(total)}</div><small>From ${plural(printed.length, 'printed order')}</small>
+      <div class="day-split"><div class="ds-on"><small>Paid online</small><b>${rsD(online)}</b><em>DocuFast pays you on Sunday</em></div><div class="ds-ct"><small>At your counter</small><b>${rsD(counter)}</b><em>Already with you</em></div></div></div>
+      <div class="card ins-card"><h4>Where the money came from</h4>${src.map(([s, l, v]) => bar(SRC_D[s], v, max, `${rsD(v)} · ${l.length}`, s === 'whatsapp' ? 'wa' : '')).join('')}</div>
+      ${dayChips([['all', 'All ' + printed.length], ['whatsapp', 'WhatsApp'], ['app', 'App'], ['web', 'QR scan']])}
+      ${list.map(j => dayRow(j, `<b>${rsD(j.amount)}</b><small>${dayPaid(j)}</small>`)).join('') || '<p class="hint">No payments here yet today.</p>'}
+      ${waiting.length ? `<p class="hint">Not counted until they print: ${waiting.map(j => `${escD(j.code)} ${rsD(j.amount)}`).join(', ')}.</p>` : ''}`;
+  } else if (dayKind === 'orders') {
+    const total = sum(all, j => j.amount);
+    const groups = { queue: all.filter(j => dayStatus(j)[1] === 'st-new' || dayStatus(j)[1] === 'st-wait'), failed: all.filter(j => dayStatus(j)[1] === 'st-bad'), printed: all.filter(j => dayStatus(j)[1] === 'st-ok'), collected: all.filter(j => dayStatus(j)[1] === 'st-done') };
+    const list = dayFilter === 'all' ? all : (groups[dayFilter] || []);
+    html = `<div class="card day-hero day-hero-row"><div><div class="day-big">${all.length}</div><small>${plural(all.length, 'order')}, ${rsD(total)} in all</small></div>
+      <div class="day-src">${bySrc(all, l => l.length).map(([s, l]) => `<div class="src-box src-${s}"><b>${l.length}</b><small>${s === 'app' ? 'App' : SRC_D[s]}</small></div>`).join('')}</div></div>
+      ${dayChips([['all', 'All ' + all.length], ['queue', 'To print ' + groups.queue.length], ['failed', 'Attention ' + groups.failed.length], ['printed', 'Printed ' + groups.printed.length], ['collected', 'Collected ' + groups.collected.length]])}
+      ${list.map(j => dayRow(j, `<b>${rsD(j.amount)}</b>`, 'status')).join('') || '<p class="hint">No orders here.</p>'}`;
+  } else {
+    const plain = printed.filter(j => j.paper !== 'glossy'), glossy = printed.filter(j => j.paper === 'glossy');
+    const bw = sum(plain.filter(j => j.colorMode !== 'color'), dayPages), col = sum(plain.filter(j => j.colorMode === 'color'), dayPages), gl = sum(glossy, dayPages);
+    const pages = bw + col + gl, sheets = sum(printed, daySheets), plainSheets = sum(plain, daySheets), glossySheets = sum(glossy, daySheets);
+    const duplexPages = sum(plain.filter(j => j.duplex), dayPages), saved = sum(plain.filter(j => j.duplex), j => dayPages(j) - daySheets(j));
+    const pct = v => pages ? (v / pages * 100).toFixed(1) : 0;
+    html = `<div class="card day-hero"><div class="day-big">${pages}</div><small>${plural(pages, 'page')} on ${plural(sheets, 'sheet')} of paper</small>
+      <div class="day-stack"><i style="width:${pct(bw)}%" class="p-bw"></i><i style="width:${pct(col)}%" class="p-col"></i><i style="width:${pct(gl)}%" class="p-gl"></i></div>
+      <div class="day-key"><span><i class="p-bw"></i>Black and white ${bw}</span><span><i class="p-col"></i>Colour ${col}</span><span><i class="p-gl"></i>Glossy ${gl}</span></div></div>
+      <div class="card day-paper"><div class="dp-head"><b>Normal paper</b><span class="pill">${plural(plainSheets, 'sheet')} used</span></div>
+        <div class="dp-row"><span>Black and white</span><b>${plural(bw, 'page')}</b></div><div class="dp-row"><span>Colour</span><b>${plural(col, 'page')}</b></div>
+        ${duplexPages ? `<div class="dp-row dp-note"><span>Printed on both sides</span><span>${plural(duplexPages, 'page')}, saved ${plural(saved, 'sheet')}</span></div>` : ''}</div>
+      <div class="card day-paper dp-gloss"><div class="dp-head"><b>Glossy photo paper</b><span class="pill">${plural(glossySheets, 'sheet')} used</span></div>
+        ${glossy.length ? glossy.map(j => `<div class="dp-row"><span>${escD(j.serviceName || (j.colorMode === 'color' ? 'Colour photos' : 'Black and white photos'))} · ${escD(j.code)}</span><b>${plural(dayPages(j), 'page')}</b></div>`).join('') : '<div class="dp-row"><span>None today</span><b>0</b></div>'}</div>
+      <h3 class="day-h3">Printed orders</h3>
+      ${printed.map(j => dayRow(j, `<b>${plural(dayPages(j), 'page')}</b><small class="${j.paper === 'glossy' ? 'gl' : ''}">${j.paper === 'glossy' ? 'Glossy' : 'Normal'}</small>`)).join('') || '<p class="hint">Nothing printed yet today.</p>'}`;
+  }
+  body.innerHTML = html;
+  body.querySelectorAll('.day-chip').forEach(b => b.onclick = () => { dayFilter = b.dataset.f; renderDay(); });
+}
+async function loadDay() {
+  const res = await fetch('/api/admin/jobs?today=1', { headers: authHeaders() }).catch(() => null);
+  if (!res || !res.ok) { if (dayKind) $s('dayBody').innerHTML = '<p class="hint">Could not load today\u2019s list. Check the internet and tap the total again.</p>'; return; }
+  dayOrders = (await res.json()).orders || [];
+  renderDay();
+}
+function showDayPage(kind) {
+  dayKind = DAY_KINDS.includes(kind) ? kind : null;
+  $s('ordHome').hidden = !!dayKind; $s('dayPage').hidden = !dayKind;
+  if (dayKind) { $s('dayTitle').textContent = DAY_TITLES[dayKind]; dayFilter = 'all'; dayOrders = null; renderDay(); loadDay(); }
+  window.scrollTo({ top: 0 });
+}
+function openDayPage(kind) {
+  if (dayHash() !== kind) history.pushState({ dayPage: kind }, '', '#day-' + kind);
+  showDayPage(kind);
+}
+document.querySelectorAll('#viewOrders .kpi-tap').forEach(b => b.addEventListener('click', () => openDayPage(b.dataset.day)));
+$s('dayBack').addEventListener('click', () => { if (dayHash()) history.back(); else showDayPage(null); });
+window.addEventListener('popstate', () => { if (document.querySelector('#viewTabs [data-view=orders]')?.classList.contains('on')) showDayPage(dayHash()); });
+
 // Orders / Insights / Plan & settings tabs
 document.getElementById('viewTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-view]'); if (!b) return;
   clearSetHash(); showSetPage(null);   // a tab always opens at its start (settings: the menu)
+  clearDayHash(); showDayPage(null);   // orders: the board, not a day list
   document.querySelectorAll('#viewTabs button').forEach(x => x.classList.toggle('on', x === b));
   const v = b.dataset.view;
   document.getElementById('viewOrders').style.display = v === 'orders' ? 'block' : 'none';
@@ -988,8 +1095,15 @@ async function loadReviews() {
     <div class="rev-top"><span class="rev-stars">${stars(r.rating)}</span><span class="rev-who">${escR(r.name || 'Customer')} · ${new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span></div>
     ${r.body ? `<p class="rev-body">${escR(r.body)}</p>` : '<p class="rev-body muted">No comment, stars only.</p>'}
     ${r.reply ? `<div class="rev-reply"><small>Your reply</small>${escR(r.reply)}</div>` : ''}
-    <div class="rev-form"><input class="sin" id="rep-${r.id}" maxlength="500" placeholder="${r.reply ? 'Change your reply' : 'Reply as the shop'}" value="${escR(r.reply || '')}"><button class="btn${r.reply ? '' : ' primary'}" type="button" data-reply="${r.id}">${r.reply ? 'Update' : 'Reply'}</button></div></div>`).join('');
+    <div class="rev-form"><label class="rev-lbl" for="rep-${r.id}">${r.reply ? 'Change your reply' : 'Reply as the shop'}</label><textarea class="sin rev-text" id="rep-${r.id}" maxlength="500" rows="4" placeholder="Write your reply. Customers see it under the review.">${escR(r.reply || '')}</textarea>
+    <div class="rev-count"><span>The box grows as you type</span><span id="repc-${r.id}">${(r.reply || '').length} / 500</span></div>
+    <button class="btn block${r.reply ? '' : ' primary'}" type="button" data-reply="${r.id}">${r.reply ? 'Update reply' : 'Save reply'}</button></div></div>`).join('');
   list.querySelectorAll('[data-reply]').forEach(b => b.onclick = () => saveReply(Number(b.dataset.reply), b));
+  // Each reply box grows with its text, so a long reply is easy to read before saving.
+  list.querySelectorAll('.rev-text').forEach(t => {
+    const grow = () => { t.style.height = 'auto'; t.style.height = Math.max(120, t.scrollHeight + 2) + 'px'; const c = document.getElementById('repc-' + t.id.slice(4)); if (c) c.textContent = t.value.length + ' / 500'; };
+    t.addEventListener('input', grow); grow();
+  });
   if (orderRatings.length) {
     const oa = (orderRatings.reduce((a, r) => a + r.rating, 0) / orderRatings.length).toFixed(1);
     list.insertAdjacentHTML('beforeend', `<div class="card rev-card"><b>Order ratings (private)</b>

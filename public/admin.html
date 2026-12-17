@@ -100,10 +100,11 @@
 
     <!-- ORDERS -->
     <section id="viewOrders" class="view">
+      <div id="ordHome">
       <div class="kpis">
-        <div class="kpi k1"><i class="ic" data-ic="receipt"></i><div><div class="num" id="kpiJobs">0</div><div class="lbl">Orders today</div></div></div>
-        <div class="kpi k2"><i class="ic" data-ic="file"></i><div><div class="num" id="kpiPages">0</div><div class="lbl">Pages printed</div></div></div>
-        <div class="kpi k3"><i class="ic" data-ic="tag"></i><div><div class="num" id="kpiRevenue">₹0</div><div class="lbl">Collected today</div></div></div>
+        <button type="button" class="kpi k1 kpi-tap" data-day="orders"><i class="ic" data-ic="receipt"></i><div><div class="num" id="kpiJobs">0</div><div class="lbl">Orders today</div></div><i class="ic kpi-chev" data-ic="arrowRight"></i></button>
+        <button type="button" class="kpi k2 kpi-tap" data-day="pages"><i class="ic" data-ic="file"></i><div><div class="num" id="kpiPages">0</div><div class="lbl">Pages printed</div></div><i class="ic kpi-chev" data-ic="arrowRight"></i></button>
+        <button type="button" class="kpi k3 kpi-tap" data-day="money"><i class="ic" data-ic="tag"></i><div><div class="num" id="kpiRevenue">₹0</div><div class="lbl">Collected today</div></div><i class="ic kpi-chev" data-ic="arrowRight"></i></button>
         <div class="kpi k4"><i class="ic" data-ic="printer"></i><div><div class="num" id="kpiPending">0</div><div class="lbl">Waiting to print</div></div></div>
       </div>
 
@@ -127,6 +128,12 @@
         <div class="col c-printed"><h4><i class="ic" data-ic="check"></i><span>Printed</span><b id="cntPrinted">0</b></h4><div id="colPrinted"></div></div>
       </div>
       <p class="shop-note">Updates live as orders arrive. <a href="/" id="custLink" target="_blank" rel="noopener">Open customer page</a></p>
+      </div>
+      <!-- Today's lists behind the home totals: Orders today, Pages printed, Collected today (India time) -->
+      <div class="day-page" id="dayPage" hidden>
+        <div class="page-head"><button type="button" class="icon-btn" id="dayBack" aria-label="Back to orders"><i class="ic" data-ic="arrowLeft"></i></button><h2 id="dayTitle">Today</h2></div>
+        <div id="dayBody"><p class="hint">Loading…</p></div>
+      </div>
     </section>
 
     <!-- REVIEWS -->
