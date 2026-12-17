@@ -298,13 +298,17 @@ $s('savePin').onclick = async () => {
   const pin = $s('sNewPin').value.trim();
   if (await setCall({ newPin: pin }, $s('savePin'), 'PIN changed. Use the new PIN next time you sign in.')) { pinInput.value = pin; $s('sNewPin').value = ''; }
 };
-$s('expBtn').onclick = async () => {
-  const q = new URLSearchParams(); if ($s('expFrom').value) q.set('from', $s('expFrom').value); if ($s('expTo').value) q.set('to', $s('expTo').value);
-  const res = await fetch('/api/admin/export?' + q, { headers: authHeaders() });
-  if (!res.ok) { $s('setMsg').style.color = '#C0412B'; $s('setMsg').textContent = 'Download failed.'; return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(await res.blob()); a.download = 'orders.csv';
-  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
-};
+// Orders report (PDF). The server gives a 5-minute link that needs no sign-in headers, so the phone app can
+// hand it to Chrome to save (a file made inside the page can't leave the app), and a browser simply downloads it.
+$s('expBtn').onclick = () => busy($s('expBtn'), 'Making your PDF…', async () => {
+  const msg = $s('setMsg'); msg.textContent = ''; msg.style.color = '';
+  const body = {}; if ($s('expFrom').value) body.from = $s('expFrom').value; if ($s('expTo').value) body.to = $s('expTo').value;
+  const res = await fetch('/api/admin/export', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  const d = res ? await res.json().catch(() => ({})) : {};
+  if (!res || !res.ok || !d.url) { msg.style.color = '#C0412B'; msg.textContent = !res ? 'No internet. Check the connection and try again.' : (d.error || 'Download failed. Please try again.'); return; }
+  location.assign(d.url);
+  msg.textContent = NATIVE_SHOP ? 'Your PDF opens in Chrome and saves to Downloads.' : 'Your PDF is downloading.';
+});
 
 // How long printed files are kept (minutes): a printed order can be reprinted only within this time.
 let keepMinutes = 30;
