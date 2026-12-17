@@ -1,5 +1,5 @@
 import { isOwner, isLegacyAgentKey } from '@/lib/auth';
-import { listRecentJobs, listTodayJobs, publicView } from '@/lib/orders/jobs';
+import { listRecentJobs, listTodayJobs, listJobsBetween, publicView } from '@/lib/orders/jobs';
 import { getShopToday } from '@/lib/shops/stats';
 import { authStaff } from '@/lib/staff';
 import { browserPush, shopChannel, ownerChannel } from '@/lib/wake';
@@ -32,9 +32,18 @@ async function handler(req, res) {
   }
 
   // ?today=1: the list behind the home totals (Orders today, Pages printed, Collected today).
-  if (req.query.today === '1') {
+  // ?from=YYYY-MM-DD&to=YYYY-MM-DD: the same for any days (India time), up to 62 days.
+  const okDay = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+  if (req.query.today === '1' || (okDay(req.query.from) && okDay(req.query.to))) {
     if (!shopId) return res.status(200).json({ orders: [] });
-    const orders = (await listTodayJobs(shopId)).map(publicView);
+    let rows;
+    if (req.query.today === '1') rows = await listTodayJobs(shopId);
+    else {
+      const { from, to } = req.query;
+      if (from > to || (Date.parse(to) - Date.parse(from)) / 864e5 > 62) return res.status(400).json({ error: 'Pick up to two months.' });
+      rows = await listJobsBetween(shopId, from, to);
+    }
+    const orders = rows.map(publicView);
     try { const w = new Set((await listGlossyWaiting(shopId)).map(j => j.code)); orders.forEach(j => { if (w.has(j.code)) j.waitingForPaper = true; }); } catch { /* optional */ }
     return res.status(200).json({ orders });
   }

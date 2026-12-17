@@ -872,20 +872,50 @@ document.querySelectorAll('#setHome button[data-page]').forEach(b => b.addEventL
 document.querySelectorAll('#viewSettings .set-back').forEach(b => b.addEventListener('click', () => { if (setHash()) history.back(); else showSetPage(null); }));
 window.addEventListener('popstate', () => { if (document.querySelector('#viewTabs [data-view=settings]')?.classList.contains('on')) showSetPage(setHash()); });
 
-// ---- Today's lists behind the home totals (tap Orders today, Pages printed or Collected today) ----
-// Same rules as the totals: orders = paid or printed today; pages and money = printed orders only (India time).
+// ---- Lists behind the home totals (tap Orders today, Pages printed or Collected today) ----
+// Same rules as the totals: orders = paid or printed; pages and money = printed orders only (India time).
+// A day strip picks today, yesterday, earlier days, the last 7 days, this month or any date.
 // Opening one adds "#day-<kind>" so the phone's Back button returns to the board.
 const DAY_KINDS = ['orders', 'pages', 'money'];
-const DAY_TITLES = { orders: 'Orders today', pages: 'Pages printed today', money: 'Collected today' };
+const DAY_TITLES = { orders: ['Orders today', 'Orders'], pages: ['Pages printed today', 'Pages printed'], money: ['Collected today', 'Collected'] };
 const dayHash = () => { const m = location.hash.match(/^#day-(\w+)$/); return m && DAY_KINDS.includes(m[1]) ? m[1] : null; };
 const clearDayHash = () => { if (location.hash.startsWith('#day-')) history.replaceState(null, '', location.pathname + location.search); };
 clearDayHash();
-let dayOrders = null, dayFilter = 'all', dayKind = null;
+let dayOrders = null, dayFilter = 'all', dayKind = null, daySel = 'today', dayLoadId = 0;
 const escD = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rsD = paise => '\u20B9' + (Math.round(paise) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const SRC_D = { whatsapp: 'WhatsApp', app: 'DocuFast app', web: 'QR scan' };
 const timeD = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+// Dates as YYYY-MM-DD in India time
+const istDay = d => new Date(new Date(d).getTime() + 19800000).toISOString().slice(0, 10);
+const addDays = (ymd, n) => { const t = new Date(ymd + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const MON_D = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WK_D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WK_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MON_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dParts = ymd => { const t = new Date(ymd + 'T00:00:00Z'); return { d: t.getUTCDate(), m: t.getUTCMonth(), w: t.getUTCDay() }; };
+const dShort = ymd => { const p = dParts(ymd); return `${p.d} ${MON_D[p.m]}`; };
+const dWeek = ymd => { const p = dParts(ymd); return `${WK_D[p.w]} ${p.d} ${MON_D[p.m]}`; };
+const dLong = ymd => { const p = dParts(ymd); return `${WK_LONG[p.w]}, ${p.d} ${MON_LONG[p.m]}`; };
+// What a selection covers: one day, the last 7 days or this month so far
+function dayRange(sel) {
+  const t = istDay(Date.now());
+  if (sel === 'week') return { from: addDays(t, -6), to: t, kind: 'week', label: `Last 7 days, ${dShort(addDays(t, -6))} to ${dShort(t)}` };
+  if (sel === 'month') return { from: t.slice(0, 8) + '01', to: t, kind: 'month', label: `${MON_LONG[dParts(t).m]} so far, ${dShort(t.slice(0, 8) + '01')} to ${dShort(t)}` };
+  const d = sel === 'today' ? t : sel === 'yday' ? addDays(t, -1) : /^\d{4}-\d{2}-\d{2}$/.test(sel) ? sel : t;
+  return { from: d, to: d, kind: 'day', label: dLong(d) + (d === t ? ' (today)' : '') };
+}
+const selFor = d => { const t = istDay(Date.now()); return d === t ? 'today' : d === addDays(t, -1) ? 'yday' : d; };
+function dayStrip() {
+  const t = istDay(Date.now());
+  const chips = [['today', 'Today', dShort(t)], ['yday', 'Yesterday', dShort(addDays(t, -1))]];
+  for (let i = 2; i <= 4; i++) { const d = addDays(t, -i); chips.push([d, WK_D[dParts(d).w], dShort(d)]); }
+  chips.push(['week', '7 days', `${dShort(addDays(t, -6))} to ${dShort(t)}`], ['month', 'This month', MON_LONG[dParts(t).m]]);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(daySel) && !chips.some(c => c[0] === daySel)) chips.splice(2, 0, [daySel, WK_D[dParts(daySel).w], dShort(daySel)]);
+  return `<div class="day-strip" role="group" aria-label="Pick a day">${chips.map(([k, a, b]) =>
+    `<button type="button" class="day-pick${daySel === k ? ' on' : ''}" data-sel="${k}" aria-pressed="${daySel === k}"><b>${escD(a)}</b><small>${escD(b)}</small></button>`).join('')}
+    <label class="day-cal" title="Pick any date"><i class="ic" data-ic="calendar"></i><span class="sr">Pick any date</span><input type="date" id="dayCal" max="${t}" value="${/^\d{4}-\d{2}-\d{2}$/.test(daySel) ? daySel : ''}"></label></div>`;
+}
 function dayWhat(j) {
   const sides = j.pages > 1 ? (j.duplex ? ' · both sides' : ' · one side') : '';
   const kind = j.serviceName || (j.colorMode === 'color' ? 'Colour' : 'Black and white');
@@ -900,74 +930,113 @@ function dayStatus(j) {
 const dayPaid = j => j.isTest ? 'Test' : j.payAtCounter ? 'At counter' : 'Online';
 const dayPages = j => (j.pages || 0) * (j.copies || 1);
 const daySheets = j => (j.duplex ? Math.ceil((j.pages || 0) / 2) : (j.pages || 0)) * (j.copies || 1);
-function dayChips(list, key) {
+function dayChips(list) {
   return `<div class="day-chips" role="group" aria-label="Show">${list.map(([id, label]) =>
     `<button type="button" class="day-chip${dayFilter === id ? ' on' : ''}" data-f="${id}" aria-pressed="${dayFilter === id}">${escD(label)}</button>`).join('')}</div>`;
 }
-function dayRow(j, right, sub) {
+function dayRow(j, right, sub, showDate) {
   const [st, cls] = dayStatus(j);
-  return `<div class="card day-row"><div class="day-row-main"><div class="day-row-top"><b>${escD(j.code)}</b><span class="day-t">${timeD(j.createdAt)}</span><span class="src src-${j.source}">${SRC_D[j.source] || 'QR scan'}</span>${sub === 'status' ? `<span class="st ${cls}">${st}</span>` : ''}</div>
+  return `<div class="card day-row"><div class="day-row-main"><div class="day-row-top"><b>${escD(j.code)}</b><span class="day-t">${showDate ? dShort(istDay(j.createdAt)) + ', ' : ''}${timeD(j.createdAt)}</span><span class="src src-${j.source}">${SRC_D[j.source] || 'QR scan'}</span>${sub === 'status' ? `<span class="st ${cls}">${st}</span>` : ''}</div>
     <div class="day-what">${escD(dayWhat(j))}</div></div><div class="day-amt">${right}</div></div>`;
 }
 function bar(label, val, max, text, cls) {
   return `<div class="mixrow ${cls || ''}"><span class="lab">${label}</span><span class="track"><i style="width:${max ? Math.round(val / max * 100) : 0}%"></i></span><span class="val">${text}</span></div>`;
 }
+// A range's breakdown: each day for the last 7 days, each week (1-7, 8-14, ...) for the month. Newest first.
+function dayBreakdown(r, all, value, text) {
+  const groups = [];
+  if (r.kind === 'week') { for (let d = r.to; d >= r.from; d = addDays(d, -1)) groups.push({ label: dWeek(d), from: d, to: d, day: d }); }
+  else { const last = dParts(r.to).d; for (let s = 1; s <= last; s += 7) { const a = r.from.slice(0, 8) + String(s).padStart(2, '0'), e = Math.min(s + 6, last), b = r.from.slice(0, 8) + String(e).padStart(2, '0'); groups.unshift({ label: s === e ? dShort(a) : `${s} to ${dShort(b)}`, from: a, to: b }); } }
+  groups.forEach(g => { const l = all.filter(j => { const d = istDay(j.createdAt); return d >= g.from && d <= g.to; }); g.v = value(l); g.t = text(l, g.v); });
+  const max = Math.max(1, ...groups.map(g => g.v));
+  return `<div class="card ins-card"><h4>${r.kind === 'week' ? 'Day by day' : 'Week by week'}</h4>${groups.map(g =>
+    `<button type="button" class="day-brk"${g.day ? ` data-day="${g.day}"` : ''}><span class="lab">${g.label}</span><span class="track"><i style="width:${Math.round(g.v / max * 100)}%"></i></span><span class="val">${g.t}</span></button>`).join('')}
+    <p class="ins-note">${r.kind === 'week' ? 'Tap a day to see its list.' : 'Tap 7 days or a date above to see single days.'}</p></div>`;
+}
 function renderDay() {
   const body = $s('dayBody'); if (!dayKind) return;
-  if (!dayOrders) { body.innerHTML = '<p class="hint">Loading…</p>'; return; }
-  const all = dayOrders, printed = all.filter(j => j.status === 'printed');
+  const r = dayRange(daySel);
+  $s('dayTitle').textContent = DAY_TITLES[dayKind][daySel === 'today' ? 0 : 1];
+  const strip = dayStrip();
+  if (!dayOrders) { body.innerHTML = strip + '<p class="hint">Loading…</p>'; wireDay(); return; }
+  const inRange = j => { const d = istDay(j.createdAt); return d >= r.from && d <= r.to; };
+  const all = dayOrders.filter(inRange), printed = all.filter(j => j.status === 'printed');
+  const isDay = r.kind === 'day', isToday = daySel === 'today';
   const bySrc = (list, f) => ['whatsapp', 'app', 'web'].map(s => [s, list.filter(j => j.source === s)]).map(([s, l]) => [s, l, f(l)]);
   const sum = (l, f) => l.reduce((a, j) => a + f(j), 0);
-  let html = '';
+  const when = `<small class="day-when">${escD(r.label)}</small>`;
+  let html = strip;
   if (dayKind === 'money') {
     const total = sum(printed, j => j.amount), online = sum(printed.filter(j => !j.payAtCounter && !j.isTest), j => j.amount), counter = sum(printed.filter(j => j.payAtCounter), j => j.amount);
+    let diff = '';
+    if (isDay) {   // compare with the day before (loaded with it)
+      const prevDay = addDays(r.from, -1), prev = sum(dayOrders.filter(j => j.status === 'printed' && istDay(j.createdAt) === prevDay), j => j.amount);
+      if (prev || total) diff = `<span class="day-diff ${total >= prev ? 'up' : 'down'}">${total >= prev ? '\u25B2' : '\u25BC'} ${rsD(Math.abs(total - prev))} vs day before</span>`;
+    }
     const src = bySrc(printed, l => sum(l, j => j.amount)), max = Math.max(1, ...src.map(x => x[2]));
     const list = printed.filter(j => dayFilter === 'all' || j.source === dayFilter);
-    const waiting = all.filter(j => j.status !== 'printed');
-    html = `<div class="card day-hero"><div class="day-big">${rsD(total)}</div><small>From ${plural(printed.length, 'printed order')}</small>
+    const waiting = isToday ? all.filter(j => j.status !== 'printed') : [];
+    html += `<div class="card day-hero">${when}<div class="day-big-row"><span class="day-big">${rsD(total)}</span>${diff}</div><small>From ${plural(printed.length, 'printed order')}</small>
       <div class="day-split"><div class="ds-on"><small>Paid online</small><b>${rsD(online)}</b><em>DocuFast pays you on Sunday</em></div><div class="ds-ct"><small>At your counter</small><b>${rsD(counter)}</b><em>Already with you</em></div></div></div>
-      <div class="card ins-card"><h4>Where the money came from</h4>${src.map(([s, l, v]) => bar(SRC_D[s], v, max, `${rsD(v)} · ${l.length}`, s === 'whatsapp' ? 'wa' : '')).join('')}</div>
-      ${dayChips([['all', 'All ' + printed.length], ['whatsapp', 'WhatsApp'], ['app', 'App'], ['web', 'QR scan']])}
-      ${list.map(j => dayRow(j, `<b>${rsD(j.amount)}</b><small>${dayPaid(j)}</small>`)).join('') || '<p class="hint">No payments here yet today.</p>'}
+      <div class="card ins-card"><h4>Where the money came from</h4>${src.map(([s, l, v]) => bar(SRC_D[s], v, max, `${rsD(v)} · ${l.length}`, s === 'whatsapp' ? 'wa' : '')).join('')}</div>`;
+    if (isDay) html += `${dayChips([['all', 'All ' + printed.length], ['whatsapp', 'WhatsApp'], ['app', 'App'], ['web', 'QR scan']])}
+      ${list.map(j => dayRow(j, `<b>${rsD(j.amount)}</b><small>${dayPaid(j)}</small>`)).join('') || '<p class="hint">No payments on this day.</p>'}
       ${waiting.length ? `<p class="hint">Not counted until they print: ${waiting.map(j => `${escD(j.code)} ${rsD(j.amount)}`).join(', ')}.</p>` : ''}`;
+    else html += dayBreakdown(r, printed, l => sum(l, j => j.amount), (l, v) => `${rsD(v)} · ${l.length}`);
   } else if (dayKind === 'orders') {
     const total = sum(all, j => j.amount);
-    const groups = { queue: all.filter(j => dayStatus(j)[1] === 'st-new' || dayStatus(j)[1] === 'st-wait'), failed: all.filter(j => dayStatus(j)[1] === 'st-bad'), printed: all.filter(j => dayStatus(j)[1] === 'st-ok'), collected: all.filter(j => dayStatus(j)[1] === 'st-done') };
+    const groups = { queue: all.filter(j => ['st-new', 'st-wait'].includes(dayStatus(j)[1])), failed: all.filter(j => dayStatus(j)[1] === 'st-bad'), printed: all.filter(j => dayStatus(j)[1] === 'st-ok'), collected: all.filter(j => dayStatus(j)[1] === 'st-done') };
     const list = dayFilter === 'all' ? all : (groups[dayFilter] || []);
-    html = `<div class="card day-hero day-hero-row"><div><div class="day-big">${all.length}</div><small>${plural(all.length, 'order')}, ${rsD(total)} in all</small></div>
-      <div class="day-src">${bySrc(all, l => l.length).map(([s, l]) => `<div class="src-box src-${s}"><b>${l.length}</b><small>${s === 'app' ? 'App' : SRC_D[s]}</small></div>`).join('')}</div></div>
-      ${dayChips([['all', 'All ' + all.length], ['queue', 'To print ' + groups.queue.length], ['failed', 'Attention ' + groups.failed.length], ['printed', 'Printed ' + groups.printed.length], ['collected', 'Collected ' + groups.collected.length]])}
+    html += `<div class="card day-hero">${when}<div class="day-hero-row"><div><div class="day-big">${all.length}</div><small>${plural(all.length, 'order')}, ${rsD(total)} in all</small></div>
+      <div class="day-src">${bySrc(all, l => l.length).map(([s, l]) => `<div class="src-box src-${s}"><b>${l.length}</b><small>${s === 'app' ? 'App' : SRC_D[s]}</small></div>`).join('')}</div></div></div>`;
+    if (isDay) html += `${dayChips([['all', 'All ' + all.length], ['queue', 'To print ' + groups.queue.length], ['failed', 'Attention ' + groups.failed.length], ['printed', 'Printed ' + groups.printed.length], ['collected', 'Collected ' + groups.collected.length]])}
       ${list.map(j => dayRow(j, `<b>${rsD(j.amount)}</b>`, 'status')).join('') || '<p class="hint">No orders here.</p>'}`;
+    else html += dayBreakdown(r, all, l => l.length, (l, v) => `${plural(v, 'order')}`);
   } else {
     const plain = printed.filter(j => j.paper !== 'glossy'), glossy = printed.filter(j => j.paper === 'glossy');
     const bw = sum(plain.filter(j => j.colorMode !== 'color'), dayPages), col = sum(plain.filter(j => j.colorMode === 'color'), dayPages), gl = sum(glossy, dayPages);
     const pages = bw + col + gl, sheets = sum(printed, daySheets), plainSheets = sum(plain, daySheets), glossySheets = sum(glossy, daySheets);
     const duplexPages = sum(plain.filter(j => j.duplex), dayPages), saved = sum(plain.filter(j => j.duplex), j => dayPages(j) - daySheets(j));
     const pct = v => pages ? (v / pages * 100).toFixed(1) : 0;
-    html = `<div class="card day-hero"><div class="day-big">${pages}</div><small>${plural(pages, 'page')} on ${plural(sheets, 'sheet')} of paper</small>
+    const glossyByKind = {}; glossy.forEach(j => { const k = j.serviceName || (j.colorMode === 'color' ? 'Colour photos' : 'Black and white photos'); glossyByKind[k] = (glossyByKind[k] || 0) + dayPages(j); });
+    html += `<div class="card day-hero">${when}<div class="day-big">${pages}</div><small>${plural(pages, 'page')} on ${plural(sheets, 'sheet')} of paper</small>
       <div class="day-stack"><i style="width:${pct(bw)}%" class="p-bw"></i><i style="width:${pct(col)}%" class="p-col"></i><i style="width:${pct(gl)}%" class="p-gl"></i></div>
       <div class="day-key"><span><i class="p-bw"></i>Black and white ${bw}</span><span><i class="p-col"></i>Colour ${col}</span><span><i class="p-gl"></i>Glossy ${gl}</span></div></div>
       <div class="card day-paper"><div class="dp-head"><b>Normal paper</b><span class="pill">${plural(plainSheets, 'sheet')} used</span></div>
         <div class="dp-row"><span>Black and white</span><b>${plural(bw, 'page')}</b></div><div class="dp-row"><span>Colour</span><b>${plural(col, 'page')}</b></div>
         ${duplexPages ? `<div class="dp-row dp-note"><span>Printed on both sides</span><span>${plural(duplexPages, 'page')}, saved ${plural(saved, 'sheet')}</span></div>` : ''}</div>
       <div class="card day-paper dp-gloss"><div class="dp-head"><b>Glossy photo paper</b><span class="pill">${plural(glossySheets, 'sheet')} used</span></div>
-        ${glossy.length ? glossy.map(j => `<div class="dp-row"><span>${escD(j.serviceName || (j.colorMode === 'color' ? 'Colour photos' : 'Black and white photos'))} · ${escD(j.code)}</span><b>${plural(dayPages(j), 'page')}</b></div>`).join('') : '<div class="dp-row"><span>None today</span><b>0</b></div>'}</div>
-      <h3 class="day-h3">Printed orders</h3>
-      ${printed.map(j => dayRow(j, `<b>${plural(dayPages(j), 'page')}</b><small class="${j.paper === 'glossy' ? 'gl' : ''}">${j.paper === 'glossy' ? 'Glossy' : 'Normal'}</small>`)).join('') || '<p class="hint">Nothing printed yet today.</p>'}`;
+        ${Object.keys(glossyByKind).length ? Object.entries(glossyByKind).map(([k, v]) => `<div class="dp-row"><span>${escD(k)}</span><b>${plural(v, 'page')}</b></div>`).join('') : '<div class="dp-row"><span>None</span><b>0</b></div>'}</div>`;
+    if (isDay) html += `<h3 class="day-h3">Printed orders</h3>
+      ${printed.map(j => dayRow(j, `<b>${plural(dayPages(j), 'page')}</b><small class="${j.paper === 'glossy' ? 'gl' : ''}">${j.paper === 'glossy' ? 'Glossy' : 'Normal'}</small>`)).join('') || '<p class="hint">Nothing printed on this day.</p>'}`;
+    else html += dayBreakdown(r, printed, l => sum(l, dayPages), (l, v) => plural(v, 'page'));
   }
   body.innerHTML = html;
-  body.querySelectorAll('.day-chip').forEach(b => b.onclick = () => { dayFilter = b.dataset.f; renderDay(); });
+  wireDay();
 }
+function wireDay() {
+  const body = $s('dayBody');
+  window.dfIcons && window.dfIcons(body);
+  body.querySelectorAll('.day-chip').forEach(b => b.onclick = () => { dayFilter = b.dataset.f; renderDay(); });
+  body.querySelectorAll('.day-pick').forEach(b => b.onclick = () => pickDay(b.dataset.sel));
+  body.querySelectorAll('.day-brk[data-day]').forEach(b => b.onclick = () => pickDay(selFor(b.dataset.day)));
+  const cal = $s('dayCal'); if (cal) cal.onchange = () => { if (/^\d{4}-\d{2}-\d{2}$/.test(cal.value)) pickDay(selFor(cal.value)); };
+  const on = body.querySelector('.day-pick.on'); if (on && on.scrollIntoView) { try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch {} }
+}
+function pickDay(sel) { daySel = sel; dayFilter = 'all'; dayOrders = null; renderDay(); loadDay(); }
 async function loadDay() {
-  const res = await fetch('/api/admin/jobs?today=1', { headers: authHeaders() }).catch(() => null);
-  if (!res || !res.ok) { if (dayKind) $s('dayBody').innerHTML = '<p class="hint">Could not load today\u2019s list. Check the internet and tap the total again.</p>'; return; }
+  const r = dayRange(daySel), id = ++dayLoadId;
+  const q = r.kind === 'day' ? `from=${addDays(r.from, -1)}&to=${r.to}` : `from=${r.from}&to=${r.to}`;   // one day also loads the day before, to compare
+  const res = await fetch('/api/admin/jobs?' + q, { headers: authHeaders() }).catch(() => null);
+  if (id !== dayLoadId) return;   // a newer pick is loading
+  if (!res || !res.ok) { if (dayKind) $s('dayBody').innerHTML = dayStrip() + '<p class="hint">Could not load this list. Check the internet and tap the day again.</p>'; wireDay(); return; }
   dayOrders = (await res.json()).orders || [];
   renderDay();
 }
 function showDayPage(kind) {
   dayKind = DAY_KINDS.includes(kind) ? kind : null;
   $s('ordHome').hidden = !!dayKind; $s('dayPage').hidden = !dayKind;
-  if (dayKind) { $s('dayTitle').textContent = DAY_TITLES[dayKind]; dayFilter = 'all'; dayOrders = null; renderDay(); loadDay(); }
+  if (dayKind) { daySel = 'today'; dayFilter = 'all'; dayOrders = null; renderDay(); loadDay(); }
   window.scrollTo({ top: 0 });
 }
 function openDayPage(kind) {
