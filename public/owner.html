@@ -1543,10 +1543,21 @@ async function loadDelivery() {
   }).join('');
   document.getElementById('execList').innerHTML = executives.length ? executives.map(e => {
       const upiPay = e.upi && e.due > 0 ? 'upi://pay?' + new URLSearchParams({ pa: e.upi, pn: e.upi_name || e.name, am: (e.due / 100).toFixed(2), cu: 'INR', tn: 'DocuFast rider payout' }) : '';
+      const c = e.card || {}, l = c.licence || {}, v = c.vehicle || {};
+      const doc = (kind, has, label) => has ? `<a class="link-btn" href="/api/owner/rider-file?id=${encodeURIComponent(e.id)}&kind=${kind}" target="_blank" rel="noopener">${label}</a>` : `<span class="shop-city" style="display:inline;">${label}: not added</span>`;
+      const docsIn = l.number && l.front && l.back;
       return `<div class="pilot">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:6px;">${c.photo ? `<img src="${escHtml(c.photo)}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 auto;">` : `<span style="width:44px;height:44px;border-radius:50%;background:#FFE08A;color:#0B2559;display:grid;place-items:center;font-weight:800;flex:0 0 auto;">${escHtml((e.name || 'R')[0])}</span>`}
+        <div style="min-width:0;"><div class="shop-city" style="font-family:monospace;">${escHtml(c.riderNo || '')}</div><div class="shop-city">${c.photo ? 'Selfie added' : 'No selfie yet'}</div></div></div>
       <h5><span>${escHtml(e.name)}</span><span class="pill ${e.active ? (e.on_duty ? 'active' : 'muted') : 'offline'}">${!e.active ? 'Switched off' : e.on_duty ? 'On duty' : 'Off duty'}</span></h5>
       <div class="shop-city">${escHtml(e.phone)} · ${e.open} open · ${escHtml(e.vehicle || 'no vehicle added')}</div>
       <div class="shop-city" style="${e.google_email ? '' : 'color:#B3261E;font-weight:600;'}">${e.google_email ? 'Google: ' + escHtml(e.google_email) : 'No Gmail yet — cannot sign in'}</div>
+      <div class="shop-city">${escHtml([v.type, v.model, v.color].filter(Boolean).join(' · ') || 'Vehicle details not added')}${v.rc ? ' · RC ' + escHtml(v.rc) : ''}</div>
+      <div class="shop-city">Licence: ${l.number ? escHtml(l.number) + (l.cls ? ' · ' + escHtml(l.cls) : '') + (l.validTill ? ' · valid till ' + escHtml(l.validTill) : '') : 'not added'}${l.bloodGroup ? ' · blood ' + escHtml(l.bloodGroup) : ''}</div>
+      <div class="shop-city">Emergency: ${c.emergency && c.emergency.phone ? escHtml((c.emergency.name ? c.emergency.name + ' · ' : '') + c.emergency.phone) : 'not added'}</div>
+      <div class="po-btns">${doc('dl_front', l.front, 'Licence front')} ${doc('dl_back', l.back, 'Licence back')} ${doc('rc', v.rcPhoto, 'RC photo')}</div>
+      <div style="margin-top:6px;font-size:13px;"><span class="pill ${c.checked ? 'active' : 'warn'}">${c.checked ? 'Documents checked' : docsIn ? 'Waiting for your check' : 'Documents not complete'}</span>
+        ${c.checked ? `<button class="link-btn" onclick="riderChecked('${e.id}',false)">Take back the check</button>` : docsIn ? `<button class="link-btn" onclick="riderChecked('${e.id}',true)">Mark documents checked</button>` : ''}</div>
       <div style="margin-top:8px;font-size:13px;">Owed: <b>${rs(Math.max(0, e.due))}</b> · gets ${Number(e.share_pct)}% of each fee</div>
       <div class="shop-city">${e.upi ? 'UPI: ' + escHtml(e.upi) : 'No UPI ID yet (they add it in their Profile)'}</div>
       <div class="po-btns">
@@ -1587,6 +1598,10 @@ function addExecutiveUi(name, phone, email) {
     if (!r.ok) return r.data.error || 'Could not save.';
     loadDelivery();
   }, 'Riders sign in to the DF Rider app with "Continue with Google". Only the Gmail saved here can open their account.');
+}
+async function riderChecked(id, on) {
+  const r = await jsonPost('/api/owner/delivery', 'POST', { action: 'checked', id, on });
+  loadDelivery();
 }
 async function setExec(id, active) { await jsonPost('/api/owner/delivery', 'POST', { action: 'setExecutive', id, active }); loadDelivery(); }
 async function assignExec(id, executiveId) {

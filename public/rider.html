@@ -101,6 +101,76 @@
 .tabs3{grid-template-columns:repeat(3,1fr)}
 .rider-views{max-width:560px}
 @media(min-width:900px){.rider-views{padding-left:116px;margin-left:auto;margin-right:auto}}
+/* Profile: rider ID card (flips), sorted settings */
+.me-hero{background:var(--navy);color:#fff;margin:-14px -14px 0;padding:18px 20px 22px}
+.me-top{display:flex;align-items:center;gap:16px}
+.me-ph{position:relative;flex:0 0 auto}
+.me-photo{width:88px;height:88px;border-radius:50%;background:#FFE08A;color:var(--navy);display:grid;place-items:center;font-size:28px;font-weight:800;overflow:hidden;box-shadow:0 0 0 3px var(--gold)}
+.me-photo img,.idc-pic img,.me-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.me-cam{position:absolute;right:-4px;bottom:-2px;width:38px;height:38px;border-radius:50%;border:3px solid var(--navy);background:var(--gold);color:var(--navy);display:grid;place-items:center;cursor:pointer;padding:0}
+.me-cam.busy{opacity:.7}
+.me-name{font-size:22px;font-weight:800;line-height:1.2}
+.me-no{font-family:var(--mono);font-size:13px;color:#FFD666;margin-top:3px}
+.me-chip{display:inline-flex;align-items:center;gap:5px;margin-top:8px;font-size:12px;font-weight:700;border-radius:8px;padding:4px 8px;background:var(--gold);color:var(--navy)}
+.me-chip.wait{background:rgba(255,255,255,.14);color:#fff}
+.me-note{margin:14px 0 0;font-size:13px;line-height:1.45;color:rgba(255,255,255,.8)}
+.me-cardhead{display:flex;align-items:center;justify-content:space-between;margin:18px 4px 12px}
+.me-cardhead b{font-size:15px}
+.me-seg{display:flex;gap:4px;padding:3px;background:#E4E8EF;border-radius:11px}
+.me-seg button{height:34px;padding:0 14px;border:0;border-radius:8px;font:600 13px Inter,sans-serif;cursor:pointer;background:transparent;color:var(--navy-deep)}
+.me-seg button.on{background:#fff;box-shadow:0 1px 3px rgba(16,24,40,.1)}
+.idc{display:block;width:100%;max-width:360px;aspect-ratio:1.585;margin:0 auto;padding:0;border:0;background:none;cursor:pointer;perspective:1200px;font:inherit;text-align:left;color:inherit}
+.idc-in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.idc-in.flip{transform:rotateY(180deg)}
+.idc-f,.idc-b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:18px;overflow:hidden}
+.idc-f{background:var(--navy);color:#fff;box-shadow:0 14px 30px rgba(11,37,89,.28)}
+.idc-b{transform:rotateY(180deg);background:#FFFBEF;color:var(--navy-deep);border:1px solid #F1E2B3;box-shadow:0 14px 30px rgba(11,37,89,.18)}
+.idc small{display:block;font-size:9.5px;font-weight:700;letter-spacing:.02em}
+.idc-f small{color:rgba(255,255,255,.62)}.idc-b small{color:#5A6478}
+.idc b{display:block;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idc .mono{font-family:var(--mono)}
+.idc-stripe{height:6px;background:var(--gold)}
+.idc-top{display:flex;align-items:center;justify-content:space-between;padding:9px 16px 0}
+.idc-brand{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;letter-spacing:.12em}
+.idc-logo{width:22px;height:22px;border-radius:7px;background:var(--gold);display:grid;place-items:center}
+.idc-reg{font-size:10.5px;font-weight:700;letter-spacing:.1em;color:#FFD666}
+.idc-mid{display:flex;gap:14px;padding:10px 16px 0}
+.idc-pic{width:23%;aspect-ratio:5/6;border-radius:10px;background:#FFE08A;color:var(--navy);display:grid;place-items:center;font-size:22px;font-weight:800;overflow:hidden;flex:0 0 auto;border:2px solid rgba(255,255,255,.85)}
+.idc-grid{flex:1;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;align-content:start}
+.idc-nm{grid-column:1/3;font-size:16px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idc-veh{position:absolute;left:0;right:0;bottom:0;height:24%;background:#fff;color:var(--navy-deep);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 16px}
+.idc-veh small{color:#5A6478}
+.idc-plate{font-family:var(--mono);font-size:13px;font-weight:700;border:2px solid var(--navy-deep);border-radius:6px;padding:3px 7px;white-space:nowrap;flex:0 0 auto}
+.idc-plate:empty{display:none}
+.idc-bh{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;background:var(--gold);font-size:11.5px;font-weight:800;letter-spacing:.12em;color:var(--navy)}
+.idc-ok{font-size:11px;font-weight:700;letter-spacing:0;border-radius:6px;padding:3px 7px;background:#fff;color:#0B5C2A}
+.idc-ok.wait{color:#7A3410}
+.idc-bgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 10px;padding:10px 16px 0}
+.idc-docs{position:absolute;left:16px;right:16px;bottom:11px;display:flex;gap:8px}
+.idc-docs span{flex:1;display:flex;align-items:center;justify-content:center;height:28px;border-radius:8px;background:#fff;border:1px solid #EADBA8;font-size:11.5px;font-weight:600}
+.me-gh{font-size:12px;font-weight:800;letter-spacing:.08em;color:#5A6478;margin:22px 6px 8px}
+.me-grp{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.me-row{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 14px;border:0;background:#fff;text-align:left;font:inherit;color:var(--navy-deep);cursor:pointer;box-sizing:border-box;text-decoration:none}
+.me-row+.me-row,.me-pn+.me-row,.me-row+.me-pn,.me-info{border-top:1px solid #EEF0F4}
+.me-row:active{background:#F5F7FB}.me-static{cursor:default}.me-static:active{background:#fff}
+.me-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto}
+.me-ic svg,.me-ch,.me-info svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ic-b{background:#EAF1FF;color:#2563EB}.ic-g{background:#FFF1C9;color:#8A5A00}.ic-n{background:#F2F4F7;color:var(--navy)}.ic-g2{background:var(--green-t);color:#11703A}.ic-r{background:#FEECEB;color:#B42318}
+.me-tx{flex:1;min-width:0}.me-tx b{display:block;font-size:14.5px}.me-tx>span{display:block;font-size:12.5px;color:#5A6478;overflow:hidden;text-overflow:ellipsis}
+.me-ch{color:#98A2B3;flex:0 0 auto;width:18px;height:18px}
+.me-act{font-size:13px;font-weight:700;color:var(--navy-2);flex:0 0 auto}
+.me-tag{font-size:11.5px;font-weight:700;border-radius:7px;padding:4px 8px;flex:0 0 auto;background:var(--green-t);color:#0B5C2A}
+.me-tag.wait{background:#FFF1E7;color:#7A3410}.me-tag.add{background:#EAF1FF;color:#1D4ED8}
+.me-pn{padding:12px 14px 14px;background:#FAFBFD}
+.me-pn select{display:block;width:100%;margin-top:6px;min-height:48px;padding:0 10px;border:1px solid #D6DBE4;border-radius:12px;font-size:16px;color:var(--navy-deep);background:#fff}
+.me-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.me-doc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;margin-bottom:12px;border:1.5px dashed #C3CAD7;border-radius:14px;background:#fff;font:600 13px Inter,sans-serif;color:var(--navy-deep);cursor:pointer}
+.me-thumb{width:100%;max-width:150px;aspect-ratio:1.585;border-radius:8px;background:#F2F4F7;display:grid;place-items:center;overflow:hidden;color:#98A2B3;font-size:12px}
+.me-msg{display:block;margin-top:8px;text-align:center}
+.me-info{display:flex;gap:10px;align-items:center;padding:12px 14px;background:#FAFBFD;font-size:12.5px;color:#5A6478;line-height:1.4}
+.me-info svg{width:18px;height:18px;flex:0 0 auto}
+@media (prefers-reduced-motion:reduce){.idc-in{transition:none}}
+@media(min-width:900px){.me-hero{margin:0;border-radius:22px}}
 </style>
 </head>
 <body class="sp">
@@ -199,23 +269,138 @@
     </section>
 
     <section id="v-me" style="display:none;">
-      <div class="card set-card" style="display:flex;align-items:center;gap:14px;">
-        <span class="avatar" id="avatar2" style="width:64px;height:64px;font-size:22px;border-radius:20px;">R</span>
-        <div><div style="font-size:19px;font-weight:800;" id="meName"></div><div class="sub" id="mePhone"></div></div>
+      <input type="file" id="fSelfie" accept="image/*" capture="user" hidden>
+      <input type="file" id="fDoc" accept="image/*" capture="environment" hidden>
+      <div class="me-hero">
+        <div class="me-top">
+          <div class="me-ph">
+            <span class="me-photo" id="avatar2" aria-hidden="true">R</span>
+            <button type="button" class="me-cam" id="selfieBtn" aria-label="Take a new selfie"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+          </div>
+          <div style="min-width:0;">
+            <div class="me-name" id="meName"></div>
+            <div class="me-no" id="meNo"></div>
+            <span class="me-chip" id="meChip"></span>
+          </div>
+        </div>
+        <p class="me-note" id="meNote"></p>
       </div>
-      <div class="card set-card">
-        <div class="set-h"><i class="ic" data-ic="idcard"></i><div><b>Vehicle &amp; payout</b><small>Customers see your vehicle number. We pay your earnings to this UPI ID every Sunday.</small></div></div>
-        <label class="fld">Vehicle number<input id="mVehicle" placeholder="TS 06 EK 4521" autocapitalize="characters"></label>
-        <label class="fld">UPI ID<input id="mUpi" placeholder="9876543210@ybl" autocapitalize="off"></label>
-        <label class="fld">Name on the UPI account<input id="mUpiName" placeholder="As shown in your UPI app"></label>
-        <button class="btn primary" id="saveMe" type="button">Save</button><span class="msg" id="meMsg" style="margin-left:8px;"></span>
+
+      <div class="me-cardhead">
+        <b>Rider ID card</b>
+        <div class="me-seg" role="group" aria-label="ID card side"><button type="button" id="sideFront" class="on" aria-pressed="true">Front</button><button type="button" id="sideBack" aria-pressed="false">Licence</button></div>
       </div>
-      <div class="card set-card">
-        <div class="set-h"><i class="ic" data-ic="bell"></i><div><b>New order sound</b><small>Keep this page open with the volume up. Your phone also vibrates.</small></div></div>
-        <div class="snd-sets" id="soundSets"></div>
+      <button type="button" class="idc" id="idCard" aria-label="Rider ID card. Tap to flip">
+        <div class="idc-in" id="idIn">
+          <div class="idc-f">
+            <div class="idc-stripe"></div>
+            <div class="idc-top"><span class="idc-brand"><span class="idc-logo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0B2559" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 7M12 10L10 6H7"/></svg></span>DOCUFAST RIDER</span><span class="idc-reg">REGISTERED</span></div>
+            <div class="idc-mid">
+              <span class="idc-pic" id="cPic"></span>
+              <div class="idc-grid">
+                <div class="idc-nm" id="cName"></div>
+                <div><small>RIDER ID</small><b class="mono" id="cNo"></b></div>
+                <div><small>JOINED</small><b id="cJoined"></b></div>
+                <div><small>MOBILE</small><b class="mono" id="cPhone"></b></div>
+                <div><small>STATUS</small><b id="cStatus"></b></div>
+              </div>
+            </div>
+            <div class="idc-veh"><div style="min-width:0;"><small>VEHICLE</small><b id="cVeh"></b></div><span class="idc-plate" id="cPlate"></span></div>
+          </div>
+          <div class="idc-b">
+            <div class="idc-bh"><span>DRIVING LICENCE</span><span class="idc-ok" id="cChecked"></span></div>
+            <div class="idc-bgrid">
+              <div style="grid-column:1/3;"><small>DL NUMBER</small><b class="mono" id="cDl"></b></div>
+              <div><small>CLASS</small><b id="cCls"></b></div>
+              <div><small>VALID TILL</small><b id="cValid"></b></div>
+              <div><small>DATE OF BIRTH</small><b id="cDob"></b></div>
+              <div><small>BLOOD GROUP</small><b id="cBlood"></b></div>
+              <div style="grid-column:1/4;"><small>ISSUED BY</small><b id="cIssued"></b></div>
+            </div>
+            <div class="idc-docs"><span id="cFront"></span><span id="cBack"></span></div>
+          </div>
+        </div>
+      </button>
+      <p class="hint" style="text-align:center;margin:10px 0 0;">Tap the card to flip it. Show it at a shop or to a customer if they ask.</p>
+
+      <div class="me-gh">DOCUMENTS</div>
+      <div class="me-grp">
+        <button type="button" class="me-row" data-open="licence"><span class="me-ic ic-b"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M6 16c.6-1.4 1.5-2 2.5-2s1.9.6 2.5 2M14 10h4M14 13h3"/></svg></span><span class="me-tx"><b>Driving licence</b><span id="rLic"></span></span><span id="rLicTag"></span></button>
+        <div class="me-pn" id="p-licence" hidden>
+          <label class="fld">Licence number<input id="lNum" placeholder="TS06 20190012345" autocapitalize="characters"></label>
+          <div class="me-2">
+            <label class="fld">Class<input id="lCls" placeholder="MCWG" autocapitalize="characters"></label>
+            <label class="fld">Valid till<input id="lValid" type="date"></label>
+          </div>
+          <div class="me-2">
+            <label class="fld">Date of birth<input id="lDob" type="date"></label>
+            <label class="fld">Blood group<select id="lBlood"><option value="">Choose</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
+          </div>
+          <label class="fld">Issued by (RTO)<input id="lIssued" placeholder="RTO Mahabubnagar"></label>
+          <div class="me-2">
+            <button type="button" class="me-doc" data-photo="dl_front"><span class="me-thumb" id="tDlFront"></span><span>Licence front</span></button>
+            <button type="button" class="me-doc" data-photo="dl_back"><span class="me-thumb" id="tDlBack"></span><span>Licence back</span></button>
+          </div>
+          <p class="hint" style="margin:0 0 12px;">Only the DocuFast office sees your licence photos. Customers never see them.</p>
+          <button class="btn primary block" type="button" id="saveLic">Save licence</button><div class="msg me-msg" id="mLic"></div>
+        </div>
+        <button type="button" class="me-row" data-open="vehicle"><span class="me-ic ic-b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></span><span class="me-tx"><b>Vehicle RC</b><span id="rRc"></span></span><span id="rRcTag"></span></button>
+        <button type="button" class="me-row" id="selfieRow"><span class="me-ic ic-g"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span class="me-tx"><b>Selfie</b><span id="rSelfie"></span></span><svg class="me-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
-      <p class="hint" id="signedAs" style="text-align:center;margin:4px 0 10px;"></p>
-      <button class="btn block" id="outBtn" type="button" style="background:#FEECEB;color:#B42318;border-color:#FEECEB;height:48px;">Sign out</button>
+
+      <div class="me-gh">VEHICLE</div>
+      <div class="me-grp">
+        <button type="button" class="me-row" data-open="vehicle"><span class="me-ic ic-n"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4l2 7M12 10L10 6H7"/></svg></span><span class="me-tx"><b id="rVeh"></b><span class="mono" id="rPlate"></span></span><span class="me-act" data-act="vehicle">Edit</span></button>
+        <div class="me-pn" id="p-vehicle" hidden>
+          <label class="fld">Vehicle number<input id="mVehicle" placeholder="TS 06 EK 4521" autocapitalize="characters"></label>
+          <div class="me-2">
+            <label class="fld">Type<select id="vType"><option value="">Choose</option><option>Bike</option><option>Scooter</option><option>Electric scooter</option><option>Cycle</option></select></label>
+            <label class="fld">Colour<input id="vColor" placeholder="Black"></label>
+          </div>
+          <label class="fld">Model<input id="vModel" placeholder="Honda Shine"></label>
+          <label class="fld">RC number<input id="vRc" placeholder="Same as the vehicle number on most RCs" autocapitalize="characters"></label>
+          <button type="button" class="me-doc" data-photo="rc" style="width:100%;margin-bottom:12px;"><span class="me-thumb" id="tRc"></span><span>Photo of your RC</span></button>
+          <p class="hint" style="margin:0 0 12px;">Customers see your vehicle model and number so they know who is at the door.</p>
+          <button class="btn primary block" type="button" id="saveVeh">Save vehicle</button><div class="msg me-msg" id="mVeh"></div>
+        </div>
+      </div>
+
+      <div class="me-gh">PAYOUTS</div>
+      <div class="me-grp">
+        <button type="button" class="me-row" data-open="payout"><span class="me-ic ic-g2"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg></span><span class="me-tx"><b>UPI ID</b><span id="rUpi"></span></span><span class="me-act" data-act="payout">Change</span></button>
+        <div class="me-pn" id="p-payout" hidden>
+          <label class="fld">UPI ID<input id="mUpi" placeholder="9876543210@ybl" autocapitalize="off"></label>
+          <label class="fld">Name on the UPI account<input id="mUpiName" placeholder="As shown in your UPI app"></label>
+          <button class="btn primary block" type="button" id="saveMe">Save UPI ID</button><div class="msg me-msg" id="meMsg"></div>
+        </div>
+        <div class="me-info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="rShare"></span></div>
+      </div>
+
+      <div class="me-gh">APP SETTINGS</div>
+      <div class="me-grp">
+        <button type="button" class="me-row" data-open="sound"><span class="me-ic ic-n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span class="me-tx"><b>New order sound</b><span id="rSound"></span></span><svg class="me-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="me-pn" id="p-sound" hidden>
+          <p class="hint" style="margin:0 0 10px;">Keep the volume up. Your phone also vibrates.</p>
+          <div class="snd-sets" id="soundSets"></div>
+        </div>
+        <div class="me-row me-static"><span class="me-ic ic-n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span class="me-tx"><b>Location</b><span id="rLoc">Shared only while you are on duty or carrying an order</span></span></div>
+      </div>
+
+      <div class="me-gh">HELP</div>
+      <div class="me-grp">
+        <a class="me-row" id="callOffice" href="#" style="display:none;"><span class="me-ic ic-g2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span><span class="me-tx"><b>Call the DocuFast office</b><span>For payouts, orders or an accident</span></span><svg class="me-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <button type="button" class="me-row" data-open="emergency"><span class="me-ic ic-r"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.5-7-11a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 6.5-7 11-7 11z"/></svg></span><span class="me-tx"><b>Emergency contact</b><span id="rEm"></span></span><span class="me-act" data-act="emergency">Change</span></button>
+        <div class="me-pn" id="p-emergency" hidden>
+          <label class="fld">Name and relation<input id="eName" placeholder="Suresh (brother)"></label>
+          <label class="fld">Mobile number<input id="ePhone" inputmode="numeric" placeholder="10-digit mobile"></label>
+          <p class="hint" style="margin:0 0 12px;">The office calls this person only if something happens to you on a delivery.</p>
+          <button class="btn primary block" type="button" id="saveEm">Save contact</button><div class="msg me-msg" id="mEm"></div>
+        </div>
+        <a class="me-row" href="/privacy.html" target="_blank" rel="noopener"><span class="me-ic ic-n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span><span class="me-tx"><b>Privacy</b><span>Your licence photos stay with the office only</span></span><svg class="me-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      </div>
+
+      <p class="hint" id="signedAs" style="text-align:center;margin:18px 0 10px;"></p>
+      <button class="btn block" id="outBtn" type="button" style="background:#FEECEB;color:#B42318;border-color:#FEECEB;height:50px;">Sign out</button>
     </section>
   </main>
 </div>
@@ -316,10 +501,7 @@ const hidden = new Set();
 function paint() {
   const d = state; if (!d) return;
   const me = d.me, e = d.earnings;
-  $('myName').textContent = me.name; $('meName').textContent = me.name; $('mePhone').textContent = '+91 ' + me.phone;
-  $('signedAs').textContent = me.email ? 'Signed in with Google as ' + me.email : '';
-  const ini = me.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-  $('avatar').textContent = ini; $('avatar2').textContent = ini;
+  paintMe(me);
   paintDuty();
   $('sToday').textContent = inr(e.today.amount); $('sCount').textContent = e.today.count; $('sKm').textContent = e.today.km + ' km';
   const active = d.jobs.filter(j => j.status !== 'delivered'), done = d.jobs.filter(j => j.status === 'delivered');
@@ -344,9 +526,6 @@ function paint() {
   $('eShare').textContent = 'You keep ' + me.sharePct + '% of every delivery fee. Paid by UPI every Sunday.';
   $('ePays').innerHTML = e.payouts.length ? e.payouts.map(p => `<div><div><div class="big" style="font-size:14px;">${new Date(p.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div><div class="sub" style="font-family:var(--mono);">UTR ${esc(p.utr || '—')}</div></div><b style="color:#11703A;">${inr(p.amount)}</b></div>`).join('')
     : '<div class="sub" style="padding:10px 0;">No payments yet. Your first payout shows here with its UTR.</div>';
-  if (document.activeElement !== $('mVehicle')) $('mVehicle').value = me.vehicle || '';
-  if (document.activeElement !== $('mUpi')) $('mUpi').value = me.upi || '';
-  if (document.activeElement !== $('mUpiName')) $('mUpiName').value = me.upiName || '';
   syncLocation();
 }
 
@@ -506,21 +685,136 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button[da
   ['today', 'earn', 'me'].forEach(v => $('v-' + v).style.display = v === b.dataset.v ? '' : 'none'); window.scrollTo({ top: 0 }); });
 $('earnSeg').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b) return;
   document.querySelectorAll('#earnSeg button').forEach(x => x.classList.toggle('on', x === b)); earnPeriod = b.dataset.p; paint(); });
-// profile
-$('saveMe').onclick = async () => {
-  const b = $('saveMe'); if (b.disabled) return;
-  b.disabled = true; b.textContent = 'Saving…'; $('meMsg').textContent = '';
-  const r = await api('POST', { action: 'profile', vehicle: $('mVehicle').value, upi: $('mUpi').value, upiName: $('mUpiName').value });
-  b.disabled = false; b.textContent = 'Save';
-  if (r.ok) { Object.assign(state.me, { vehicle: $('mVehicle').value.toUpperCase().replace(/\s+/g, ' ').trim() || null, upi: $('mUpi').value.trim().toLowerCase() || null, upiName: $('mUpiName').value.trim() || null }); }
-  $('meMsg').style.color = r.ok ? '#11703A' : '#B42318'; $('meMsg').textContent = r.ok ? '✓ Saved' : (r.data.error || 'Could not save.');
-  clearTimeout($('meMsg').h); if (r.ok) { $('meMsg').h = setTimeout(() => { $('meMsg').textContent = ''; }, 4000); load(); }
-};
+// ---- Profile: ID card, selfie, documents, vehicle, payout, emergency contact
+const fmtDay = d => d ? new Date(d + (String(d).length === 10 ? 'T12:00:00' : '')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+const initials = n => String(n || 'R').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+let photoBust = Date.now(), openP = null;
+function setPic(el, url, fallback) {
+  if (url) { if (el.dataset.src !== url) { el.dataset.src = url; el.innerHTML = ''; const i = new Image(); i.alt = ''; i.src = url; i.onerror = () => { el.dataset.src = ''; el.textContent = fallback; }; el.append(i); } }
+  else if (el.dataset.src !== '' || !el.textContent) { el.dataset.src = ''; el.textContent = fallback; }
+}
+function setVal(id, v) { const el = $(id); if (document.activeElement !== el && !el.closest('.me-pn').dataset.dirty) el.value = v ?? ''; }
+function tagHtml(kind, text) { return `<span class="me-tag ${kind}">${esc(text)}</span>`; }
+function paintMe(me) {
+  const c = me.card || { vehicle: {}, licence: {}, emergency: {} }, v = c.vehicle || {}, l = c.licence || {}, em = c.emergency || {};
+  const ini = initials(me.name);
+  $('myName').textContent = me.name; $('meName').textContent = me.name;
+  $('signedAs').textContent = me.email ? 'Signed in with Google as ' + me.email : '';
+  setPic($('avatar'), c.photo, ini); setPic($('avatar2'), c.photo, ini); setPic($('cPic'), c.photo, ini);
+  $('meNo').textContent = c.riderNo || '';
+  const docsIn = !!(l.number && l.front && l.back);
+  const chip = $('meChip');
+  chip.className = 'me-chip' + (c.checked ? '' : ' wait');
+  chip.textContent = c.checked ? '✓ Verified by DocuFast' : docsIn ? 'Waiting for the office to check' : 'Add your driving licence';
+  $('meNote').textContent = c.photo ? 'Customers see this selfie beside your name when you bring their order. Tap the camera to take a new one.'
+    : 'Take a selfie with the camera button. Customers see it beside your name when you bring their order.';
+  // card front
+  $('cName').textContent = me.name; $('cNo').textContent = c.riderNo || '—';
+  $('cJoined').textContent = c.joinedAt ? fmtDay(c.joinedAt) : '—'; $('cPhone').textContent = String(me.phone || '').replace(/^(\d{5})(\d{5})$/, '$1 $2');
+  $('cStatus').textContent = me.onDuty ? 'On duty' : 'Off duty';
+  const vehLine = [v.type, v.model, v.color].filter(Boolean).join(' · ');
+  $('cVeh').textContent = vehLine || (v.number ? 'Vehicle' : 'Add your vehicle in Profile');
+  $('cPlate').textContent = v.number || '';
+  // card back
+  $('cDl').textContent = l.number || 'Not added yet'; $('cCls').textContent = l.cls || '—'; $('cValid').textContent = l.validTill ? fmtDay(l.validTill) : '—';
+  $('cDob').textContent = l.dob ? fmtDay(l.dob) : '—'; $('cBlood').textContent = l.bloodGroup || '—'; $('cIssued').textContent = l.issuedBy || '—';
+  const ck = $('cChecked'); ck.className = 'idc-ok' + (c.checked ? '' : ' wait'); ck.textContent = c.checked ? '✓ Checked' : 'Not checked yet';
+  $('cFront').textContent = l.front ? '✓ Licence front' : 'Front: add photo'; $('cBack').textContent = l.back ? '✓ Licence back' : 'Back: add photo';
+  // rows
+  const expired = l.validTill && l.validTill < new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  $('rLic').textContent = !l.number ? 'Add your licence number and photos' : expired ? 'Expired on ' + fmtDay(l.validTill) : l.validTill ? 'Valid till ' + fmtDay(l.validTill) : l.number;
+  $('rLicTag').innerHTML = !docsIn ? tagHtml('add', 'Add') : expired ? tagHtml('wait', 'Expired') : c.checked ? tagHtml('', 'Checked') : tagHtml('wait', 'Waiting');
+  $('rRc').textContent = (v.rc || v.number || 'Add your RC') + (v.rcPhoto ? ' · photo added' : ' · add a photo');
+  $('rRcTag').innerHTML = !(v.rc || v.number) || !v.rcPhoto ? tagHtml('add', 'Add') : c.checked ? tagHtml('', 'Checked') : tagHtml('wait', 'Waiting');
+  $('rSelfie').textContent = c.photo ? 'Customers see it beside your name' : 'Take one so customers know you';
+  $('rVeh').textContent = vehLine || 'Add your vehicle'; $('rPlate').textContent = v.number || 'No vehicle number yet';
+  $('rUpi').textContent = me.upi ? me.upi + (me.upiName ? ' · ' + me.upiName : '') : 'Add it so we can pay you';
+  $('rShare').textContent = 'Paid every Sunday by UPI. You keep ' + me.sharePct + '% of every delivery fee.';
+  $('rEm').textContent = em.phone ? (em.name ? em.name + ' · ' : '') + em.phone.replace(/^(\d{5})(\d{5})$/, '$1 $2') : 'Add someone the office can call';
+  if (me.officePhone) { $('callOffice').href = 'tel:+' + me.officePhone; $('callOffice').style.display = ''; }
+  // editors (never overwrite what the rider is typing)
+  setVal('mVehicle', v.number); setVal('vType', v.type); setVal('vColor', v.color); setVal('vModel', v.model); setVal('vRc', v.rc);
+  setVal('lNum', l.number); setVal('lCls', l.cls); setVal('lValid', l.validTill); setVal('lDob', l.dob); setVal('lBlood', l.bloodGroup); setVal('lIssued', l.issuedBy);
+  setVal('mUpi', me.upi); setVal('mUpiName', me.upiName); setVal('eName', em.name); setVal('ePhone', em.phone);
+  const thumb = (id, has, kind) => setPic($(id), has ? '/api/rider?file=' + kind + '&t=' + photoBust : null, 'Tap to add photo');
+  thumb('tDlFront', l.front, 'dl_front'); thumb('tDlBack', l.back, 'dl_back'); thumb('tRc', v.rcPhoto, 'rc');
+}
+function showPanel(name) {
+  openP = openP === name ? null : name;
+  ['licence', 'vehicle', 'payout', 'emergency', 'sound'].forEach(p => { const el = $('p-' + p); if (el) { el.hidden = p !== openP; if (p !== openP) delete el.dataset.dirty; } });
+  document.querySelectorAll('.me-act').forEach(a => { const base = a.dataset.act === 'vehicle' ? 'Edit' : 'Change'; a.textContent = a.dataset.act === openP ? 'Close' : base; });
+  if (openP) setTimeout(() => $('p-' + openP).scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
+}
+document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => showPanel(b.dataset.open)));
+document.querySelectorAll('.me-pn').forEach(p => p.addEventListener('input', () => { p.dataset.dirty = '1'; }));
+// flip
+function side(back) { $('idIn').classList.toggle('flip', back); $('sideFront').classList.toggle('on', !back); $('sideBack').classList.toggle('on', back);
+  $('sideFront').setAttribute('aria-pressed', String(!back)); $('sideBack').setAttribute('aria-pressed', String(back)); }
+$('idCard').onclick = () => side(!$('idIn').classList.contains('flip'));
+$('sideFront').onclick = () => side(false); $('sideBack').onclick = () => side(true);
+// saving: the button shows Saving… and can't be pressed twice; the message says what happened
+async function saveGroup(btnId, msgId, body, done) {
+  const b = $(btnId); if (b.disabled) return;
+  const label = b.textContent; b.disabled = true; b.textContent = 'Saving…'; $(msgId).textContent = '';
+  const r = await api('POST', body);
+  b.disabled = false; b.textContent = label;
+  $(msgId).style.color = r.ok ? '#11703A' : '#B42318'; $(msgId).textContent = r.ok ? '✓ Saved' : (r.data.error || 'Could not save. Try again.');
+  if (!r.ok) return;
+  const pn = $(btnId).closest('.me-pn'); delete pn.dataset.dirty;
+  if (r.data.card && state) state.me.card = r.data.card;
+  if (done) done();
+  if (state) paintMe(state.me);
+  clearTimeout($(msgId).h); $(msgId).h = setTimeout(() => { $(msgId).textContent = ''; if (openP && $('p-' + openP) === pn) showPanel(openP); }, 1400);
+  load();
+}
+$('saveVeh').onclick = () => saveGroup('saveVeh', 'mVeh', { action: 'vehicle', number: $('mVehicle').value, type: $('vType').value, model: $('vModel').value, color: $('vColor').value, rc: $('vRc').value },
+  () => { state.me.vehicle = $('mVehicle').value.toUpperCase().replace(/\s+/g, ' ').trim() || null; });
+$('saveLic').onclick = () => saveGroup('saveLic', 'mLic', { action: 'licence', number: $('lNum').value, cls: $('lCls').value, validTill: $('lValid').value, dob: $('lDob').value, bloodGroup: $('lBlood').value, issuedBy: $('lIssued').value });
+$('saveMe').onclick = () => saveGroup('saveMe', 'meMsg', { action: 'payout', upi: $('mUpi').value, upiName: $('mUpiName').value },
+  () => { Object.assign(state.me, { upi: $('mUpi').value.trim().toLowerCase() || null, upiName: $('mUpiName').value.trim() || null }); });
+$('saveEm').onclick = () => saveGroup('saveEm', 'mEm', { action: 'emergency', name: $('eName').value, phone: $('ePhone').value });
+// photos: shrunk on the phone to a JPEG first (selfie 720 px, documents 1400 px)
+function shrinkPhoto(file, max) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+      let q = 0.82, out = c.toDataURL('image/jpeg', q);
+      while (out.length > 880000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      resolve(out);
+    };
+    img.onerror = () => reject(new Error('Could not read that photo. Try again.'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+let docKind = null;
+async function sendPhoto(kind, file) {
+  if (!file) return;
+  const cam = $('selfieBtn'); if (kind === 'selfie') cam.classList.add('busy');
+  toast('Saving your photo…', 'new');
+  try {
+    const image = await shrinkPhoto(file, kind === 'selfie' ? 720 : 1400);
+    const r = await api('POST', { action: 'photo', kind, image });
+    if (!r.ok) { toast(r.data.error || 'Could not save the photo. Try again.', 'fail'); return; }
+    photoBust = Date.now();
+    if (r.data.card && state) { state.me.card = r.data.card; paintMe(state.me); }
+    toast(kind === 'selfie' ? '✓ New selfie saved. Customers see it from now on.' : '✓ Photo saved. The office will check it.', 'new');
+  } catch (e) { toast(e.message || 'Could not save the photo. Try again.', 'fail'); }
+  finally { cam.classList.remove('busy'); }
+}
+$('selfieBtn').onclick = () => $('fSelfie').click();
+$('selfieRow').onclick = () => $('fSelfie').click();
+$('fSelfie').onchange = e => { const f = e.target.files[0]; e.target.value = ''; sendPhoto('selfie', f); };
+document.querySelectorAll('[data-photo]').forEach(b => b.addEventListener('click', () => { docKind = b.dataset.photo; $('fDoc').click(); }));
+$('fDoc').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (docKind) sendPhoto(docKind, f); };
 (function soundPicker() {
   const box = $('soundSets'); if (!window.DFSound) return;
   const paintS = () => { box.innerHTML = ''; DFSound.sets.forEach(st => { const b = document.createElement('button'); b.type = 'button'; b.className = 'snd-set' + (st.id === DFSound.set ? ' on' : '');
     b.innerHTML = '<span class="pl"></span><span><b></b><small></small></span>'; b.querySelector('b').textContent = st.label; b.querySelector('small').textContent = st.desc;
-    b.onclick = () => { DFSound.setSet(st.id); DFSound.play('offer'); paintS(); }; box.append(b); }); };
+    b.onclick = () => { DFSound.setSet(st.id); DFSound.play('offer'); paintS(); }; box.append(b); });
+    const cur = DFSound.sets.find(x => x.id === DFSound.set); $('rSound').textContent = cur ? cur.label + ' · ' + cur.desc : 'Choose a sound'; };
   paintS();
 })();
 // ---- Sign in with Google (the Gmail the office added). In the DF Rider app Android's own sheet

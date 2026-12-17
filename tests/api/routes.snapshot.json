@@ -19,7 +19,7 @@
  },
  "/api/admin/export": {
   "GET": 401,
-  "POST": 405,
+  "POST": 401,
   "PATCH": 405,
   "DELETE": 405
  },
@@ -419,6 +419,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/owner/rider-file": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/owner/services": {
   "GET": 401,
   "POST": 405,
@@ -472,6 +478,12 @@
   "POST": 401,
   "PATCH": 401,
   "DELETE": 401
+ },
+ "/api/rider-photo": {
+  "GET": 404,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
  },
  "/api/services": {
   "GET": 200,

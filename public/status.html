@@ -60,7 +60,7 @@
 .lt-code .dg span{width:52px;height:60px;border-radius:14px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-size:30px;font-weight:700}
 .lt-code p{margin:0;font-size:12.5px;color:rgba(255,255,255,.75)}
 .lt-rider{display:flex;align-items:center;gap:12px;border:1px solid var(--rule);border-radius:16px;padding:12px 14px;margin-top:12px}
-.lt-rider .av{width:46px;height:46px;border-radius:14px;background:#0B2559;color:#fff;display:grid;place-items:center;font-weight:800;flex:0 0 auto}
+.lt-rider .av{width:46px;height:46px;border-radius:14px;overflow:hidden;background:#0B2559;color:#fff;display:grid;place-items:center;font-weight:800;flex:0 0 auto}
 .lt-rider a.call{width:46px;height:46px;border-radius:14px;background:#16A34A;color:#fff;display:grid;place-items:center;flex:0 0 auto}
 .lt-pin{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.25);border:2px solid #fff}
 .lt-rdot{width:22px;height:22px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.2),0 2px 8px rgba(0,0,0,.3)}
@@ -297,7 +297,7 @@ function paintDelivery(d) {
       <div class="lt-head">${esc(head)}</div>
       <div class="lt-steps">${steps}</div>
       ${d.otp && d.status !== 'delivered' ? `<div class="lt-code"><small>YOUR DELIVERY CODE</small><div class="dg">${String(d.otp).split('').map(x => `<span>${esc(x)}</span>`).join('')}</div><p>Tell the rider only when your documents are in your hand.</p></div>` : ''}
-      ${ex ? `<div class="lt-rider"><div class="av">${esc(ex.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</div><div style="flex:1;min-width:0;"><div style="font-weight:800;">${esc(ex.name)}</div><div class="note" style="margin:0;">${ex.vehicle ? esc(ex.vehicle) : 'DocuFast rider'}</div></div>${ex.phone && d.status !== 'delivered' ? `<a class="call" href="tel:${esc(ex.phone)}" aria-label="Call ${esc(ex.name)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></a>` : ''}</div>` : ''}
+      ${ex ? `<div class="lt-rider"><div class="av">${ex.photo ? `<img src="${esc(ex.photo)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">` : esc(ex.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</div><div style="flex:1;min-width:0;"><div style="font-weight:800;">${esc(ex.name)}${ex.checked ? ' <span style="color:#11703A;font-size:12px;font-weight:700;">✓ Checked by DocuFast</span>' : ''}</div><div class="note" style="margin:0;">${[ex.model, ex.vehicle].filter(Boolean).map(esc).join(' · ') || 'DocuFast rider'}</div></div>${ex.phone && d.status !== 'delivered' ? `<a class="call" href="tel:${esc(ex.phone)}" aria-label="Call ${esc(ex.name)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></a>` : ''}</div>` : ''}
       ${d.address ? `<div class="note" style="margin-top:12px;">To ${esc(d.name)}, ${esc(d.address)}</div>` : ''}
     </div></div>`;
   ltMap = null; ltRider = null;

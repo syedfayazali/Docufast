@@ -1,7 +1,7 @@
 import { listDeliveries, assignDelivery, cancelDelivery } from '@/lib/delivery/deliveries';
 import { customerDeliveryAlert } from '@/lib/notify/customer';
 import { run } from '@/lib/core/db';
-import { listExecutives, addExecutive, setExecutiveActive, setRiderShare, recordRiderPayout } from '@/lib/delivery/riders';
+import { listExecutives, addExecutive, setExecutiveActive, setRiderShare, recordRiderPayout, setRiderChecked } from '@/lib/delivery/riders';
 import { api } from '@/lib/api';
 
 // DocuFast team: delivery executives and the delivery board.
@@ -29,6 +29,7 @@ async function handler(req, res) {
       await customerDeliveryAlert(rows[0].job_code);
       return res.status(200).json({ ok: true });
     }
+    if (b.action === 'checked') return res.status((await setRiderChecked(b.id, b.on !== false)) ? 200 : 404).json({ ok: true });
     if (b.action === 'share') { await setRiderShare(b.id, b.pct); return res.status(200).json({ ok: true }); }
     if (b.action === 'payout') { await recordRiderPayout(b.id, b.amount, b.utr); return res.status(200).json({ ok: true }); }
     if (b.action === 'cancel') {

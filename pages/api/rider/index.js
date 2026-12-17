@@ -1,9 +1,13 @@
 import { riderId, createRiderSession, riderCookie } from '@/lib/auth';
 import { verifyGoogleIdToken } from '@/lib/identity/google';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
-import { riderByGoogleEmail, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery, listOpenOffers, acceptDelivery, setRiderDuty, updateRiderLocation, updateRiderProfile, riderEarnings } from '@/lib/delivery/riders';
+import { riderByGoogleEmail, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery, listOpenOffers, acceptDelivery, setRiderDuty, updateRiderLocation, updateRiderProfile, riderEarnings,
+  riderCard, updateRiderVehicle, updateRiderLicence, updateRiderPayout, updateRiderEmergency, saveRiderFile, getRiderFile, RIDER_FILE_KINDS } from '@/lib/delivery/riders';
 import { api } from '@/lib/api';
+import { settings } from '@/lib/settings';
 import { savePushToken, dropPushToken } from '@/lib/notify/push';
+// photos from the rider app arrive shrunk to a JPEG under 700 KB (about 950 KB as text)
+export const config = { api: { bodyParser: { sizeLimit: '1.5mb' } } };
 
 // Rider app: sign in with Google (the Gmail the office added); go on duty; see and accept paid deliveries;
 // collect after the shop prints; share location while carrying an order; finish with
@@ -41,10 +45,18 @@ async function handler(req, res) {
       offers: offers.map(o => ({ id: o.id, code: o.code, shop: o.shop?.name || '', pay: o.pay, km: o.km })),
     });
   }
+  if (req.method === 'GET' && req.query.file) {
+    // The rider's own photos (selfie, licence, RC), for their profile. Never cached on shared machines.
+    const f = RIDER_FILE_KINDS.includes(String(req.query.file)) ? await getRiderFile(me.id, String(req.query.file)) : null;
+    if (!f) return res.status(404).json({ error: 'No photo yet' });
+    res.setHeader('Content-Type', f.mime); res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(200).send(f.data);
+  }
   if (req.method === 'GET') {
     const [jobs, offers, earn] = await Promise.all([listExecutiveJobs(me.id), listOpenOffers(me), riderEarnings(me.id)]);
     return res.status(200).json({
       me: { name: me.name, phone: me.phone, email: me.google_email || null, onDuty: me.on_duty, vehicle: me.vehicle, upi: me.upi, upiName: me.upi_name, sharePct: Number(me.share_pct),
+        card: riderCard(me), officePhone: (settings.supportWhatsapp() || '').replace(/\D/g, '') || null,
         // seconds since the last location reached us (null: none yet), so the app can say when it is not arriving
         locAgeSec: me.loc_at ? Math.max(0, Math.round((Date.now() - new Date(me.loc_at).getTime()) / 1000)) : null },
       jobs, offers, earnings: earn,
@@ -65,7 +77,16 @@ async function handler(req, res) {
         if (b.on === false) await dropPushToken(b.token); else await savePushToken('rider', me.id, b.token, b.app);
         return res.status(200).json({ ok: true });
       }
-      case 'profile': await updateRiderProfile(me.id, b); return res.status(200).json({ ok: true });
+      case 'profile': await updateRiderProfile(me.id, b); return res.status(200).json({ ok: true });   // older app versions
+      case 'vehicle': await updateRiderVehicle(me.id, b); return res.status(200).json({ ok: true, card: riderCard(await getExecutive(me.id)) });
+      case 'licence': await updateRiderLicence(me.id, b); return res.status(200).json({ ok: true, card: riderCard(await getExecutive(me.id)) });
+      case 'payout': await updateRiderPayout(me.id, b); return res.status(200).json({ ok: true });
+      case 'emergency': await updateRiderEmergency(me.id, b); return res.status(200).json({ ok: true, card: riderCard(await getExecutive(me.id)) });
+      case 'photo': {
+        if (!(await rateLimit('rphoto:' + me.id, 20, 600))) return res.status(429).json({ error: 'Too many photos. Please wait a few minutes.' });
+        await saveRiderFile(me.id, String(b.kind || ''), b.image);
+        return res.status(200).json({ ok: true, card: riderCard(await getExecutive(me.id)) });
+      }
     }
   } catch (e) { return res.status(400).json({ error: e.message }); }
   return res.status(400).json({ error: 'Unknown action' });
