@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { start, stop, actor, sql, fileUrl, OWNER_KEY, PUSH_FILE } from './harness.mjs';
+import { start, stop, actor, sql, fileUrl, OWNER_KEY, PUSH_FILE, serverLog } from './harness.mjs';
 const DL_REF = 'dlcustomerref' + 'd'.repeat(30);
 const pushes = () => readFileSync(PUSH_FILE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
 const SHOP_PHONE = 'fcm-shop-phone-token-' + 'a'.repeat(40), RIDER_PHONE = 'fcm-rider-phone-token-' + 'b'.repeat(40);
@@ -669,3 +669,36 @@ test('a shop with orders, a finished home delivery, payouts and reviews can be d
   assert.deepEqual((await rider.get('/api/rider')).body.earnings, dueBefore, 'rider earnings unchanged');
   assert.equal((await owner.get('/api/owner/delivery')).status, 200, 'delivery list still loads');
 });
+
+// ---------------------------------------------------------------- owner sign-in code (second step)
+const lastCode = (email) => { const m = [...serverLog().matchAll(new RegExp(`sign-in code for ${email.replace('.', '\\.')}: (\\d{6})`, 'g'))]; return m.length ? m[m.length - 1][1] : null; };
+test('owner can switch on an emailed sign-in code; then the password alone is not enough', async () => {
+  const me = 'owner.check@example.com';
+  assert.equal((await owner.get('/api/owner/signin-code')).body.on, false);
+  assert.equal((await owner.post('/api/owner/signin-code', { action: 'send', email: me })).status, 200);
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal((await owner.post('/api/owner/signin-code', { action: 'confirm', code: '000000' })).status, 400, 'wrong code refused');
+  const on = await owner.post('/api/owner/signin-code', { action: 'confirm', code: lastCode(me) });
+  assert.equal(on.status, 200, on.text); assert.equal(on.body.on, true); assert.ok(!on.body.email.includes('owner.check'), 'address is masked');
+
+  const someone = actor();
+  const step1 = await someone.post('/api/owner/login', { password: OWNER_KEY });
+  assert.equal(step1.status, 200, step1.text); assert.equal(step1.body.needCode, true);
+  assert.equal((await someone.get('/api/owner/stats')).status, 401, 'no session from the password alone');
+  await new Promise(r => setTimeout(r, 300));
+  const code = lastCode(me);
+  assert.equal((await someone.post('/api/owner/login', { password: OWNER_KEY, code: '111111' })).status, 401);
+  assert.equal((await someone.post('/api/owner/login', { password: 'wrong', code })).status, 401, 'code without the password does nothing');
+  const step2 = await someone.post('/api/owner/login', { password: OWNER_KEY, code });
+  assert.equal(step2.status, 200, step2.text);
+  assert.equal((await someone.get('/api/owner/stats')).status, 200);
+  assert.equal((await someone.post('/api/owner/login', { password: OWNER_KEY, code })).status, 401, 'a code works once');
+
+  assert.equal((await owner.post('/api/owner/signin-code', { action: 'off', password: 'wrong' })).status, 401);
+  const off = await owner.post('/api/owner/signin-code', { action: 'off', password: OWNER_KEY });
+  assert.equal(off.status, 200); assert.equal(off.body.on, false);
+  assert.equal((await actor().post('/api/owner/login', { password: OWNER_KEY })).body.ok, true, 'password alone works again');
+  const audit = JSON.stringify(await sql(`SELECT detail FROM admin_audit`));
+  assert.ok(!audit.includes(OWNER_KEY), 'the password is never stored in the log');
+});
+

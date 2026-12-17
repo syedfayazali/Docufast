@@ -443,6 +443,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/owner/signin-code": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/owner/stats": {
   "GET": 401,
   "POST": 405,

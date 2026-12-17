@@ -36,6 +36,7 @@ select.is-busy{opacity:.55}
     </div>
     <div class="top-right" id="ownerBtns" style="display:none;">
       <button class="link-btn" onclick="openPwModal()"><i class="ic" data-ic="key"></i> Change password</button>
+      <button class="link-btn" onclick="openCodeModal()"><i class="ic" data-ic="shield"></i> Sign-in code</button>
       <button class="link-btn" onclick="signOut()"><i class="ic" data-ic="logout"></i> Sign out</button>
     </div>
   </div>
@@ -51,6 +52,10 @@ select.is-busy{opacity:.55}
     <h2>Owner sign-in</h2>
     <p>Enter your owner password to open the dashboard.</p>
     <input class="key-field" type="password" id="ownerPw" placeholder="Password" autocomplete="current-password">
+    <div id="codeStep" style="display:none;">
+      <p id="codeSentTo" style="margin:0 0 8px;"></p>
+      <input class="key-field" type="text" id="ownerCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code">
+    </div>
     <div id="loginErr" class="login-err" style="display:none;"></div>
     <button class="load-btn" id="loginBtn" type="submit">Sign in</button>
   </form>
@@ -336,6 +341,30 @@ select.is-busy{opacity:.55}
   </div>
 </div>
 
+<div class="modal-bg" id="codeModalBg">
+  <form class="modal" onsubmit="event.preventDefault(); codeModalNext();">
+    <h3>Sign-in code</h3>
+    <p id="codeModalNote" style="font-size:13px;color:var(--slate);margin:4px 0 0;"></p>
+    <div id="codeSetup">
+      <label class="pw-label" for="codeEmail">Email the code to</label>
+      <input class="key-field pw-input" type="email" id="codeEmail" autocomplete="email" placeholder="you@example.com">
+      <div id="codeConfirmBox" style="display:none;">
+        <label class="pw-label" for="codeConfirm">Code we just emailed</label>
+        <input class="key-field pw-input" type="text" id="codeConfirm" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code">
+      </div>
+    </div>
+    <div id="codeOffBox" style="display:none;">
+      <label class="pw-label" for="codeOffPw">Your password, to switch it off</label>
+      <input class="key-field pw-input" type="password" id="codeOffPw" autocomplete="current-password">
+    </div>
+    <div id="codeMsg" style="font-size:13px;min-height:18px;margin-top:8px;"></div>
+    <div class="modal-btns">
+      <button type="button" class="btn-ghost" onclick="closeCodeModal()">Close</button>
+      <button type="submit" class="btn-primary" id="codeModalBtn">Send code</button>
+    </div>
+  </form>
+</div>
+
 <div class="modal-bg" id="pwModalBg">
   <form class="modal" onsubmit="event.preventDefault(); savePassword();">
     <h3>Change owner password</h3>
@@ -425,6 +454,8 @@ function showLogin(message) {
   document.getElementById('loginCard').style.display = 'block';
   document.getElementById('ownerBtns').style.display = 'none';
   document.getElementById('pwBanner').style.display = 'none';
+  document.getElementById('ownerPw').style.display = '';
+  document.getElementById('codeStep').style.display = 'none';
   const err = document.getElementById('loginErr');
   err.textContent = message || '';
   err.style.display = message ? 'block' : 'none';
@@ -437,16 +468,30 @@ async function signIn(event) {
   const btn = document.getElementById('loginBtn');
   const password = input.value;
   if (!password) return;
+  const codeBox = document.getElementById('ownerCode');
+  const codeStep = document.getElementById('codeStep');
+  const code = codeStep.style.display === 'none' ? '' : codeBox.value.trim();
+  if (codeStep.style.display !== 'none' && !code) { codeBox.focus(); return; }
   btn.disabled = true; btn.textContent = 'Signing in…';
   try {
     const res = await fetch('/api/owner/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify(code ? { password, code } : { password }),
     });
     const data = await res.json().catch(() => ({}));
+    if (res.ok && data.needCode) {
+      // Second step: the password was right, and a code was emailed to the owner.
+      input.style.display = 'none';
+      codeStep.style.display = 'block';
+      document.getElementById('codeSentTo').textContent = `We emailed a 6-digit code to ${data.to}. It works for 10 minutes.`;
+      codeBox.value = ''; codeBox.focus();
+      document.getElementById('loginErr').style.display = 'none';
+      return;
+    }
+    if (!res.ok && data.needCode) { const e = document.getElementById('loginErr'); e.textContent = data.error || 'That code is wrong.'; e.style.display = 'block'; codeBox.value = ''; codeBox.focus(); return; }
     if (!res.ok) { showLogin(data.error || 'Could not sign in.'); input.value = ''; return; }
-    input.value = '';
+    input.value = ''; codeBox.value = '';
     startSession();
   } finally {
     btn.disabled = false; btn.textContent = 'Sign in';
@@ -483,9 +528,57 @@ async function checkSession() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: oldKey }),
     });
-    if (login.ok) { startSession(); return; }
+    const d = await login.json().catch(() => ({}));
+    if (login.ok && !d.needCode) { startSession(); return; }
   }
   showLogin('');
+}
+
+// ---- Sign-in code (second step) ----
+let codeOn = false, codeStage = 'email';
+async function openCodeModal() {
+  ['codeEmail', 'codeConfirm', 'codeOffPw'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('codeMsg').textContent = '';
+  const r = await fetch('/api/owner/signin-code');
+  const s = r.ok ? await r.json() : { on: false };
+  codeOn = !!s.on; codeStage = codeOn ? 'off' : 'email';
+  document.getElementById('codeModalNote').textContent = codeOn
+    ? `On: after your password, a code is emailed to ${s.email}.`
+    : 'Off. Switch it on and, after your password, you will also type a code we email you. A stolen password alone then cannot open this page.';
+  document.getElementById('codeSetup').style.display = codeOn ? 'none' : 'block';
+  document.getElementById('codeConfirmBox').style.display = 'none';
+  document.getElementById('codeOffBox').style.display = codeOn ? 'block' : 'none';
+  document.getElementById('codeModalBtn').textContent = codeOn ? 'Switch off' : 'Send code';
+  document.getElementById('codeModalBg').classList.add('open');
+  document.getElementById(codeOn ? 'codeOffPw' : 'codeEmail').focus();
+}
+function closeCodeModal() { document.getElementById('codeModalBg').classList.remove('open'); }
+async function codeModalNext() {
+  const msg = document.getElementById('codeMsg'); msg.style.color = '#B3261E';
+  const post = (body) => fetch('/api/owner/signin-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (codeStage === 'email') {
+    const email = document.getElementById('codeEmail').value.trim();
+    if (!email) { msg.textContent = 'Enter the email address to send codes to.'; return; }
+    const res = await post({ action: 'send', email }); const d = await res.json().catch(() => ({}));
+    if (!res.ok) { msg.textContent = d.error || 'Could not send the code.'; return; }
+    codeStage = 'confirm';
+    document.getElementById('codeConfirmBox').style.display = 'block';
+    document.getElementById('codeModalBtn').textContent = 'Switch on';
+    msg.style.color = 'var(--slate)'; msg.textContent = 'Check that inbox (and spam) for the code.';
+    document.getElementById('codeConfirm').focus();
+    return;
+  }
+  if (codeStage === 'confirm') {
+    const res = await post({ action: 'confirm', code: document.getElementById('codeConfirm').value.trim() }); const d = await res.json().catch(() => ({}));
+    if (!res.ok) { msg.textContent = d.error || 'That code did not work.'; return; }
+    msg.style.color = '#1B7F3B'; msg.textContent = `Switched on. Codes go to ${d.email}.`;
+    setTimeout(closeCodeModal, 1600);
+    return;
+  }
+  const res = await post({ action: 'off', password: document.getElementById('codeOffPw').value }); const d = await res.json().catch(() => ({}));
+  if (!res.ok) { msg.textContent = d.error || 'Could not switch it off.'; return; }
+  msg.style.color = '#1B7F3B'; msg.textContent = 'Switched off. Your password alone signs you in again.';
+  setTimeout(closeCodeModal, 1600);
 }
 
 // ---- Change password ----

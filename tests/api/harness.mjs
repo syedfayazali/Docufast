@@ -15,7 +15,9 @@ export const BASE = `http://localhost:${PORT}`;
 export const OWNER_KEY = 'test-owner-' + randomBytes(6).toString('hex');
 const FILES = '/tmp/df-test-files';
 
-let server, dbName, admin, dbUrl;
+let server, dbName, admin, dbUrl, log = '';
+// Everything the app printed so far (e.g. the dev-mode sign-in codes that stand in for email).
+export const serverLog = () => log;
 
 // A real 1-page and 3-page PDF (page counting reads them).
 function pdf(pages) {
@@ -47,7 +49,7 @@ export async function start() {
   const env = { ...process.env, NODE_ENV: 'development', DATABASE_URL: dbUrl, DATABASE_SSL: '0', OWNER_KEY, SESSION_SECRET: 'test-session-' + randomBytes(8).toString('hex'),
     DF_TEST_FILES: FILES, DF_TEST_PUSH_FILE: PUSH_FILE, DF_TEST_GOOGLE: '1', GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com', FILE_LINK_SECRET: 'test-file-links-' + randomBytes(6).toString('hex'), RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', BREVO_API_KEY: '', RESEND_API_KEY: '', SUPABASE_URL: '', USE_SUPABASE: '', PRIVATE_BLOB_READ_WRITE_TOKEN: '', NEXT_TELEMETRY_DISABLED: '1' };
   server = spawn('npx', ['next', 'dev', '-p', String(PORT)], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-  let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
+  log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
   for (let i = 0; i < 120; i++) {
     try { const r = await fetch(BASE + '/api/services'); if (r.status < 500) return; } catch { /* not up yet */ }
     await new Promise(r => setTimeout(r, 1000));
