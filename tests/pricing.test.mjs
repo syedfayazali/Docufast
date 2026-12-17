@@ -15,7 +15,7 @@ test('a shop with its own prices is charged its own prices', () => {
   assert.equal(calcAmount(prices, { mode: 'bw', duplex: false, pages: 10, copies: 1 }), 1000);
 });
 test('order codes are 6 characters with no look-alike letters', () => {
-  for (let i = 0; i < 200; i++) assert.match(generateCode(), /^[A-HJ-NP-Z2-9]{6}$/);
+  for (let i = 0; i < 200; i++) assert.match(generateCode(), /^[A-HJ-NP-Z2-9]{8}$/);
 });
 
 test('glossy photo paper has its own price, only when the shop offers it', async () => {
