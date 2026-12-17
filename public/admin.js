@@ -557,7 +557,7 @@ async function refresh() {
     const t = data.today;
     document.getElementById('kpiJobs').textContent = t ? t.jobs : data.jobs.length;
     document.getElementById('kpiPages').textContent = t ? t.pages : '—';
-    document.getElementById('kpiRevenue').textContent = '₹' + (((t ? t.money : data.revenueToday) || 0) / 100).toFixed(2);
+    document.getElementById('kpiRevenue').textContent = '₹' + (((t ? t.money : data.revenueToday) || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });   // ₹1,250 fits the tile; paise only when there are some
     document.getElementById('kpiPending').textContent = data.jobs.filter(j => j.status === 'paid' && !j.printError).length;
 
     const badge = document.getElementById('printerBadge');
