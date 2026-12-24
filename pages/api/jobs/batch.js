@@ -1,5 +1,6 @@
 // Several files, one payment. Each file still becomes its own print job with its own code (so it
 // prints, tracks and refunds on its own), but they share one Razorpay order and one total.
+import { DEMO_ORDER_ERROR } from '@/lib/demo';
 import { lookupAccount } from '@/lib/accounts/accounts';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { createJob, createAccountJob, newDeleteToken, getJob, publicView, markPaid } from '@/lib/orders/jobs';
@@ -62,6 +63,7 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
 
     const q = await quoteBatch({ shopSlug, items: prepared, couponCode });
     if (q.error) return res.status(400).json({ error: q.error });
+    if (q.shop?.demo) return res.status(403).json({ error: DEMO_ORDER_ERROR });
     const shopId = q.shop ? q.shop.id : null;
     const dl = checkCheckoutDelivery(q.shop, delivery || null);
     if (!dl.ok) return res.status(400).json({ error: dl.error });

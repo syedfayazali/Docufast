@@ -110,10 +110,22 @@ async function setCall(body, btn, okText = 'Saved.') {
   if (!btn) { const msg = $s('setMsg'); msg.style.color = r.ok ? '#2E6B4F' : '#C0412B'; msg.textContent = r.text; }
   return r.ok ? (r.d || {}) : null;
 }
+// Demo shop (app testers who signed in with a Google account that is not linked to a real shop).
+function showDemoBanner(on) {
+  let b = document.getElementById('demoBanner');
+  if (!on) { if (b) b.remove(); return; }
+  if (b) return;
+  b = document.createElement('div'); b.id = 'demoBanner'; b.setAttribute('role', 'note');
+  b.style.cssText = 'margin:10px 12px 0;padding:12px 14px;border-radius:12px;background:#EEF4FF;border:1px solid #C7D7FE;color:#1E3A8A;font-size:14px;line-height:1.45;';
+  b.innerHTML = '<b>Demo shop for app testing.</b> This is your own test shop: try every screen, change prices, hours and printer settings. '
+    + 'It is not shown to customers and takes no real orders, so no money moves. To run a real shop, ask DocuFast to link your Gmail.';
+  (document.querySelector('main.views') || document.body).prepend(b);
+}
 async function loadSettings() {
   try {
     const res = await fetch('/api/admin/settings', { headers: authHeaders() }); if (!res.ok) return;
     const d = await res.json();
+    showDemoBanner(d.demo);
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
     $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy));
     $s('sRetention').value = d.retentionMinutes ?? ''; if ((d.retentionMinutes || 30) !== keepMinutes) { keepMinutes = d.retentionMinutes || 30; boardSig = ''; refresh(); }   // Reprint buttons follow the kept time

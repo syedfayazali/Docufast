@@ -15,7 +15,7 @@ async function handler(req, res, auth) {
 
   if (req.method === 'GET') {
     const s = await getShopSettings(id);
-    return res.status(200).json({ prices: normalizePrices(s.prices), retentionMinutes: s.retention_minutes, agentKey: auth.shop.api_key,
+    return res.status(200).json({ demo: !!auth.shop.demo, prices: normalizePrices(s.prices), retentionMinutes: s.retention_minutes, agentKey: auth.shop.api_key,
       counter: { on: s.counter_on !== false, max: s.counter_max ?? 20000, auto: s.counter_auto || 0 }, hours: await getShopHours(id), abilities: await shopAbilities(id) });
   }
   if (req.method === 'PATCH') {

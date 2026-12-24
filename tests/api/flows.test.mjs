@@ -351,8 +351,8 @@ test('owner adds a rider with their Gmail; rider signs in with Google, goes on d
   assert.equal(dup.status, 400, 'one Gmail, one rider');
   assert.equal((await actor().post('/api/rider', { action: 'login', phone: RIDER.phone, pin: '246813' })).status, 410, 'PIN sign-in is gone');
   const stranger = await actor().post('/api/rider', { action: 'google', credential: 'test:someone@gmail.com' });
-  assert.equal(stranger.status, 403);
-  assert.match(stranger.body.error, /not a DocuFast rider/);
+  assert.equal(stranger.status, 200, 'an unknown Gmail gets its own demo rider (tests/api/demo.test.mjs)');
+  assert.equal(stranger.body.demo, true);
   assert.equal((await actor().post('/api/rider', { action: 'google', credential: 'not-a-google-token' })).status, 401);
   const si = await rider.post('/api/rider', { action: 'google', credential: 'test:Imran.Rider@gmail.com' });
   assert.equal(si.status, 200, si.text);
@@ -566,13 +566,14 @@ test('referrals: invite link, 60-day trial lead, link, pay, reward after 7 days,
   await sql(`UPDATE shops SET active = FALSE WHERE id = ANY($1)`, [ids]);   // keep them out of the other tests' lists
 });
 
-test('shop owner signs in with Google (website button or DF Shop app); unknown Gmail refused', async () => {
+test('shop owner signs in with Google (website button or DF Shop app); unknown Gmail gets a demo shop', async () => {
   await sql(`INSERT INTO app_users (id, email, shop_id) VALUES ('u-google-1', 'owner.shop@gmail.com', $1) ON CONFLICT (email) DO UPDATE SET shop_id=$1`, [S.shopId]);
   const ok = await actor().post('/api/app/auth/google', { credential: 'test:Owner.Shop@gmail.com', machineId: 'and-test-1', machineName: 'DF Shop app' });
   assert.equal(ok.status, 200, ok.text);
   assert.ok(ok.body.token && ok.body.hasShop);
+  assert.equal(ok.body.demo, false);
   const no = await actor().post('/api/app/auth/google', { credential: 'test:stranger@gmail.com', machineId: 'and-test-1' });
-  assert.equal(no.status, 403);
+  assert.equal(no.status, 200, 'an unknown Gmail gets its own demo shop (tests/api/demo.test.mjs)'); assert.equal(no.body.demo, true);
   assert.equal((await actor().post('/api/app/auth/google', { credential: 'junk', machineId: 'and-test-1' })).status, 401);
   assert.equal((await actor().post('/api/app/auth/google', { credential: 'test:owner.shop@gmail.com' })).status, 400, 'needs a device id');
 });

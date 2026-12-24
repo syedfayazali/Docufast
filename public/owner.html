@@ -1084,7 +1084,7 @@ function renderShops(shops, printers) {
     const okN = r ? r.gates.filter(g => g.ok).length : 0;
     const ready = !r ? '<span class="pill muted">…</span>'
       : `<span class="ready ${r.ready ? 'yes' : ''}" tabindex="0">${r.ready ? 'Ready' : okN + ' of ' + r.gates.length}<span class="ready-tip">${r.gates.map(g => `<span class="${g.ok ? 'ok' : 'no'}">${escHtml(g.label)}</span>`).join('')}</span></span>`;
-    const tags = (s.verified_at ? '<span class="tag ok">Verified</span>' : '') + (s.listed ? '<span class="tag">Listed nearby</span>' : '')
+    const tags = (s.demo ? '<span class="tag">Demo (tester)</span>' : '') + (s.verified_at ? '<span class="tag ok">Verified</span>' : '') + (s.listed ? '<span class="tag">Listed nearby</span>' : '')
       + (s.stuckJobs > 0 ? `<span class="tag bad" title="Paid but not printed for 15+ minutes">${s.stuckJobs} stuck</span>` : '');
     const tr = document.createElement('tr');
     tr.innerHTML = `

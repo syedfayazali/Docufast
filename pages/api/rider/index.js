@@ -1,5 +1,6 @@
 import { riderId, createRiderSession, riderCookie } from '@/lib/auth';
 import { verifyGoogleIdToken } from '@/lib/identity/google';
+import { createTesterRider, createDemoDelivery, DEMO_DROP_CODE, DEMO_EDIT_ERROR } from '@/lib/demo';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { riderByGoogleEmail, getExecutive, listExecutiveJobs, markPickedUp, completeDelivery, listOpenOffers, acceptDelivery, setRiderDuty, updateRiderLocation, updateRiderProfile, riderEarnings,
   riderCard, updateRiderVehicle, updateRiderLicence, updateRiderPayout, updateRiderEmergency, saveRiderFile, getRiderFile, RIDER_FILE_KINDS } from '@/lib/delivery/riders';
@@ -21,12 +22,14 @@ async function handler(req, res) {
     if (!(await rateLimit('rider:' + clientIp(req), 10, 600))) return res.status(429).json({ error: 'Too many tries. Please wait 10 minutes.' });
     let info;
     try { info = await verifyGoogleIdToken(b.credential); } catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
-    const e = await riderByGoogleEmail(info.email);
+    // Not a rider yet: their own demo rider (test deliveries only, pay 0), so app testers can try every screen (lib/demo).
+    let e = await riderByGoogleEmail(info.email);
+    if (!e && (await rateLimit('demorider:' + clientIp(req), 5, 86400))) e = await createTesterRider(info.email, info.name);
     if (!e) return res.status(403).json({ error: `${info.email} is not a DocuFast rider. Ask the DocuFast office to add this Gmail to your rider account.` });
     const token = createRiderSession(e.id);
     if (!token) return res.status(503).json({ error: 'Sign-in is not set up on the server.' });
     res.setHeader('Set-Cookie', riderCookie(token));
-    return res.status(200).json({ ok: true, name: e.name });
+    return res.status(200).json({ ok: true, name: e.name, demo: !!e.demo });
   }
   if (req.method === 'POST' && b.action === 'logout') {
     res.setHeader('Set-Cookie', riderCookie('', 0));
@@ -55,7 +58,7 @@ async function handler(req, res) {
   if (req.method === 'GET') {
     const [jobs, offers, earn] = await Promise.all([listExecutiveJobs(me.id), listOpenOffers(me), riderEarnings(me.id)]);
     return res.status(200).json({
-      me: { name: me.name, phone: me.phone, email: me.google_email || null, onDuty: me.on_duty, vehicle: me.vehicle, upi: me.upi, upiName: me.upi_name, sharePct: Number(me.share_pct),
+      me: { demo: !!me.demo, demoCode: me.demo ? DEMO_DROP_CODE : undefined, name: me.name, phone: me.demo ? null : me.phone, email: me.google_email || null, onDuty: me.on_duty, vehicle: me.vehicle, upi: me.upi, upiName: me.upi_name, sharePct: Number(me.share_pct),
         card: riderCard(me), officePhone: (settings.supportWhatsapp() || '').replace(/\D/g, '') || null,
         // seconds since the last location reached us (null: none yet), so the app can say when it is not arriving
         locAgeSec: me.loc_at ? Math.max(0, Math.round((Date.now() - new Date(me.loc_at).getTime()) / 1000)) : null },
@@ -64,7 +67,14 @@ async function handler(req, res) {
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
+    // Demo riders: profile, payout, licence and photos are not saved (nothing personal is kept for testers).
+    if (me.demo && ['profile', 'vehicle', 'licence', 'payout', 'emergency', 'photo'].includes(b.action)) return res.status(403).json({ error: DEMO_EDIT_ERROR });
     switch (b.action) {
+      case 'demo-delivery': {   // demo riders only: a free test delivery to accept, collect and deliver (code 1234)
+        if (!me.demo) return res.status(403).json({ error: 'Only for demo accounts.' });
+        if (!(await rateLimit('demodl:' + me.id, 10, 3600))) return res.status(429).json({ error: 'Please wait a little before asking for another test delivery.' });
+        return res.status(200).json(await createDemoDelivery());
+      }
       case 'duty': return res.status(200).json({ ok: true, onDuty: await setRiderDuty(me.id, !!b.on) });
       case 'accept': { const r = await acceptDelivery(me.id, b.id); return res.status(r.ok ? 200 : 409).json(r); }
       case 'location': {

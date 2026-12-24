@@ -1,3 +1,4 @@
+import { DEMO_ORDER_ERROR } from '@/lib/demo';
 import { lookupAccount } from '@/lib/accounts/accounts';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { createJob, createAccountJob, newDeleteToken, getJob, publicView, markPaid, cleanSignature } from '@/lib/orders/jobs';
@@ -91,6 +92,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
   // shared function — the client only names them, it never sets any money.
   const q = await quoteOrder({ shopSlug, serviceId, colorMode: mode, duplex, pages: pageCount, copies: copyCount, couponCode, paper });
   if (q.error) return res.status(400).json({ error: q.error });
+  if (q.shop?.demo) return res.status(403).json({ error: DEMO_ORDER_ERROR });
   const shopId = q.shop ? q.shop.id : null;
   const service = q.service;
   const amount = q.total;

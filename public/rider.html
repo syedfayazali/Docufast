@@ -231,6 +231,11 @@
       </div>
       <div id="locWarn" class="warnbar" style="display:none;" role="alert"></div>
       <div id="alertWarn" class="warnbar" style="display:none;" role="alert"></div>
+      <div id="demoCard" class="warnbar" style="display:none;background:#EEF4FF;border-color:#C7D7FE;color:#1E3A8A;">
+        <b>Demo account for app testing.</b> Nothing here is a real order and no money is paid.
+        Start duty, then tap the button for a free test delivery. At the door, the customer's code is <b id="demoCode">1234</b>
+        <button class="btn block" type="button" id="demoBtn" style="margin-top:10px;">Send me a test delivery</button>
+      </div>
       <div id="offers"></div>
       <section id="radar" class="radar-card" style="display:none;" aria-live="polite">
         <div class="radar" aria-hidden="true">
@@ -507,6 +512,8 @@ function paint() {
   const active = d.jobs.filter(j => j.status !== 'delivered'), done = d.jobs.filter(j => j.status === 'delivered');
   const offers = d.offers.filter(o => !hidden.has(o.id));
   $('offDuty').style.display = me.onDuty || active.length ? 'none' : 'block';
+  $('demoCard').style.display = me.demo ? 'block' : 'none';
+  if (me.demoCode) $('demoCode').textContent = me.demoCode;
   $('offers').innerHTML = offers.map(offerCard).join('');
   // the radar is fixed markup, only shown or hidden, so its sweep does not restart on every refresh
   $('radar').style.display = me.onDuty && !offers.length && !active.length ? '' : 'none';
@@ -557,6 +564,16 @@ async function load() {
   window.dfIcons && window.dfIcons(document.body);
 }
 function hideOffer(id) { hidden.add(id); paint(); }
+// Demo accounts (app testers): ask the server for a free test delivery from the demo shop.
+async function demoDelivery(btn) {
+  if (!state?.me?.onDuty) { toast('Start duty first, then ask for a test delivery.', 'fail'); return; }
+  btn.disabled = true; const was = btn.textContent; btn.innerHTML = '<span class="spin"></span> Sending…';
+  const r = await api('POST', { action: 'demo-delivery' });
+  btn.disabled = false; btn.textContent = was;
+  if (!r.ok) toast(r.data.error || 'Could not make a test delivery', 'fail');
+  else toast(r.data.already ? 'Test deliveries are already waiting below.' : 'Test delivery sent. Accept it below.', 'new');
+  load();
+}
 async function accept(id, btn) {
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Accepting…';
   const r = await api('POST', { action: 'accept', id });
@@ -612,6 +629,7 @@ async function setDuty(on) {
 }
 $('dutyBtn').onclick = () => setDuty(!state.me.onDuty);
 $('startDuty').onclick = () => setDuty(true);
+$('demoBtn').onclick = (e) => demoDelivery(e.currentTarget);
 
 // Live location: shared while on duty or carrying an order; the customer sees it only for their own order.
 // In the DF Rider app the phone itself sends location (also with the screen off) and asks for the
