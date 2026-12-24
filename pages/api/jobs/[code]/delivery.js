@@ -2,7 +2,7 @@ import { rateLimit, clientIp } from '@/lib/core/rateLimit';
 import { getJob, canDeleteJob } from '@/lib/orders/jobs';
 import { createOrder, isConfigured, verifySignature } from '@/lib/razorpay';
 import { quoteForJob, upsertDelivery, getDeliveryForJob, customerDelivery, markDeliveryPaid } from '@/lib/delivery/deliveries';
-import { DELIVERY, TOWN } from '@/lib/nearby';
+import { DELIVERY, TOWN, deliveryCityNames } from '@/lib/nearby';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
 
@@ -18,7 +18,7 @@ async function handler(req, res) {
 
   if (b.action === 'get') {
     const d = await getDeliveryForJob(job);
-    return res.status(200).json({ delivery: customerDelivery(d && d.status !== 'pending_payment' ? d : null, { withOtp: owner }), canBook: owner && !!job.shop_id && ['paid', 'printed'].includes(job.status), rules: { ...DELIVERY, town: TOWN.name } });
+    return res.status(200).json({ delivery: customerDelivery(d && d.status !== 'pending_payment' ? d : null, { withOtp: owner }), canBook: owner && !!job.shop_id && ['paid', 'printed'].includes(job.status), rules: { ...DELIVERY, town: deliveryCityNames() || TOWN.name } });
   }
   if (!owner) return res.status(403).json({ error: 'Open this page on the phone you ordered from.' });
 

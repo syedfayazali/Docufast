@@ -3,7 +3,7 @@ import { isOwner } from '@/lib/auth';
 import { shopLogoUrl } from '@/lib/shops/profile';
 import { resolveShop, getShopPublicStatus } from '@/lib/shops/shops';
 import { normalizePrices } from '@/lib/pricing';
-import { DELIVERY, TOWN } from '@/lib/nearby';
+import { DELIVERY, shopCity } from '@/lib/nearby';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
 import { shopAbilities } from '@/lib/shops/abilities';
@@ -22,7 +22,8 @@ async function handler(req, res) {
     const st = await getShopPublicStatus(shop);
     out.verified = st.verified;
     // Doorstep delivery is offered when the shop has set its location.
-    out.delivery = shop && shop.lat != null && shop.lng != null ? { available: true, ...DELIVERY, town: TOWN.name } : { available: false };
+    const dc = shop && shop.lat != null && shop.lng != null ? shopCity(shop) : null;   // delivery is per city (lib/nearby CITIES)
+    out.delivery = dc && dc.deliveryKm ? { available: true, ...DELIVERY, town: dc.name } : { available: false };
     out.printerProblem = st.printerProblem;
     // What this shop can print: the page greys out the rest (colour, double-sided, photo tools).
     const ab = await shopAbilities(shop?.id); out.can = { color: ab.color, duplex: ab.duplex };

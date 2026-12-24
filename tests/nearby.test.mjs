@@ -60,3 +60,58 @@ test('featured slot: max 2, labelled, only shops that can print within 3 km, no 
 test('handover code is 4 digits', () => {
   for (let i = 0; i < 50; i++) assert.match(newOtp(), /^\d{4}$/);
 });
+
+// ---- cities: a shop only shows in its own city's area
+import { areaShops, cityOf, cityById, shopCity } from '../lib/nearby.js';
+const HYD = { lat: 17.385, lng: 78.4867 }, MBNR = { lat: 16.7488, lng: 78.0035 };
+const shops = [
+  { slug: 'mbnr-closed', canPrint: false, lat: 16.7500, lng: 78.0040, city: 'Mahabubnagar' },
+  { slug: 'mbnr-open',   canPrint: true,  lat: 16.7600, lng: 78.0100, city: '' },
+  { slug: 'hyd-open',    canPrint: true,  lat: 17.3900, lng: 78.4900, city: 'hyderabad' },
+  { slug: 'hyd-far',     canPrint: true,  lat: 17.5000, lng: 78.4000, city: 'Hyderabad' },  // ~15.5 km from centre
+];
+
+test('city of a point and of a shop', () => {
+  assert.equal(cityOf(MBNR).id, 'mahabubnagar');
+  assert.equal(cityOf(HYD).id, 'hyderabad');
+  assert.equal(cityOf({ lat: 13.08, lng: 80.27 }), null);                // Chennai
+  assert.equal(cityById(' HYDERABAD ').id, 'hyderabad');
+  assert.equal(shopCity({ lat: 16.76, lng: 78.01, city: 'Hyderabad' }).id, 'mahabubnagar'); // pin wins over a wrong typed city
+  assert.equal(shopCity({ city: 'Hyderabad' }).id, 'hyderabad');
+});
+
+test('Mahabubnagar customer never sees Hyderabad shops, even when the local shop is closed', () => {
+  const r = areaShops(shops, { from: MBNR });
+  assert.equal(r.area.mode, 'near'); assert.equal(r.area.city, 'Mahabubnagar');
+  assert.deepEqual(r.shops.map(s => s.slug), ['mbnr-open', 'mbnr-closed']);
+});
+
+test('Hyderabad customer: 5 km first, widens to 15 km, never Mahabubnagar', () => {
+  const r = areaShops(shops, { from: HYD });
+  assert.deepEqual(r.shops.map(s => s.slug), ['hyd-open']);
+  assert.equal(r.area.radiusKm, 5); assert.equal(r.area.widened, false);
+  const w = areaShops(shops.filter(s => s.slug !== 'hyd-open'), { from: HYD });
+  assert.equal(w.area.mode, 'nearest');             // hyd-far is ~15.5 km: outside 15 km, so nearest-city fallback
+  assert.deepEqual(w.shops.map(s => s.slug), ['hyd-far']);
+  assert.equal(w.area.city, 'Hyderabad');
+});
+
+test('customer far from every shop: nearest city with a note', () => {
+  const r = areaShops(shops, { from: { lat: 16.2, lng: 77.8 } });     // ~65 km south of Mahabubnagar
+  assert.equal(r.area.mode, 'nearest'); assert.equal(r.area.city, 'Mahabubnagar');
+  assert.match(r.area.note, /No DocuFast shop near you yet/);
+  assert.ok(r.shops.every(s => s.cityId === 'mahabubnagar'));
+});
+
+test('no location: picked city only; nothing picked: ask, list grouped by city', () => {
+  const c = areaShops(shops, { cityId: 'Hyderabad' });
+  assert.equal(c.area.mode, 'city'); assert.deepEqual(c.shops.map(s => s.slug).sort(), ['hyd-far', 'hyd-open']);
+  const n = areaShops(shops, {});
+  assert.equal(n.area.mode, 'choose');
+  assert.deepEqual(n.shops.map(s => s.cityId), ['mahabubnagar', 'mahabubnagar', 'hyderabad', 'hyderabad']);
+  assert.deepEqual(n.cities.map(x => x.id), ['mahabubnagar', 'hyderabad']);
+});
+
+test('delivery: Mahabubnagar only, and only from a shop in the same city', () => {
+  assert.equal(deliveryQuote({ lat: 17.39, lng: 78.49 }, { lat: 16.7578, lng: 78.0035 }).ok, false);  // Hyderabad shop -> Mahabubnagar home
+});

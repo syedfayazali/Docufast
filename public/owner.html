@@ -1071,7 +1071,7 @@ function renderShops(shops, printers) {
   shops.forEach(s => {
     shopNames[s.id] = s.name;
     shopPrices[s.id] = s.prices || {};
-    shopListing[s.id] = { area: s.area || '', lat: s.lat ?? '', lng: s.lng ?? '', open_time: s.open_time || '', close_time: s.close_time || '', phone: s.phone || '', listed: !!s.listed };
+    shopListing[s.id] = { city: s.city || '', area: s.area || '', lat: s.lat ?? '', lng: s.lng ?? '', open_time: s.open_time || '', close_time: s.close_time || '', phone: s.phone || '', listed: !!s.listed };
     shopRow[s.id] = s;
     const shopPrinters = (printers || []).filter(p => p.shop_id === s.id);
     const onlineCount = shopPrinters.filter(p => p.status === 'online').length;
@@ -1493,6 +1493,7 @@ const shopListing = {};
 function openListing(id) {
   const L = shopListing[id] || {};
   askForm('Print near you — ' + (shopNames[id] || 'shop'), [
+    { key: 'city', label: 'City (leave empty to fill it from the location below)', type: 'select', value: L.city && ['Mahabubnagar', 'Hyderabad'].includes(L.city) ? L.city : '', options: [{ value: '', label: 'From the location (automatic)' }, { value: 'Mahabubnagar', label: 'Mahabubnagar' }, { value: 'Hyderabad', label: 'Hyderabad' }] },
     { key: 'area', label: 'Area shown to customers (e.g. Main Road)', value: L.area },
     { key: 'loc', label: 'Location: latitude, longitude (in Google Maps, long-press the shop and copy the numbers)', value: L.lat !== '' ? L.lat + ', ' + L.lng : '' },
     { key: 'open_time', label: 'Opens at (24-hour, e.g. 09:00)', value: L.open_time },
@@ -1501,11 +1502,11 @@ function openListing(id) {
     { key: 'listed', label: 'Show in "Print near you"?', type: 'select', value: L.listed ? 'yes' : 'no', options: [{ value: 'yes', label: 'Yes, show it' }, { value: 'no', label: 'No, hide it' }] },
   ], 'Save', async v => {
     const [lat, lng] = String(v.loc || '').split(',').map(x => x.trim());
-    const listing = { area: v.area, lat: lat || '', lng: lng || '', open_time: v.open_time, close_time: v.close_time, phone: v.phone, listed: v.listed === 'yes' };
+    const listing = { city: v.city, area: v.area, lat: lat || '', lng: lng || '', open_time: v.open_time, close_time: v.close_time, phone: v.phone, listed: v.listed === 'yes' };
     const r = await jsonPost('/api/shops/' + encodeURIComponent(id), 'PATCH', { listing });
     if (!r.ok) return r.data.error || 'Could not save.';
     loadDashboard();
-  }, 'Only shops you list here appear in the app. Shops that can print right now are shown first, then the nearest. Nobody can pay to move up.');
+  }, 'Only shops you list here appear in the app, and only to customers in the same city (Mahabubnagar 10 km, Hyderabad 5 km around the customer). Shops that can print right now are shown first, then the nearest. Nobody can pay to move up.');
 }
 
 function openPhotos(id) {

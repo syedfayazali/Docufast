@@ -35,7 +35,7 @@ async function handler(req, res) {
     try {
       const r = await setShopListing(id, listing);
       if (!r) return res.status(404).json({ error: 'Shop not found' });
-      return res.status(200).json({ ok: true, listed: r.listed });
+      return res.status(200).json({ ok: true, listed: r.listed, city: r.city || null });
     } catch (e) { return res.status(400).json({ error: e.message }); }
   }
 
