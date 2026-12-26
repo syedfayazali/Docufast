@@ -17,6 +17,36 @@
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <style>.ins-card{padding:14px 18px!important;margin-top:12px;overflow:visible!important}.ins-card h4{margin:0 0 12px;font-size:13px;font-weight:700;color:var(--navy-deep)}.ins-card h4 span{font-weight:500;color:var(--slate);margin-left:8px}.bars{display:flex;align-items:flex-end;gap:3px;height:130px}.bars .ibr{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}.bars .ibr i{display:block;width:100%;background:#C9D4E8;border-radius:4px 4px 0 0;min-height:2px}.bars .ibr.top i{background:var(--navy)}.bars .ibr em{font-style:normal;font-size:10px;color:var(--slate);margin-bottom:2px;font-variant-numeric:tabular-nums}.bars.wk .ibr span,.bars.day .ibr span{font-size:10.5px;color:var(--slate);margin-top:4px}.bars.wk{height:150px}.bar-axis{display:flex;gap:3px;margin-top:4px}.bar-axis span{flex:1 1 0;text-align:center;font-size:9.5px;color:var(--slate)}.mixrow{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px}.mixrow .lab{width:150px;flex:0 0 auto;color:var(--slate)}.mixrow .track{flex:1;height:10px;background:#E8EDF5;border-radius:99px;overflow:hidden}.mixrow .track i{display:block;height:100%;background:var(--navy);border-radius:99px}.mixrow.wa .lab{color:#0B6B3A;font-weight:700}.mixrow.wa .track i{background:#25D366}.mixrow .val{width:70px;text-align:right;font-weight:600;color:var(--navy-deep);font-variant-numeric:tabular-nums}.ins-note{font-size:12px;color:var(--slate);margin-top:8px}.up{color:#1F7A4D}.down{color:#B3261E}@media(max-width:560px){.mixrow .lab{width:100px}.bars{gap:2px}}</style>
 <style>.po-card{padding:14px 18px!important;margin-top:12px}.po-card p{font-size:13px;color:var(--slate);margin:6px 0 0}.po-lbl{font-size:12px;color:var(--slate);font-weight:600}.po-big{font-size:32px;font-weight:800;color:var(--navy-deep);line-height:1.2}.po-sub{font-size:12.5px;color:var(--slate);margin-top:2px}.po-tbl{width:100%;max-width:460px;border-collapse:collapse;font-size:13px;margin:10px 0 6px}.po-tbl td{padding:4px 0;color:var(--slate)}.po-tbl td:last-child{text-align:right;color:var(--navy-deep)}.po-tbl tr.t td{border-top:1px solid var(--rule);font-weight:700;color:var(--navy-deep);padding-top:7px}.po-l{font-size:12px;color:var(--slate)}.po-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--rule);font-size:13px}.po-h:first-child{border-top:0}.po-h code{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--slate)}</style>
+<style>
+/* Help & FAQ */
+.faq details{border-top:1px solid var(--rule);padding:2px 0}.faq details:first-child{border-top:0}
+.faq summary{cursor:pointer;list-style:none;padding:12px 26px 12px 0;font-weight:600;font-size:14px;color:var(--navy-deep);position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:'+';position:absolute;right:4px;top:9px;font-size:20px;font-weight:400;color:var(--slate)}
+.faq details[open] summary::after{content:'–'}
+.faq p{margin:0 0 12px;font-size:13.5px;line-height:1.55;color:var(--slate)}
+/* Feedback */
+.fb-stars{display:flex;gap:6px;margin:12px 0 6px}
+.fb-stars button{width:44px;height:44px;border-radius:12px;border:1px solid #D6DBE4;background:#fff;font-size:24px;line-height:1;color:#C9D1DE;cursor:pointer}
+.fb-stars button.on{color:#F2A900;border-color:#F2C24A;background:#FFF8E6}
+.fb-text{resize:vertical;min-height:110px;font-family:inherit;margin:8px 0}
+#fbContact{margin:0 0 12px}
+/* First-run tour */
+.tour{position:fixed;inset:0;z-index:90;background:rgba(11,27,63,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+.tour[hidden]{display:none}
+.tour-in{position:relative;background:#fff;border-radius:22px;max-width:380px;width:100%;padding:34px 24px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25);animation:tourIn .25s ease}
+@keyframes tourIn{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+.tour-skip{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--slate);font-weight:600;font-size:14px;padding:6px;cursor:pointer}
+.tour-art{width:84px;height:84px;margin:4px auto 16px;border-radius:24px;background:linear-gradient(135deg,var(--navy),#1E4FA8);display:flex;align-items:center;justify-content:center;color:#fff}
+.sp .tour-art .ic{width:42px;height:42px}.tour-art .ic svg{width:100%;height:100%}
+.tour h3{margin:0 0 8px;font-size:20px;color:var(--navy-deep)}
+.tour p{margin:0 auto;font-size:14.5px;line-height:1.55;color:var(--slate);min-height:68px}
+.tour-dots{display:flex;gap:6px;justify-content:center;margin:18px 0}
+.tour-dots i{width:8px;height:8px;border-radius:99px;background:#D6DBE4;transition:width .2s}
+.tour-dots i.on{width:22px;background:var(--navy)}
+.tour-next{width:100%;min-height:48px!important;font-size:16px!important}
+body.tour-on{overflow:hidden}
+</style>
 </head>
 <body class="sp">
 
@@ -207,6 +237,13 @@
           <button type="button" data-page="alerts"><i class="ic" data-ic="bell"></i><span><b>Alerts &amp; sounds</b><small>Sound style, vibrate, background alerts</small></span><i class="ic chev" data-ic="arrowRight"></i></button>
           <button type="button" data-page="account"><i class="ic" data-ic="lock"></i><span><b>Sign-in &amp; security</b><small>Emails that can sign in, staff PIN</small></span><i class="ic chev" data-ic="arrowRight"></i></button>
           <button type="button" data-page="data"><i class="ic" data-ic="download"></i><span><b>Orders &amp; files</b><small>Download your orders, how long files are kept</small></span><i class="ic chev" data-ic="arrowRight"></i></button>
+        </div>
+
+        <div class="set-group">Help</div>
+        <div class="set-list card">
+          <button type="button" data-page="help"><i class="ic" data-ic="help"></i><span><b>Help &amp; FAQ</b><small>Getting orders, printer problems, payouts</small></span><i class="ic chev" data-ic="arrowRight"></i></button>
+          <button type="button" data-page="feedback"><i class="ic" data-ic="chat"></i><span><b>Send feedback</b><small>Tell us what to fix or add</small></span><i class="ic chev" data-ic="arrowRight"></i></button>
+          <button type="button" id="tourAgain"><i class="ic" data-ic="compass"></i><span><b>App tour</b><small>See the quick introduction again</small></span><i class="ic chev" data-ic="arrowRight"></i></button>
         </div>
       </div>
 
@@ -451,6 +488,40 @@
         </div>
       </div>
 
+      <!-- HELP & FAQ -->
+      <div class="set-page" data-page="help" hidden>
+        <div class="page-head"><button type="button" class="icon-btn set-back" aria-label="Back to settings"><i class="ic" data-ic="arrowLeft"></i></button><h2>Help &amp; FAQ</h2></div>
+        <div class="card set-card faq">
+          <details><summary>How do customers send me orders?</summary><p>Customers pick your shop in the DocuFast app, on docufastindia.com or on WhatsApp, upload their files and pay online or choose pay at counter. Every new order rings this phone and shows under <b>Orders → To print</b>.</p></details>
+          <details><summary>How does printing work?</summary><p>Open <b>Settings → Printing &amp; printer</b>. Choose <b>Print from phone</b> to print from this phone to a Wi-Fi printer, or <b>Print from PC</b> to use the DocuFast PC app. Paid orders then print by themselves.</p></details>
+          <details><summary>My printer is not found</summary><p>Keep the phone and printer on the same Wi-Fi, switch the printer on, then tap <b>Search again</b>. If it still does not show, type the printer's address (shown on its network page, e.g. 192.168.1.25). Most Wi-Fi printers made after 2015 work.</p></details>
+          <details><summary>An order is under "Needs attention"</summary><p>The printer reported a problem (paper, jam, toner or offline). Fix the printer, then press <b>Retry</b> on the order. Nothing is lost.</p></details>
+          <details><summary>A customer is at the counter</summary><p>Type the order code from their phone in <b>Customer at the counter?</b> Pay-at-counter orders print after you collect the money; printed orders are marked as handed over.</p></details>
+          <details><summary>I don't hear new orders</summary><p>Open <b>Settings → Alerts &amp; sounds</b> and allow notifications and background use for DF Shop. Keep the phone's volume up. Alerts ring even when the app is closed.</p></details>
+          <details><summary>When do I get paid for online orders?</summary><p>Every Sunday by UPI. Add your UPI ID in <b>Payouts</b>; each payment and its UPI reference shows there.</p></details>
+          <details><summary>Can I change my prices?</summary><p>Yes. <b>Settings → Prices &amp; pay at counter</b>. New prices apply to new orders straight away.</p></details>
+          <details><summary>I signed in and see "Demo (tester)"</summary><p>Your Google account is not linked to a shop yet, so you are in a demo shop to try the app. It takes no real orders. To join DocuFast as a shop, contact us below.</p></details>
+        </div>
+        <div class="card set-card">
+          <div class="set-h"><i class="ic" data-ic="phone"></i><div><b>Still stuck?</b><small>WhatsApp +91 83749 68022, Mon–Sat 10 am – 9 pm.</small></div></div>
+          <div class="row-wrap"><a class="btn primary" href="https://wa.me/918374968022?text=Hi%2C%20I%20need%20help%20with%20DF%20Shop" target="_blank" rel="noopener">WhatsApp us</a><button class="btn" type="button" data-goto="feedback">Send feedback</button></div>
+        </div>
+      </div>
+
+      <!-- SEND FEEDBACK -->
+      <div class="set-page" data-page="feedback" hidden>
+        <div class="page-head"><button type="button" class="icon-btn set-back" aria-label="Back to settings"><i class="ic" data-ic="arrowLeft"></i></button><h2>Send feedback</h2></div>
+        <div class="card set-card">
+          <div class="set-h"><i class="ic" data-ic="chat"></i><div><b>How is DF Shop working for you?</b><small>Problems, ideas, anything. It goes straight to the DocuFast team.</small></div></div>
+          <div class="fb-stars" id="fbStars" role="radiogroup" aria-label="Rating">
+            <button type="button" data-r="1" aria-label="1 star">★</button><button type="button" data-r="2" aria-label="2 stars">★</button><button type="button" data-r="3" aria-label="3 stars">★</button><button type="button" data-r="4" aria-label="4 stars">★</button><button type="button" data-r="5" aria-label="5 stars">★</button>
+          </div>
+          <textarea id="fbText" class="sin fb-text" rows="5" maxlength="2000" placeholder="Write your feedback…"></textarea>
+          <input id="fbContact" class="sin" maxlength="120" placeholder="Phone or email (optional)">
+          <button class="btn primary" id="fbSend" type="button">Send feedback</button>
+        </div>
+      </div>
+
       <!-- sheets (shown over any page) -->
       <div class="pm-sheet" id="pmSheet" hidden>
         <div class="pm-sheet-in" role="dialog" aria-modal="true" aria-labelledby="pmSheetTitle">
@@ -478,6 +549,18 @@
       </div>
     </section>
   </main>
+</div>
+
+<!-- First-run tour: once after the first sign-in on this phone; again from Settings > App tour -->
+<div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+  <div class="tour-in">
+    <button type="button" class="tour-skip" id="tourSkip">Skip</button>
+    <div class="tour-art" id="tourArt"></div>
+    <h3 id="tourTitle"></h3>
+    <p id="tourBody"></p>
+    <div class="tour-dots" id="tourDots"></div>
+    <button type="button" class="btn primary tour-next" id="tourNext">Next</button>
+  </div>
 </div>
 
 <script src="/dialog.js"></script>

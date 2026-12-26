@@ -280,9 +280,29 @@ public class MainActivity extends Activity {
         web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
     }
 
+    /** Back: a payment window closes first; then the page may handle it through window.dfBack() (close a sheet,
+     *  go to the first tab, or say it is the main screen); then the page history; on the main screen we ask before leaving. */
     private void goBack() {
         if (popup != null) { if (popup.canGoBack()) popup.goBack(); else closePopup(); return; }
-        if (web.canGoBack()) web.goBack(); else finish();
+        if (exitDialog != null && exitDialog.isShowing()) return;
+        // window.dfBack() answers true (it handled Back), "exit" (this is the main screen) or false (not handled).
+        web.evaluateJavascript("(function(){try{var r=window.dfBack&&window.dfBack();return r==='exit'?'exit':!!r}catch(e){return false}})()", handled -> {
+            if ("true".equals(handled)) return;
+            if ("\"exit\"".equals(handled)) { askExit(); return; }
+            if (web.canGoBack()) web.goBack(); else askExit();
+        });
+    }
+    private android.app.AlertDialog exitDialog;
+    private void askExit() {
+        if (isFinishing()) return;
+        exitDialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("Exit " + getString(R.string.app_name) + "?")
+                .setMessage(customer() ? "Your orders keep going. We'll notify you of updates."
+                        : "rider".equals(BuildConfig.FLAVOR) ? "New delivery offers still ring while you're on duty."
+                        : "New orders still ring and print while the app is closed.")
+                .setNegativeButton("Stay", null)
+                .setPositiveButton("Exit", (d, w) -> finish())
+                .show();
     }
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() { goBack(); }   // Android 12 and older

@@ -1,0 +1,7 @@
+<en-GB>
+What's new in DF Shop 1.4
+• Quick app tour for new users (replay any time in Settings)
+• Asks before closing when you press Back on the main screen
+• New Help & FAQ: printer setup, orders, payouts
+• Send feedback straight to the DocuFast team from Settings
+</en-GB>

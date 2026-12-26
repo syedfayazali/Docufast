@@ -53,6 +53,7 @@ async function loadDashboard(viaSession) {
   await refresh();
   loadPlan(); loadSettings(); loadProfile(); loadPrinting();
   if (NATIVE_SHOP) { try { DFNative.setShopAuth(JSON.stringify(authHeaders())); } catch {} }
+  setTimeout(() => window.dfTour && window.dfTour.maybe(), 600);   // first sign-in on this phone: short tour
 
   document.getElementById('loader').style.display = 'none';
   document.body.classList.add('signed-in');
@@ -864,7 +865,7 @@ function clearError() {
 // ---- Settings: a short menu; each row opens its own page ----
 // Opening a page adds "#set-<page>" to the address, so the phone's Back button (and the browser's)
 // returns to the menu instead of leaving the app.
-const SET_PAGES = ['sub', 'profile', 'prices', 'printing', 'alerts', 'account', 'data'];
+const SET_PAGES = ['sub', 'profile', 'prices', 'printing', 'alerts', 'account', 'data', 'help', 'feedback'];
 const setHash = () => { const m = location.hash.match(/^#set-(\w+)$/); return m && SET_PAGES.includes(m[1]) ? m[1] : null; };
 const clearSetHash = () => { if (location.hash.startsWith('#set-')) history.replaceState(null, '', location.pathname + location.search); };
 clearSetHash();   // a reload never lands inside a page before sign-in
@@ -1494,3 +1495,79 @@ if (IN_APP) document.getElementById('signOutBtn').style.display = 'none';
 
 // Signed in earlier with email or Google on this device: open straight away.
 if (!IN_APP && session) loadDashboard('auto');
+
+
+// ---- First-run tour (once per phone, again from Settings > App tour) ----
+(function () {
+  const STEPS = [
+    { ic: 'printer', t: 'Orders arrive here', b: 'Customers send files from the DocuFast app, the website or WhatsApp. Every new order rings and shows under To print.' },
+    { ic: 'zap', t: 'Printing is automatic', b: 'Set up your printer once in Settings → Printing. This phone or the DocuFast PC app then prints paid orders by itself.' },
+    { ic: 'store', t: 'Customer at the counter?', b: 'Type the order code from their phone. Pay-at-counter orders print after you collect the money; printed ones are handed over.' },
+    { ic: 'wallet', t: 'Get paid and grow', b: 'Online payments reach your UPI every Sunday (Payouts). Insights show your busy hours; Reviews come from paying customers.' },
+  ];
+  const KEY = 'df_shop_tour_done';
+  const el = id => document.getElementById(id);
+  const box = el('tour'); if (!box) return;
+  let i = 0;
+  function draw() {
+    const st = STEPS[i];
+    el('tourArt').innerHTML = '<i class="ic" data-ic="' + st.ic + '"></i>';
+    el('tourTitle').textContent = st.t;
+    el('tourBody').textContent = st.b;
+    el('tourDots').innerHTML = STEPS.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('');
+    el('tourNext').textContent = i === STEPS.length - 1 ? 'Get started' : 'Next';
+    el('tourSkip').style.visibility = i === STEPS.length - 1 ? 'hidden' : 'visible';
+    window.dfIcons && window.dfIcons(box);
+  }
+  function open() { i = 0; draw(); box.hidden = false; document.body.classList.add('tour-on'); el('tourNext').focus(); }
+  function close() { box.hidden = true; document.body.classList.remove('tour-on'); ls.set(KEY, '1'); }
+  el('tourNext').addEventListener('click', () => { if (i < STEPS.length - 1) { i++; draw(); } else close(); });
+  el('tourSkip').addEventListener('click', close);
+  // swipe left / right on a phone
+  let x0 = null;
+  box.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', e => {
+    if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (dx < -50 && i < STEPS.length - 1) { i++; draw(); } else if (dx > 50 && i > 0) { i--; draw(); }
+  });
+  el('tourAgain') && el('tourAgain').addEventListener('click', open);
+  window.dfTour = { open, close, isOpen: () => !box.hidden, maybe: () => { if (!ls.get(KEY) && document.body.classList.contains('signed-in')) open(); } };
+})();
+
+// ---- Help page: buttons that open another settings page ----
+document.querySelectorAll('#viewSettings [data-goto]').forEach(b => b.addEventListener('click', () => openSetPage(b.dataset.goto)));
+
+// ---- Send feedback (goes to the DocuFast team; the owner reads it on the owner page) ----
+(function () {
+  let rating = 0;
+  const stars = document.querySelectorAll('#fbStars button');
+  const paint = () => stars.forEach(b => b.classList.toggle('on', +b.dataset.r <= rating));
+  stars.forEach(b => b.addEventListener('click', () => { rating = +b.dataset.r; paint(); }));
+  const send = $s('fbSend'); if (!send) return;
+  send.addEventListener('click', async () => {
+    const message = $s('fbText').value.trim();
+    if (message.length < 3) { saveNote(send, 'Please write a few words first.', false); $s('fbText').focus(); return; }
+    const v = (navigator.userAgent.match(/DocuFastApp\/([\d.]+)/) || [])[1], appVersion = v ? 'android ' + v : (IN_APP ? 'pc app' : 'web');
+    const r = await withSave(send, async () => {
+      const res = await fetch('/api/feedback', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, rating: rating || null, contact: $s('fbContact').value.trim() || null, appVersion }) });
+      const d = await res.json().catch(() => ({}));
+      return { ok: res.ok, text: res.ok ? 'Thank you! Your feedback reached the DocuFast team.' : (d.error || 'Could not send. Please try again.') };
+    });
+    if (r.ok) { $s('fbText').value = ''; rating = 0; paint(); send.textContent = 'Send feedback'; }
+  });
+})();
+
+// ---- Phone Back button inside DF Shop (the app asks window.dfBack first) ----
+// true = handled here, 'exit' = this is the main screen (the app asks "Exit DF Shop?"), false = let the page go back.
+window.dfBack = function () {
+  if (window.dfTour && window.dfTour.isOpen()) { window.dfTour.close(); return true; }
+  const sheet = [...document.querySelectorAll('.pm-sheet')].find(x => !x.hidden);
+  if (sheet) { const c = sheet.querySelector('#pmCancel, #fpClose, #subNudgeLater, .pm-sheet-btns .btn:not(.primary)'); if (c) c.click(); else sheet.hidden = true; return true; }
+  if (!document.body.classList.contains('signed-in')) return 'exit';
+  if (setHash() || dayHash()) return false;            // a settings page or day list: the page history goes back to the menu / board
+  const tab = document.querySelector('#viewTabs button.on');
+  if (tab && tab.dataset.view !== 'orders') { document.querySelector('#viewTabs [data-view=orders]').click(); return true; }
+  if (!$s('dayPage').hidden) { showDayPage(null); return true; }
+  return 'exit';
+};

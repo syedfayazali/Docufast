@@ -171,6 +171,24 @@
 .me-info svg{width:18px;height:18px;flex:0 0 auto}
 @media (prefers-reduced-motion:reduce){.idc-in{transition:none}}
 @media(min-width:900px){.me-hero{margin:0;border-radius:22px}}
+/* feedback + first-run tour */
+.fb-stars{display:flex;gap:6px;margin:2px 0 10px}
+.fb-stars button{width:44px;height:44px;border-radius:12px;border:1px solid #D6DBE4;background:#fff;font-size:24px;line-height:1;color:#C9D1DE;cursor:pointer}
+.fb-stars button.on{color:#F2A900;border-color:#F2C24A;background:#FFF8E6}
+#fbText{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px 12px;border:1px solid #D6DBE4;border-radius:12px;font:inherit;font-size:15px;resize:vertical;min-height:96px}
+.tour{position:fixed;inset:0;z-index:90;background:rgba(11,27,63,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+.tour[hidden]{display:none}
+.tour-in{position:relative;background:#fff;border-radius:22px;max-width:380px;width:100%;padding:34px 24px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25);animation:tourIn .25s ease}
+@keyframes tourIn{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+.tour-skip{position:absolute;top:12px;right:14px;background:none;border:0;color:#5A6478;font-weight:600;font-size:14px;padding:6px;cursor:pointer}
+.tour-art{width:84px;height:84px;margin:4px auto 16px;border-radius:24px;background:linear-gradient(135deg,#0B2559,#1E4FA8);display:flex;align-items:center;justify-content:center;color:#FFC24D}
+.tour-art svg{width:42px;height:42px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tour h3{margin:0 0 8px;font-size:20px;color:#0B1B3F}
+.tour p{margin:0 auto;font-size:14.5px;line-height:1.55;color:#5A6478;min-height:68px}
+.tour-dots{display:flex;gap:6px;justify-content:center;margin:18px 0}
+.tour-dots i{width:8px;height:8px;border-radius:99px;background:#D6DBE4;transition:width .2s}
+.tour-dots i.on{width:22px;background:#0B2559}
+.tour-next{width:100%;height:50px;font-size:16px}
 </style>
 </head>
 <body class="sp">
@@ -401,6 +419,13 @@
           <p class="hint" style="margin:0 0 12px;">The office calls this person only if something happens to you on a delivery.</p>
           <button class="btn primary block" type="button" id="saveEm">Save contact</button><div class="msg me-msg" id="mEm"></div>
         </div>
+        <button type="button" class="me-row" data-open="feedback"><span class="me-ic ic-b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span><span class="me-tx"><b>Send feedback</b><span>Tell us what to fix or add</span></span><svg class="me-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="me-pn" id="p-feedback" hidden>
+          <div class="fb-stars" id="fbStars" role="radiogroup" aria-label="Rating"><button type="button" data-r="1" aria-label="1 star">★</button><button type="button" data-r="2" aria-label="2 stars">★</button><button type="button" data-r="3" aria-label="3 stars">★</button><button type="button" data-r="4" aria-label="4 stars">★</button><button type="button" data-r="5" aria-label="5 stars">★</button></div>
+          <label class="fld">Your feedback<textarea id="fbText" rows="4" maxlength="2000" placeholder="Problems, ideas, anything…"></textarea></label>
+          <button class="btn primary block" type="button" id="fbSend">Send feedback</button><div class="msg me-msg" id="mFb"></div>
+        </div>
+        <button type="button" class="me-row" id="tourAgain"><span class="me-ic ic-n"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span><span class="me-tx"><b>App tour</b><span>See the quick introduction again</span></span><svg class="me-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <a class="me-row" href="/privacy.html" target="_blank" rel="noopener"><span class="me-ic ic-n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span><span class="me-tx"><b>Privacy</b><span>Your licence photos stay with the office only</span></span><svg class="me-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       </div>
 
@@ -408,6 +433,18 @@
       <button class="btn block" id="outBtn" type="button" style="background:#FEECEB;color:#B42318;border-color:#FEECEB;height:50px;">Sign out</button>
     </section>
   </main>
+</div>
+
+<!-- First-run tour: once after the first sign-in on this phone; again from Profile > App tour -->
+<div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+  <div class="tour-in">
+    <button type="button" class="tour-skip" id="tourSkip">Skip</button>
+    <div class="tour-art" id="tourArt"></div>
+    <h3 id="tourTitle"></h3>
+    <p id="tourBody"></p>
+    <div class="tour-dots" id="tourDots"></div>
+    <button type="button" class="btn primary tour-next" id="tourNext">Next</button>
+  </div>
 </div>
 
 <div class="overlay" id="doneOverlay">
@@ -550,7 +587,7 @@ async function load() {
   }
   if (dutyBusy || ep !== dutyEpoch) return;          // duty changed while this was on its way: it may be old
   shownSeq = seq; showNet('');
-  $('bootView').style.display = 'none'; $('loginView').style.display = 'none'; $('app').style.display = 'block';
+  $('bootView').style.display = 'none'; $('loginView').style.display = 'none'; $('app').style.display = 'block'; setTimeout(() => window.dfTour && window.dfTour.maybe(), 700);
   const ids = r.data.offers.map(o => o.id);
   if (seenOffers) {
     const fresh = ids.filter(id => !seenOffers.has(id));
@@ -759,7 +796,7 @@ function paintMe(me) {
 }
 function showPanel(name) {
   openP = openP === name ? null : name;
-  ['licence', 'vehicle', 'payout', 'emergency', 'sound'].forEach(p => { const el = $('p-' + p); if (el) { el.hidden = p !== openP; if (p !== openP) delete el.dataset.dirty; } });
+  ['licence', 'vehicle', 'payout', 'emergency', 'sound', 'feedback'].forEach(p => { const el = $('p-' + p); if (el) { el.hidden = p !== openP; if (p !== openP) delete el.dataset.dirty; } });
   document.querySelectorAll('.me-act').forEach(a => { const base = a.dataset.act === 'vehicle' ? 'Edit' : 'Change'; a.textContent = a.dataset.act === openP ? 'Close' : base; });
   if (openP) setTimeout(() => $('p-' + openP).scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
 }
@@ -863,6 +900,71 @@ $('bootRetry').onclick = () => { $('bootRetry').style.display = 'none'; $('bootT
 load();
 setInterval(() => { if (document.visibilityState === 'visible' && !dutyBusy && !$('doneOverlay').classList.contains('show')) load(); }, 8000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (locProblem === 'denied') { locProblem = ''; lastTracking = null; } load(); } });
+
+// ---- First-run tour (once per phone, again from Profile > App tour) ----
+(function () {
+  const SV = p => '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>';
+  const STEPS = [
+    { art: SV('<rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="3"/>'), t: 'Go on duty', b: 'Tap Off duty at the top when you are ready to work. While on duty you get delivery requests near you.' },
+    { art: SV('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'), t: 'Accept a delivery', b: 'A request rings with the shop, the drop place and your pay. Accept it before the timer runs out.' },
+    { art: SV('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'), t: 'Pick up and deliver', b: 'Collect the prints at the shop, then take them to the customer. Ask for their 4-digit code to finish the delivery.' },
+    { art: SV('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>'), t: 'Get paid every Sunday', b: 'Earnings shows what you made. Add your UPI ID in Profile and your pay is sent every Sunday.' },
+  ];
+  const KEY = 'df_rider_tour_done';
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: k => { try { localStorage.setItem(k, '1'); } catch {} } };
+  const box = $('tour'); let i = 0;
+  function draw() {
+    const st = STEPS[i];
+    $('tourArt').innerHTML = st.art; $('tourTitle').textContent = st.t; $('tourBody').textContent = st.b;
+    $('tourDots').innerHTML = STEPS.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('');
+    $('tourNext').textContent = i === STEPS.length - 1 ? 'Start riding' : 'Next';
+    $('tourSkip').style.visibility = i === STEPS.length - 1 ? 'hidden' : 'visible';
+  }
+  function open() { i = 0; draw(); box.hidden = false; }
+  function close() { box.hidden = true; ls.set(KEY); }
+  $('tourNext').onclick = () => { if (i < STEPS.length - 1) { i++; draw(); } else close(); };
+  $('tourSkip').onclick = close;
+  let x0 = null;
+  box.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (dx < -50 && i < STEPS.length - 1) { i++; draw(); } else if (dx > 50 && i > 0) { i--; draw(); } });
+  $('tourAgain').onclick = open;
+  window.dfTour = { open, close, isOpen: () => !box.hidden, maybe: () => { if (!ls.get(KEY) && $('app').style.display === 'block') open(); } };
+})();
+
+// ---- Send feedback (goes to the DocuFast team) ----
+(function () {
+  let rating = 0;
+  const stars = document.querySelectorAll('#fbStars button');
+  const paintStars = () => stars.forEach(b => b.classList.toggle('on', +b.dataset.r <= rating));
+  stars.forEach(b => b.addEventListener('click', () => { rating = +b.dataset.r; paintStars(); }));
+  $('fbSend').onclick = async () => {
+    const message = $('fbText').value.trim(), m = $('mFb');
+    const say = (t, ok) => { m.style.color = ok ? '#11703A' : '#B42318'; m.textContent = t; };
+    if (message.length < 3) { say('Please write a few words first.', false); return; }
+    $('fbSend').disabled = true; $('fbSend').textContent = 'Sending…';
+    try {
+      const v = (navigator.userAgent.match(/DocuFastApp\/([\d.]+)/) || [])[1];
+      const r = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, rating: rating || null, appVersion: v ? 'android ' + v : 'web' }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) { say('✓ Thank you! Your feedback reached the DocuFast team.', true); $('fbText').value = ''; rating = 0; paintStars(); delete $('p-feedback').dataset.dirty; }
+      else say(d.error || 'Could not send. Please try again.', false);
+    } catch { say('No internet. Check the connection and try again.', false); }
+    $('fbSend').disabled = false; $('fbSend').textContent = 'Send feedback';
+  };
+})();
+
+// ---- Phone Back button inside DF Rider (the app asks window.dfBack first) ----
+// true = handled here, 'exit' = main screen (the app asks "Exit DF Rider?"), false = let the page go back.
+window.dfBack = function () {
+  if (window.dfTour && window.dfTour.isOpen()) { window.dfTour.close(); return true; }
+  if ($('doneOverlay').classList.contains('show')) { $('doneOverlay').classList.remove('show'); return true; }
+  if ($('app').style.display !== 'block') return 'exit';
+  if (openP) { showPanel(openP); return true; }
+  const tab = document.querySelector('#tabs button.on');
+  if (tab && tab.dataset.v !== 'today') { document.querySelector('#tabs [data-v=today]').click(); return true; }
+  return 'exit';
+};
 </script>
 </body>
 </html>

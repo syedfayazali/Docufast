@@ -245,6 +245,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/feedback": {
+  "GET": 405,
+  "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/files/ZZZZZZ": {
   "GET": 403,
   "POST": 405,
@@ -352,6 +358,12 @@
   "POST": 401,
   "PATCH": 401,
   "DELETE": 401
+ },
+ "/api/owner/feedback": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 401,
+  "DELETE": 405
  },
  "/api/owner/free-accounts": {
   "GET": 401,

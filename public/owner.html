@@ -25,6 +25,7 @@ select.is-busy{opacity:.55}
 .po-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.po-pay{background:var(--navy-deep);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
 .po-hist{margin-top:14px;background:#fff;border:1px solid var(--rule);border-radius:12px;padding:10px 16px}.po-hist summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--navy-deep)}.po-hist table{width:100%;font-size:12.5px;border-collapse:collapse;margin-top:8px}.po-hist td{padding:6px 4px;border-top:1px solid var(--rule)}
 </style>
+<style>.fb-filter{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.fb-filter button{border:1px solid #E6E8EE;background:#fff;border-radius:99px;padding:7px 14px;font-size:13px;font-weight:600;color:#5B6478;cursor:pointer}.fb-filter button.on{background:#0B2559;border-color:#0B2559;color:#fff}.fb-new{box-shadow:inset 3px 0 0 #1F7A4D}.fb-rate{color:#F2A900;font-size:15px;letter-spacing:1px;margin:4px 0}.fb-rate i{color:#D6DBE4;font-style:normal}.fb-msg{white-space:pre-wrap;font-size:14px;line-height:1.5;color:#1D2433;margin:6px 0 8px}.fb-meta{font-size:12px;color:#8A93AD}</style>
 </head>
 <body>
 
@@ -73,6 +74,7 @@ select.is-busy{opacity:.55}
       <button data-pane="leads"><i class="ic" data-ic="handshake"></i> Leads <b id="leadBadge" class="lead-badge" style="display:none;"></b></button>
       <button data-pane="services"><i class="ic" data-ic="tag"></i> Services &amp; offers</button>
       <button data-pane="notify"><i class="ic" data-ic="bell"></i> Notifications</button>
+      <button data-pane="feedback"><i class="ic" data-ic="list"></i> App feedback <b id="fbBadge" class="lead-badge" style="display:none;"></b></button>
     </nav>
     <main class="main" id="mainPane">
 
@@ -185,6 +187,14 @@ select.is-busy{opacity:.55}
       <div id="couponList" class="grid-cards"></div>
     </section>
 
+
+    <section class="pane" data-pane="feedback">
+      <div class="ph"><div><h1>App feedback</h1><p>Sent from DF Shop, DF Rider and the DocuFast app (Settings → Send feedback) and from the WhatsApp bot. New ones are marked read when you open this page.</p></div></div>
+      <div class="fb-filter" id="fbFilter">
+        <button class="on" data-src="">All</button><button data-src="shop">DF Shop</button><button data-src="rider">DF Rider</button><button data-src="customer">DocuFast app</button><button data-src="whatsapp">WhatsApp</button>
+      </div>
+      <div id="fbList" class="grid-cards"></div>
+    </section>
 
     <section class="pane" data-pane="notify">
       <div class="ph"><div><h1>Notifications</h1><p>Offer and news notifications to customers with the DocuFast app, like Zomato's. They arrive under "Offers &amp; news", which customers can mute without losing order updates.</p></div></div>
@@ -541,6 +551,7 @@ async function loadDashboard(opts) {
     dashSig = sig;
     if (!silent || !dashLoaded) { loadServices(); loadCoupons(); loadAccounts(); loadPartners(); loadSubs(); loadRefs(); loadFree(); }
     loadLeads();
+    if (!document.querySelector('.pane.on[data-pane=feedback]')) loadFeedback(false);
     loadReport();
     renderKPIs(stats);
     renderShops(stats.shops, stats.printers);
@@ -687,6 +698,44 @@ async function loadLeads() {
     });
   } catch { /* leads are optional */ }
 }
+
+// ---- App feedback (DF Shop, DF Rider, DocuFast app, WhatsApp bot) ----
+const FB_SRC = { shop: 'DF Shop', rider: 'DF Rider', customer: 'DocuFast app', whatsapp: 'WhatsApp' };
+let fbAll = [], fbSrc = '';
+async function loadFeedback(markRead) {
+  try {
+    const res = await fetch('/api/owner/feedback', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    fbAll = (await res.json()).feedback || [];
+    const fresh = fbAll.filter(f => !f.seen);
+    const badge = document.getElementById('fbBadge'); badge.textContent = fresh.length; badge.style.display = fresh.length ? 'inline-flex' : 'none';
+    drawFeedback();
+    if (markRead && fresh.length) {
+      await fetch('/api/owner/feedback', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seen: fresh.map(f => f.id) }) });
+      badge.style.display = 'none';
+    }
+  } catch { /* optional */ }
+}
+function drawFeedback() {
+  const grid = document.getElementById('fbList'); grid.innerHTML = '';
+  const list = fbAll.filter(f => !fbSrc || f.source === fbSrc);
+  if (!list.length) { grid.innerHTML = '<div class="empty">No feedback yet.</div>'; return; }
+  list.forEach(f => {
+    const card = document.createElement('div'); card.className = 'pilot' + (f.seen ? '' : ' fb-new');
+    const who = f.source === 'shop' ? (f.shop_name || f.name || 'Shop') : (f.name || (f.source === 'rider' ? 'Rider' : 'Customer'));
+    card.innerHTML = '<h5><span>' + escHtml(who) + '</span><span class="' + (f.seen ? 'no' : 'go') + '">' + escHtml(FB_SRC[f.source] || f.source) + (f.seen ? '' : ' · NEW') + '</span></h5>'
+      + (f.rating ? '<div class="fb-rate">' + '★'.repeat(f.rating) + '<i>' + '★'.repeat(5 - f.rating) + '</i></div>' : '')
+      + '<p class="fb-msg"></p>'
+      + '<div class="fb-meta">' + new Date(f.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+      + (f.app_version ? ' · ' + escHtml(f.app_version) : '') + (f.contact ? ' · ' + escHtml(f.contact) : '') + '</div>';
+    card.querySelector('.fb-msg').textContent = f.message;
+    grid.appendChild(card);
+  });
+}
+document.getElementById('fbFilter').addEventListener('click', e => {
+  const b = e.target.closest('button[data-src]'); if (!b) return;
+  fbSrc = b.dataset.src; document.querySelectorAll('#fbFilter button').forEach(x => x.classList.toggle('on', x === b)); drawFeedback();
+});
 
 async function loadCoupons() {
   try {
@@ -1477,6 +1526,7 @@ async function cancelNotification(id) {
 // Section tabs: the page itself never scrolls; each section scrolls inside its own panel.
 function showPane(name) {
   if (name === 'notify') loadNotify();
+  if (name === 'feedback') loadFeedback(true);
   document.querySelectorAll('#sideNav button').forEach(b => b.classList.toggle('on', b.dataset.pane === name));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === name));
   const m = document.getElementById('mainPane'); if (m) m.scrollTop = 0;

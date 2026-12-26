@@ -25,8 +25,8 @@ android {
         customer {
             dimension "app"
             applicationId "in.docufast.help"         // the DocuFast app on Play; can never change
-            versionCode 7                            // the old Chrome-based app was 1-4
-            versionName "2.2"
+            versionCode 8                            // 2.3: asks before closing on Back, feedback in the app
+            versionName "2.3"
             buildConfigField "String", "WEB", "\"${CUSTOMER_SITE}\""
             buildConfigField "String", "START_URL", "\"${CUSTOMER_SITE}/home\""
             buildConfigField "String", "AUTH_SCHEME", '"dfhelp"'
@@ -36,8 +36,8 @@ android {
         rider {
             dimension "app"
             applicationId "in.docufast.rider"        // can never change after publishing
-            versionCode 4                            // 1.3: alert check (notifications, battery) for orders with the app closed
-            versionName "1.3"
+            versionCode 5                            // 1.4: asks before closing on Back, feedback and help in the app
+            versionName "1.4"
             buildConfigField "String", "START_URL", "\"${SITE}/rider\""
             buildConfigField "String", "AUTH_SCHEME", '"dfrider"'
             manifestPlaceholders = [authScheme: "dfrider"]
@@ -46,8 +46,8 @@ android {
         shop {
             dimension "app"
             applicationId "in.docufast.partner"      // can never change after publishing
-            versionCode 4                            // 1.3: own sounds for pay-at-counter and needs-attention alerts
-            versionName "1.3"
+            versionCode 5                            // 1.4: first-run tour, asks before closing on Back, feedback and help
+            versionName "1.4"
             buildConfigField "String", "START_URL", "\"${SITE}/admin\""
             buildConfigField "String", "AUTH_SCHEME", '"dfshop"'
             manifestPlaceholders = [authScheme: "dfshop"]
