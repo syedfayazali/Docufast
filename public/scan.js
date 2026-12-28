@@ -39,6 +39,8 @@ const ICON = {
   print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></svg>',
 };
 
+// Inside the DocuFast app the browser's own confirm box doesn't show (it answers "no" at once): use DocuFast's dialog.
+const ask = (m, o) => (window.dfConfirm ? window.dfConfirm(m, o) : Promise.resolve(window.confirm(m)));
 async function call(method, path, body) {
   const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json', 'X-Scan-Token': st?.token || '', ...(st?.ref || myRef() ? { 'X-Scan-Ref': st?.ref || myRef() } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
@@ -216,7 +218,7 @@ function err(t) { const e = $('scErr'); if (e) e.textContent = t || ''; }
 
 async function act(a, btn) {
   if (a === 'pages') { view = 'pages'; render(); }
-  else if (a === 'cancel' || a === 'new') { if (a === 'cancel' && !confirm('Cancel this scan?')) return; close(); }
+  else if (a === 'cancel' || a === 'new') { if (a === 'cancel' && !(await ask('Cancel this scan?', { ok: 'Cancel scan', cancel: 'Keep it', danger: true }))) return; close(); }
   else if (a === 'done') {
     if (scan.status === 'done') { backToPages = false; view = 'send'; render(); return; }
     btn.disabled = true; btn.textContent = 'Please wait…';
@@ -229,7 +231,7 @@ async function act(a, btn) {
   else if (a === 'savedoc') { send.myDocs = true; saveToDocs(); }
 }
 async function delPage(id) {
-  if (!confirm('Delete this page? You can ask the shop to scan it again.')) return;
+  if (!(await ask('Delete this page?\nYou can ask the shop to scan it again.', { ok: 'Delete', danger: true }))) return;
   try { scan = await call('DELETE', `/api/scans/${st.code}/pages/${id}`); for (const p of scan.pages) { if (srcs[p.id]) p.src = srcs[p.id]; } lastSig = ''; render(); } catch (e) { alert(e.message); }
 }
 function big(src) {

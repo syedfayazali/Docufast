@@ -10,6 +10,9 @@
   const rs = (p) => '₹' + (p / 100).toFixed(p % 100 ? 2 : 0);
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const H = () => (typeof authHeaders === 'function' ? authHeaders() : {});
+  // The DF Shop app and the PC app don't show the browser's own confirm box (it answers "no" at once),
+  // so ask with DocuFast's own dialog (dialog.js), like the rest of the shop page.
+  const ask = (m, o) => (window.dfConfirm ? window.dfConfirm(m, o) : Promise.resolve(window.confirm(m)));
   const icons = (el) => { if (window.dfIcons) window.dfIcons(el); };
 
   // ---------------------------------------------------------------- scanner bridge
@@ -99,7 +102,7 @@
     host.querySelectorAll('[data-cash]').forEach((b) => b.onclick = () => gotCash(b.dataset.cash, b));
   }
   async function gotCash(code, btn) {
-    if (!confirm(`Did the customer pay at the counter for scan ${code}?`)) return;
+    if (!(await ask(`Did the customer pay at the counter for scan ${code}?`, { ok: 'Yes, got cash' }))) return;
     btn.disabled = true; const t = btn.textContent; btn.textContent = 'Sending the file…';
     try {
       const r = await fetch(`/api/admin/scans/${code}`, { method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'cash' }) });
@@ -195,10 +198,10 @@
     if (!cur || scanning) return;
     if (!['waiting', 'scanning'].includes(cur.status)) return closeScan();
     if (!cur.count) {
-      if (confirm('No pages scanned yet. Close this screen? The customer keeps waiting, and you can open it again from the board.')) closeScan();
+      if (await ask('No pages scanned yet.\nClose this screen? The customer keeps waiting, and you can open it again from the board.', { ok: 'Close' })) closeScan();
       return;
     }
-    if (!confirm(`Finish scanning? ${plural(cur.count, 'page')} go to the customer to choose PDF or photos and pay.`)) return;
+    if (!(await ask(`Finish scanning?\n${plural(cur.count, 'page')} go to the customer to choose PDF or photos and pay.`, { ok: 'Finish' }))) return;
     const b = $('spFinish'); if (b) { b.disabled = true; b.textContent = 'Finishing…'; }
     try {
       const r = await fetch(`/api/admin/scans/${cur.code}`, { method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'finish' }) });
@@ -230,7 +233,7 @@
     } catch (e) { clearTimeout(phaseTimer); scanning = false; busy(false); paint(); msg(e.message, true); }
   }
   async function delPage(id) {
-    if (!confirm('Delete this page? The customer stops seeing it.')) return;
+    if (!(await ask('Delete this page?\nThe customer stops seeing it.', { ok: 'Delete', danger: true }))) return;
     try {
       const r = await fetch(`/api/admin/scans/${cur.code}/pages/${id}`, { method: 'DELETE', headers: H() });
       const d = await r.json().catch(() => ({}));
