@@ -2,4 +2,6 @@
 <paths>
     <!-- photos taken with the camera for printing; kept in the app's own cache only -->
     <cache-path name="camera" path="camera/" />
+    <!-- My Documents the customer chose to share (deleted on the next share) -->
+    <cache-path name="share" path="share/" />
 </paths>

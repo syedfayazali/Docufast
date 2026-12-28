@@ -34,6 +34,8 @@ final class Bridge {
     @JavascriptInterface public String sharedFiles() { return customer() ? SharedFiles.list() : "[]"; }
     /** The page has the shared files (or the customer cancelled). */
     @JavascriptInterface public void clearShared() { if (customer()) SharedFiles.clear(); }
+    /** My Documents -> the phone's share sheet. json = [{url, name, mime}], short-lived links from our storage. */
+    @JavascriptInterface public void shareFiles(String json) { if (customer()) ShareFiles.share(a, json); }
     /** A payment finished: close any payment window (bank / UPI hand-over) still covering the page. */
     @JavascriptInterface public void closePayWindow() { a.closePayWindow(); }
 
