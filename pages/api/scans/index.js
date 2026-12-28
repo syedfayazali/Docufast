@@ -10,6 +10,6 @@ async function start(req) {
   const b = req.body || {};
   const shop = await getShopBySlug(String(b.shop || '').slice(0, 80));
   if (!shop) throw fail(404, 'Shop not found.');
-  return startScan(shop, { consent: !!b.consent });
+  return startScan(shop, { consent: !!b.consent, appRef: b.appRef });
 }
 export default api({ POST: start });

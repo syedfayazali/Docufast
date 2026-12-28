@@ -86,8 +86,8 @@
         <button class="btn primary" type="button" data-cash="${esc(s.code)}">Got cash · ${rs(s.amount)}</button></div>`;
       const fresh = s.status === 'waiting';
       return `<div class="scr-card"><div class="scr-top"><b class="scr-code">${esc(s.code)}</b>${fresh ? '<span class="scr-new">NEW</span>' : ''}<span class="scr-tag">SCAN REQUEST · CUSTOMER AT COUNTER</span></div>
-        <b class="scr-h">${fresh ? 'Scan papers for the customer' : plural(s.pages, 'page') + ' scanned' + (s.status === 'done' ? ' · customer finished' : '')}</b>
-        <p>${rs(s.price)} per page · they choose PDF or photos</p>
+        <b class="scr-h">${fresh ? 'Scan papers for the customer' : plural(s.pages, 'page') + ' scanned' + (s.status === 'done' ? ' · finished' : '')}</b>
+        <p>${s.status === 'done' ? 'The customer is choosing PDF or photos and paying.' : rs(s.price) + ' per page · they choose PDF or photos'}</p>
         <button class="btn primary" type="button" data-open="${esc(s.code)}"><i class="ic" data-ic="scan"></i> ${fresh ? 'Start scanning' : 'Open'}</button></div>`;
     }).join('');
     icons(host);
@@ -150,7 +150,7 @@
     const sName = found && found.ok ? (found.name || 'Scanner') + ' ready' : found ? (found.error || 'No scanner found') : 'Looking for a scanner…';
     const head = cur.status === 'counter' ? `<div class="sp-note pay">The customer chose <b>pay at the counter</b>: collect ${rs(cur.amount)} and tap Got cash.<br><button class="btn primary" type="button" id="spCash">Got cash · ${rs(cur.amount)}</button></div>`
       : cur.paid ? '<div class="sp-note ok">Paid. The customer has the file. Pages disappear from this screen now.</div>'
-      : cur.status === 'done' ? '<div class="sp-note">The customer tapped <b>All pages done</b>. To add pages, they start a new scan.</div>' : '';
+      : cur.status === 'done' ? `<div class="sp-note">${cur.doneBy === 'shop' ? 'Scanning finished.' : 'The customer tapped <b>All pages done</b>.'} The customer now chooses PDF or photos and pays. For more pages, they start a new scan.</div>` : '';
     $('spBody').innerHTML = `${head}
     ${open ? `<div class="card sp-card"><div class="sp-lbl">SCAN WITH</div>
       <div class="sp-src">
@@ -162,19 +162,36 @@
     <div class="sp-head"><b>Sent to customer</b><span>${plural(cur.count, 'page')}</span></div>
     <div class="sp-grid">${cur.pages.map((p) => `<div class="sp-page"><img src="${esc(p.src)}" alt="Page ${p.n}" loading="lazy"><i>${p.n}</i>${open ? `<button type="button" data-del="${esc(p.id)}" aria-label="Delete page ${p.n}"><i class="ic" data-ic="trash"></i></button>` : ''}</div>`).join('')}
       ${scanning ? `<div class="sp-page sp-next"><i class="ic" data-ic="scan"></i><b>Scanning<br>page ${cur.count + 1}…</b></div>` : ''}</div>
-    <p class="hint">${open ? (src === 'scanner' ? 'Put the next page on the glass and tap Scan.' : 'Hold the phone over the page, fill the screen with it, and take the photo.') + ' The customer can delete a page and ask again. Pages disappear from this screen when the customer finishes.' : ''}</p>
+    <p class="hint">${open ? (src === 'scanner' ? 'Put the next page on the glass and tap Scan.' : 'Hold the phone over the page, fill the screen with it, and take the photo.') + ' The customer can delete a page and ask again. When all pages are in, tap Finish.' : ''}</p>
     <p class="cb-msg" id="spMsg"></p>
-    <div class="sp-bar"><button class="btn" type="button" id="spFinish">Finish</button>${open ? `<button class="btn primary" type="button" id="spScan" ${scanning ? 'disabled' : ''}><i class="ic" data-ic="${src === 'scanner' ? 'scan' : 'camera'}"></i> ${scanning ? 'Scanning…' : (src === 'scanner' ? 'Scan page ' : 'Photo of page ') + (cur.count + 1)}</button>` : ''}</div>
+    <div class="sp-bar"><button class="btn" type="button" id="spFinish" ${scanning ? 'disabled' : ''}>${open ? 'Finish' : 'Close'}</button>${open ? `<button class="btn primary" type="button" id="spScan" ${scanning ? 'disabled' : ''}><i class="ic" data-ic="${src === 'scanner' ? 'scan' : 'camera'}"></i> ${scanning ? 'Scanning…' : (src === 'scanner' ? 'Scan page ' : 'Photo of page ') + (cur.count + 1)}</button>` : ''}</div>
     <input type="file" id="spCam" accept="image/*" capture="environment" hidden>`;
     icons($('spBody'));
     const body = $('spBody');
     body.querySelectorAll('[data-src]').forEach((b) => b.onclick = () => { src = b.dataset.src; try { localStorage.setItem('df_scan_src', src); } catch { /* */ } if (src === 'scanner' && !(found && found.ok)) scanner.find().then((f) => { found = f; paint(); }); paint(); });
     body.querySelectorAll('[data-col]').forEach((b) => b.onclick = () => { colour = b.dataset.col === '1'; paint(); });
     body.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => delPage(b.dataset.del));
-    $('spFinish').onclick = closeScan;
+    $('spFinish').onclick = finishScan;
     if ($('spCash')) $('spCash').onclick = (e) => gotCash(cur.code, e.currentTarget);
     if ($('spScan')) $('spScan').onclick = () => (src === 'scanner' ? scanPage() : $('spCam').click());
     $('spCam').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; await sendPage(() => cleanPhoto(f, !colour)); };
+  }
+  // Finish: all pages are in. The customer's phone moves on to "PDF or photos" and paying.
+  async function finishScan() {
+    if (!cur || scanning) return;
+    if (!['waiting', 'scanning'].includes(cur.status)) return closeScan();
+    if (!cur.count) {
+      if (confirm('No pages scanned yet. Close this screen? The customer keeps waiting, and you can open it again from the board.')) closeScan();
+      return;
+    }
+    if (!confirm(`Finish scanning? ${plural(cur.count, 'page')} go to the customer to choose PDF or photos and pay.`)) return;
+    const b = $('spFinish'); if (b) { b.disabled = true; b.textContent = 'Finishing…'; }
+    try {
+      const r = await fetch(`/api/admin/scans/${cur.code}`, { method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'finish' }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not finish. Please try again.');
+      closeScan();
+    } catch (e) { if (b) { b.disabled = false; b.textContent = 'Finish'; } msg(e.message, true); }
   }
   const msg = (t, bad) => { const m = $('spMsg'); if (m) { m.style.color = bad ? '#B3261E' : '#2E6B4F'; m.textContent = t || ''; } };
 

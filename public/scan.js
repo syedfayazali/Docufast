@@ -15,7 +15,7 @@ const inApp = () => !!window.dfInApp;
 let st = null;          // { code, token }
 let scan = null;        // last view from the server
 let view = 'code';      // code | pages | send | counter | done
-let timer = null, cfg = null, busy = false, lastSig = '';
+let timer = null, cfg = null, busy = false, lastSig = '', backToPages = false;
 const srcs = {};
 const send = { format: 'pdf', fileName: '', email: '', useEmail: false, whatsapp: false, myDocs: true, download: true };
 
@@ -66,7 +66,8 @@ async function begin() {
   }
   busy = true; const b = $('scanStart'); const t0 = b.textContent; b.textContent = 'Starting…'; b.disabled = true;
   try {
-    const r = await fetch('/api/scans', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shop, consent: true }) });
+    let appRef = ''; try { appRef = sessionStorage.getItem('df_app_ref') || ''; } catch { /* private mode */ }
+    const r = await fetch('/api/scans', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shop, consent: true, ...(appRef ? { appRef } : {}) }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Could not start the scan.');
     st = { code: d.code, token: d.token }; save();
@@ -87,7 +88,9 @@ async function refresh() {
   const before = view;
   if (scan.paid) { view = 'done'; stopPoll(); }
   else if (scan.status === 'counter') view = 'counter';
-  else if (scan.status === 'done') { if (view !== 'send' && view !== 'pages') view = 'send'; stopPoll(); }
+  // Finished (the shop tapped Finish, or this phone tapped All pages done): on to "how do you want it",
+  // unless the customer went back to look at the pages themselves.
+  else if (scan.status === 'done') { if (view !== 'send' && !(view === 'pages' && backToPages)) view = 'send'; stopPoll(); }
   else if (view === 'code' && (scan.status !== 'waiting' || scan.count)) view = 'pages';
   // Redraw only when something changed (never while the customer is typing on the Send step).
   const sig = [view, scan.status, scan.count, scan.amount, scan.pages.map((p) => p.id).join(',')].join('|');
@@ -141,7 +144,8 @@ function sendHtml() {
   const n = scan.count;
   if (!send.fileName) send.fileName = 'Scan ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const counterOk = !!(cfg?.counter && cfg.counter.available && cfg.counter.max >= scan.amount);
-  return `<div class="sc-card"><h3>Get it as</h3>
+  const fin = scan.doneBy === 'shop' ? `<div class="sc-card sc-row">${ICON.check}<div><b>The shop finished scanning</b><span>${plural(n, 'page')} ready. Choose how you want them, then pay.</span></div></div>` : '';
+  return `${fin}<div class="sc-card"><h3>Get it as</h3>
     <div class="cards">
       <button type="button" class="ocard ${send.format === 'pdf' ? 'active' : ''}" data-fmt="pdf"><i class="hico">${ICON.pdf}</i><b>PDF</b><span>All ${plural(n, 'page')} in one file</span></button>
       <button type="button" class="ocard ${send.format === 'jpg' ? 'active' : ''}" data-fmt="jpg"><i class="hico">${ICON.img}</i><b>Photos (JPG)</b><span>One image per page</span></button>
@@ -201,12 +205,12 @@ async function act(a, btn) {
   if (a === 'pages') { view = 'pages'; render(); }
   else if (a === 'cancel' || a === 'new') { if (a === 'cancel' && !confirm('Cancel this scan?')) return; close(); }
   else if (a === 'done') {
-    if (scan.status === 'done') { view = 'send'; render(); return; }
+    if (scan.status === 'done') { backToPages = false; view = 'send'; render(); return; }
     btn.disabled = true; btn.textContent = 'Please wait…';
     try { scan = await call('POST', `/api/scans/${st.code}/done`); view = 'send'; stopPoll(); render(); }
     catch (e) { alert(e.message); btn.disabled = false; btn.textContent = 'All pages done'; }
   }
-  else if (a === 'back-pages') { keepInputs(); view = 'pages'; render(); }
+  else if (a === 'back-pages') { keepInputs(); backToPages = true; view = 'pages'; render(); }
   else if (a === 'pay' || a === 'counter') await checkout(a === 'counter' ? 'counter' : 'online', btn);
   else if (a === 'print') printToo(btn);
   else if (a === 'savedoc') { send.myDocs = true; saveToDocs(); }

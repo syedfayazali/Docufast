@@ -141,6 +141,33 @@ test('scans older than a day are deleted: pages and PDF gone, the order record s
   assert.equal((await cust.get(`/api/scans/${S.code}`, tok())).status, 404);
 });
 
+test('shop taps Finish: needs a page; then the customer moves on to pay and the shop cannot add more', async () => {
+  const ref = 'r'.repeat(40);
+  const r = await cust.post('/api/scans', { shop: 'scan-shop', consent: true, appRef: ref });
+  assert.equal(r.status, 200, r.text);
+  const F = r.body; const t = { 'x-scan-token': F.token };
+  const [row] = await sql(`SELECT app_ref FROM scans WHERE code=$1`, [F.code]);
+  assert.equal(row.app_ref, ref, 'linked to the app customer');
+  const odd = await cust.post('/api/scans', { shop: 'scan-shop', consent: true, appRef: 'bad ref!' });
+  assert.equal((await sql(`SELECT app_ref FROM scans WHERE code=$1`, [odd.body.code]))[0].app_ref, null, 'a malformed ref is dropped');
+  assert.equal((await staff().post(`/api/admin/scans/${F.code}`, { action: 'join' })).status, 200);
+  const empty = await staff().post(`/api/admin/scans/${F.code}`, { action: 'finish' });
+  assert.equal(empty.status, 409); assert.match(empty.body.error, /No pages/);
+  assert.equal((await raw(`/api/admin/scans/${F.code}/pages`, JPG, { 'x-staff-slug': 'scan-shop', 'x-staff-pin': PIN })).status, 200);
+  assert.equal((await other().post(`/api/admin/scans/${F.code}`, { action: 'finish' })).status, 404, 'another shop cannot finish it');
+  const f = await staff().post(`/api/admin/scans/${F.code}`, { action: 'finish' });
+  assert.equal(f.status, 200, f.text); assert.equal(f.body.status, 'done'); assert.equal(f.body.doneBy, 'shop');
+  assert.equal((await staff().post(`/api/admin/scans/${F.code}`, { action: 'finish' })).status, 200, 'tapping twice is fine');
+  const v = await cust.get(`/api/scans/${F.code}`, t);
+  assert.equal(v.body.status, 'done'); assert.equal(v.body.doneBy, 'shop'); assert.equal(v.body.count, 1);
+  assert.equal((await raw(`/api/admin/scans/${F.code}/pages`, JPG, { 'x-staff-slug': 'scan-shop', 'x-staff-pin': PIN })).status, 409, 'no pages after Finish');
+  const board = (await staff().get('/api/admin/scans')).body.scans.find((x) => x.code === F.code);
+  assert.equal(board.status, 'done', 'stays on the board until paid');
+  const c = await cust.post(`/api/scans/${F.code}/checkout`, { mode: 'counter', format: 'pdf' }, t);
+  assert.equal(c.status, 200, c.text); assert.equal(c.body.scan.status, 'counter');
+  assert.equal((await staff().post(`/api/admin/scans/${F.code}`, { action: 'cash' })).status, 200);
+});
+
 test('app admin link: owner routes refuse a made-up app token or a missing admin name', async () => {
   const fake = 'eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.eyJwcm9qZWN0IjoiZG9jdWZhc3QtYXBwIiwiZW52aXJvbm1lbnQiOiJwcm9kdWN0aW9uIn0.c2ln';
   assert.equal((await actor().get('/api/owner/stats', { authorization: 'Bearer ' + fake, 'x-df-admin': 'admin@example.com' })).status, 401);
