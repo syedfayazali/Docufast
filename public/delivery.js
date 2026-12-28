@@ -15,6 +15,8 @@ export function initDelivery({ shopSlug, loadConfig, onChange, rs }) {
     rows: printTotal => st.mode === 'door' && st.quote
       ? [['Printing charges', rs(printTotal)], [`Doorstep delivery (${st.quote.km} km)`, rs(st.quote.fee)]]
       : [['Printing charges', rs(printTotal)], ['Collect from the shop', 'Free']],
+    // Just the delivery line for the "Your order" list (nothing when collecting from the shop).
+    feeRows: () => (st.mode === 'door' && st.quote ? [[`Doorstep delivery · ${st.quote.km} km`, 'To your address', rs(st.quote.fee)]] : []),
     afterPaid() {
       if (st.mode !== 'door') return;
       const note = document.getElementById('ticketNote');
@@ -31,10 +33,10 @@ export function initDelivery({ shopSlug, loadConfig, onChange, rs }) {
     if (!st.rules || !st.rules.available) { box.innerHTML = ''; st.mode = 'pickup'; return; }
     const r = st.rules;
     box.innerHTML = `
-      <div class="fld-label" style="margin-top:2px;">How do you want it?</div>
-      <div class="cards">
-        <button type="button" class="ocard ${st.mode === 'pickup' ? 'active' : ''}" data-mode="pickup"><b>Collect from the shop</b><span>Printing charges only</span></button>
-        <button type="button" class="ocard ${st.mode === 'door' ? 'active' : ''}" data-mode="door"><b>Doorstep delivery</b><span>₹${r.baseRupees} up to ${r.baseKm} km, then ₹${r.perKmRupees}/km</span></button>
+      <div class="how-card"><h3>How do you want it?</h3>
+      <div class="cards how">
+        <button type="button" class="ocard ${st.mode === 'pickup' ? 'active' : ''}" data-mode="pickup"><i class="hico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12v8h13v-8"/></svg></i><b>Collect at shop</b><span>Ready in a few minutes</span></button>
+        <button type="button" class="ocard ${st.mode === 'door' ? 'active' : ''}" data-mode="door"><i class="hico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h4l3-6h3l2 6M13 11l-2-4H8"/></svg></i><b>Deliver to me</b><span>${esc(r.town)} · ₹${r.baseRupees} up to ${r.baseKm} km</span></button>
       </div>
       <div id="dlForm" style="display:${st.mode === 'door' ? 'block' : 'none'};margin-top:10px;">
         <input class="dl-in" id="dlName" placeholder="Your name" autocomplete="name">
@@ -42,7 +44,7 @@ export function initDelivery({ shopSlug, loadConfig, onChange, rs }) {
         <textarea class="dl-in" id="dlAddr" rows="2" placeholder="House no., street, area, landmark"></textarea>
         <button type="button" class="ghost" id="dlLoc" style="margin-top:8px;">📍 ${st.quote ? 'Location set · update' : 'Use my current location'}</button>
         <div class="note" id="dlMsg">${st.quote ? `About ${st.quote.km} km from the shop · delivery ${rs(st.quote.fee)}` : `${esc(r.town)} town only. A DocuFast executive collects it after printing.`}</div>
-      </div>`;
+      </div></div>`;
     box.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { keep(); st.mode = b.dataset.mode; paint(); onChange(); });
     const loc = document.getElementById('dlLoc');
     if (loc) loc.onclick = locate;

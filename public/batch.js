@@ -111,9 +111,10 @@ export function initBatch(ctx) {
       // else redrew the list.)
       if (nxt.classList.contains('filling')) dfFillDone(nxt);
       if (n === 0) { nxt.disabled = true; nxt.textContent = 'Add a file to continue'; }
-      else { nxt.disabled = false; nxt.textContent = `Continue with ${plural(n, 'file')}`; }
+      else { nxt.disabled = false; nxt.textContent = `Continue · ${plural(n, 'file')}, ${plural(ready().reduce((a, i) => a + i.pages, 0), 'page')}`; }
     }
     $('batchAdd').style.display = b.items.length >= MAX_FILES ? 'none' : '';
+    if ($('addFiles')) $('addFiles').style.display = b.items.length >= MAX_FILES ? 'none' : '';
     ctx.setStatus(n ? `${plural(n, 'file')} ready` + (b.items.some(i => i.status === 'error') ? ' — remove the ones that failed' : '') : '', n ? 'ok' : '');
     ctx.updatePrice();
   }
@@ -129,7 +130,7 @@ export function initBatch(ctx) {
 
   // ---- step 2: per-file options ----
   function toggleSingleUi(show) {
-    document.querySelectorAll('#step2 > .group-label, #step2 > .cards, #step2 > .stepper, #fileChip').forEach(el => { el.style.display = show ? '' : 'none'; });
+    document.querySelectorAll('#optCard, #fileChip').forEach(el => { el.style.display = show ? '' : 'none'; });
     $('batchOpts').style.display = show ? 'none' : 'block';
   }
   b.enterOptions = function () {
@@ -193,12 +194,10 @@ export function initBatch(ctx) {
     $('priceSub').textContent = `${plural(t.files, 'file')} · ${plural(pg, 'sheet side')}` + (t.discount ? ` − ${ctx.rs(t.discount)} coupon` : '') + (dFee ? ` + ${ctx.rs(dFee)} delivery` : '');
     const sum = $('summary');
     if (sum) {
-      const rows = ready().map(i => [i.name, `${i.pages}p × ${i.copies} · ${i.colorMode === 'color' ? 'Colour' : 'B&W'}${i.duplex ? ' · 2-sided' : ''}${finOf(i).books ? ` · spiral ×${finOf(i).books}` : ''}${finOf(i).sheets ? ` · laminate ×${finOf(i).sheets}` : ''} · ${ctx.rs(lineTotal(i))}`]);
-      if (t.discount) rows.push(['Coupon ' + ctx.state.coupon.code, '− ' + ctx.rs(t.discount)]);
-      if (ctx.delivery) rows.push(...ctx.delivery.rows(t.total));
-      rows.push(['Total to pay', '₹' + ((t.total + dFee) / 100).toFixed(2)]);
-      sum.innerHTML = rows.map(() => '<div class="row"><span></span><span></span></div>').join('');
-      sum.querySelectorAll('.row').forEach((row, i) => { row.children[0].textContent = rows[i][0]; row.children[1].textContent = rows[i][1]; if (i === rows.length - 1) row.classList.add('total'); });
+      const lines = ready().map(i => [`${i.name.replace(/\.[a-z0-9]+$/i, '')} · ${i.pages} pg × ${i.copies}`, `${i.colorMode === 'color' ? 'Colour' : 'B/W'}, ${i.duplex ? 'both sides' : 'one side'}${i.paper === 'glossy' ? ', glossy' : ''}${finOf(i).books ? ` · spiral × ${finOf(i).books}` : ''}${finOf(i).sheets ? ` · laminate × ${finOf(i).sheets}` : ''}`, ctx.rs(lineTotal(i))]);
+      if (t.discount) lines.push(['Coupon ' + ctx.state.coupon.code, '', '− ' + ctx.rs(t.discount)]);
+      if (ctx.delivery && ctx.delivery.feeRows) lines.push(...ctx.delivery.feeRows());
+      window.dfPaintSummary(sum, lines, '₹' + ((t.total + dFee) / 100).toFixed(2));
     }
     const dOk = !ctx.delivery || ctx.delivery.ready();
     $('payBtn').disabled = !t.files || busy() || !dOk;

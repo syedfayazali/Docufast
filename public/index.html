@@ -12,10 +12,11 @@
 </head>
 <body>
 
-<header class="brand-band">
+<header class="brand-band app-head">
   <div class="inner">
-    <a href="/" aria-label="DocuFast India home"><img class="logo" src="/brand.png" alt="DocuFast India"></a>
-    <a class="nav-link" href="/status.html"><i class="ic" data-ic="search"></i> Track order</a>
+    <button type="button" class="hd-back" id="hdBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <div class="hd-txt"><h1 id="hdTitle">Print</h1><p id="hdSub">Step 1 · add what you want to print</p></div>
+    <a class="hd-track" href="/status.html" aria-label="Track order" title="Track order"><i class="ic" data-ic="search"></i></a>
   </div>
 </header>
 
@@ -35,6 +36,42 @@
     </ol>
     <div class="shop-line" id="shopLine"></div>
 
+    <!-- STEP 1 — upload -->
+    <section class="step" id="step1">
+      <h2 class="q-title">What are you printing?</h2>
+      <div class="modes tiles loading" id="modes" role="tablist">
+        <button type="button" class="mode t-file active" data-mode="file"><span class="tico"><i class="ic" data-ic="file"></i></span><span class="tname">A file</span><span class="tsub">PDF, Word, photo</span></button>
+        <button type="button" class="mode t-photos" data-mode="photos"><span class="tico"><i class="ic" data-ic="image"></i></span><span class="tname">Photos to PDF</span><span class="tsub">Join into one</span></button>
+        <button type="button" class="mode t-scan" data-mode="scan" style="display:none"><span class="new-tag">NEW</span><span class="tico"><i class="ic" data-ic="scan"></i></span><span class="tname">Scan</span><span class="tsub">Your papers, at the shop</span></button>
+        <button type="button" class="mode t-collage" data-mode="collage" data-tool="tool-photo-collage"><span class="tico"><i class="ic" data-ic="grid"></i></span><span class="tname">Photo collage</span><span class="tsub">Many on a sheet</span></button>
+        <button type="button" class="mode t-passport" data-mode="passport" data-tool="tool-passport-photo"><span class="tico"><i class="ic" data-ic="user"></i></span><span class="tname">Passport photos</span><span class="tsub">Cut-ready sheet</span></button>
+        <button type="button" class="mode t-idcard" data-mode="sheet" data-preset="idcard" data-tool="tool-idcard"><span class="tico"><i class="ic" data-ic="idcard"></i></span><span class="tname">ID card copy</span><span class="tsub">Aadhaar, PAN</span></button>
+        <button type="button" class="mode t-pcopy" data-mode="sheet" data-preset="passport" data-tool="tool-passport-copy"><span class="tico"><i class="ic" data-ic="book"></i></span><span class="tname">Passport copy</span><span class="tsub">Front + back</span></button>
+        <button type="button" class="mode t-locked link-mode" data-mode="protected"><i class="ic" data-ic="lock"></i><span class="tname">Protected or e-signed PDF?</span><span class="tsub">Open it here</span></button>
+      </div>
+
+      <div id="panelFile">
+        <div class="files-card">
+          <div class="dropzone" id="dropzone">
+            <div class="dz-empty">
+              <div class="icon"><i class="ic" data-ic="upload"></i></div>
+              <b>Tap to choose files</b>
+              <small>PDF, Word, JPG, PNG · up to 25MB each · up to 10 files, pay once</small>
+            </div>
+            <div class="dz-file"><span class="fbadge" id="fileBadge">PDF</span><span class="ftxt"><b class="filename" id="filenameLabel"></b><small id="fileMeta"></small></span><span class="fok" id="fileOk" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
+            <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.docx" multiple>
+          </div>
+          <div id="batchPanel" style="display:none;">
+            <div id="batchList"></div>
+            <button class="ghost" id="batchAdd" type="button" style="display:none"><i class="ic" data-ic="plus"></i> Add more files</button>
+          </div>
+          <div class="file-acts">
+            <button class="ghost dashed" id="addFiles" type="button"><i class="ic" data-ic="plus"></i> Add files</button>
+            <button class="ghost dashed cam-btn" id="camBtn" type="button"><i class="ic" data-ic="camera"></i> Take photo</button>
+          </div>
+        </div>
+        <input type="file" id="camInput" accept="image/*" capture="environment" style="display:none">
+      </div>
     <!-- Consent + retention (DPDP Act). Must be ticked before any file is chosen. -->
     <div class="consent" id="consentBox">
       <label class="chk"><input type="checkbox" id="consentChk">
@@ -48,32 +85,16 @@
       </div>
     </div>
 
-    <!-- STEP 1 — upload -->
-    <section class="step" id="step1">
-      <div class="modes tiles loading" id="modes" role="tablist">
-        <button type="button" class="mode t-file active" data-mode="file"><span class="tico"><i class="ic" data-ic="file"></i></span><span class="tname">A file</span><span class="tsub">PDF, Word, photo</span></button>
-        <button type="button" class="mode t-photos" data-mode="photos"><span class="tico"><i class="ic" data-ic="image"></i></span><span class="tname">Photos to PDF</span><span class="tsub">Join into one PDF</span></button>
-        <button type="button" class="mode t-collage" data-mode="collage" data-tool="tool-photo-collage"><span class="tico"><i class="ic" data-ic="grid"></i></span><span class="tname">Photo collage</span><span class="tsub">Many on one sheet</span></button>
-        <button type="button" class="mode t-passport" data-mode="passport" data-tool="tool-passport-photo"><span class="tico"><i class="ic" data-ic="user"></i></span><span class="tname">Passport photos</span><span class="tsub">Cut-ready sheet</span></button>
-        <button type="button" class="mode t-idcard" data-mode="sheet" data-preset="idcard" data-tool="tool-idcard"><span class="tico"><i class="ic" data-ic="idcard"></i></span><span class="tname">ID card copy</span><span class="tsub">Aadhaar, PAN, both sides</span></button>
-        <button type="button" class="mode t-pcopy" data-mode="sheet" data-preset="passport" data-tool="tool-passport-copy"><span class="tico"><i class="ic" data-ic="book"></i></span><span class="tname">Passport copy</span><span class="tsub">Front and back pages</span></button>
-        <button type="button" class="mode t-locked" data-mode="protected"><span class="tico"><i class="ic" data-ic="lock"></i></span><span class="tname">Protected PDF</span><span class="tsub">Password, e-signed</span></button>
-      </div>
 
-      <div id="panelFile">
-        <div class="dropzone" id="dropzone">
-          <div class="icon"><i class="ic" data-ic="upload"></i></div>
-          <div>Drop files here, or tap to choose</div>
-          <div style="font-size:12px;color:var(--slate);margin-top:4px;">PDF, JPG, PNG, DOCX — up to 25MB each. Pick several at once (up to 10) and pay once.</div>
-          <div class="filename" id="filenameLabel"></div>
-          <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.docx" multiple>
+      <div id="panelScan" style="display:none;">
+        <div class="scan-card">
+          <div class="scan-ico"><i class="ic" data-ic="scan"></i></div>
+          <h3>Scan your papers here</h3>
+          <p>Give your papers to the shop. Each page appears on your phone as it is scanned. Get it as a PDF or photos by email, WhatsApp, or save it in My Documents.</p>
+          <div class="scan-price" id="scanPrice"></div>
         </div>
-        <div id="batchPanel" style="display:none;">
-          <div id="batchList"></div>
-          <button class="ghost" id="batchAdd" type="button"><i class="ic" data-ic="plus"></i> Add more files</button>
-        </div>
-        <button class="ghost cam-btn" id="camBtn" type="button"><i class="ic" data-ic="camera"></i> Take a photo of a document</button>
-        <input type="file" id="camInput" accept="image/*" capture="environment" style="display:none">
+        <div class="note">To print your own phone photos, use <b>A file</b> or <b>Take photo</b>.</div>
+        <button class="primary" id="scanStart" type="button">Start a scan</button>
       </div>
 
       <div id="panelPhotos" style="display:none;">
@@ -185,28 +206,29 @@
 
     <!-- STEP 2 — options -->
     <section class="step" id="step2" style="display:none;">
-      <div class="file-chip" id="fileChip"></div>
+      <div class="chip-row"><div class="file-chip" id="fileChip"></div></div>
       <div id="batchOpts" style="display:none;"></div>
 
+      <div class="opt-card" id="optCard">
       <div class="group-label">Colour</div>
       <div class="cards" data-group="color">
         <button type="button" class="ocard active" data-value="bw"><b>Black &amp; white</b><span id="priceBw"></span></button>
         <button type="button" class="ocard" data-value="color"><b>Colour</b><span id="priceColor"></span></button>
       </div>
 
+      <div class="group-label">Sides</div>
+      <div class="cards" data-group="duplex">
+        <button type="button" class="ocard active" data-value="single"><b>Single-sided</b><span>One side</span></button>
+        <button type="button" class="ocard" data-value="double"><b>Double-sided</b><span id="priceDouble"></span></button>
+      </div>
+
       <div id="paperGroup" style="display:none;">
         <div class="group-label">Paper</div>
         <div class="cards" data-group="paper">
-          <button type="button" class="ocard active" data-value="plain"><b>Normal paper</b><span>Standard A4 sheet</span></button>
-          <button type="button" class="ocard" data-value="glossy"><b>Glossy photo paper</b><span id="priceGlossy"></span></button>
+          <button type="button" class="ocard active" data-value="plain"><b>Normal A4</b><span>Standard sheet</span></button>
+          <button type="button" class="ocard" data-value="glossy"><b>Glossy photo</b><span id="priceGlossy"></span></button>
         </div>
         <div class="paper-note" id="paperNote" style="display:none;">Glossy photo paper prints on one side only.</div>
-      </div>
-
-      <div class="group-label">Sides</div>
-      <div class="cards" data-group="duplex">
-        <button type="button" class="ocard active" data-value="single"><b>Single-sided</b><span>One side of each sheet</span></button>
-        <button type="button" class="ocard" data-value="double"><b>Double-sided</b><span id="priceDouble"></span></button>
       </div>
 
       <div class="group-label">Copies</div>
@@ -215,50 +237,50 @@
         <input type="number" id="copies" min="1" value="1" inputmode="numeric">
         <button type="button" id="copiesPlus" aria-label="More copies">+</button>
       </div>
+      </div>
 
-      <div id="finishGroup" style="display:none;">
-        <div class="group-label">Finishing <span class="new-pill">New</span></div>
+      <div id="finishGroup" class="opt-card fin-card" style="display:none;">
+        <div class="fin-head"><b>Finishing</b><span class="new-pill">NEW</span></div>
         <div class="fin-cards">
-          <button type="button" class="fcard" data-fin="spiral" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="3" width="14" height="18" rx="2"/><path d="M3 6h5M3 10h5M3 14h5M3 18h5"/></svg></span><span class="ftxt"><b>Spiral binding</b><small data-fin-price></small></span><span class="ftog" aria-hidden="true"></span></button>
+          <button type="button" class="fcard" data-fin="spiral" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="3" width="14" height="18" rx="2"/><path d="M3 6h5M3 10h5M3 14h5M3 18h5"/></svg></span><span class="ftxt"><b>Spiral binding</b><small data-fin-price></small></span><span class="ftog" aria-hidden="true"></span><span class="fextra" id="spiralExtra"></span></button>
           <button type="button" class="fcard" data-fin="laminate" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><rect x="3" y="1.5" width="18" height="21" rx="3" stroke-dasharray="2 2"/></svg></span><span class="ftxt"><b>Lamination</b><small data-fin-price></small></span><span class="ftog" aria-hidden="true"></span></button>
         </div>
         <div class="note" id="finishNote"></div>
       </div>
 
-      <div class="nav-row">
+      <div class="nav-row embed-only">
         <button class="ghost" id="back2" type="button">Back</button>
-        <button class="primary" id="next2" type="button">Continue</button>
       </div>
     </section>
 
     <!-- STEP 3 — review & pay -->
     <section class="step" id="step3" style="display:none;">
-      <div id="dlvChoice" style="margin-bottom:14px;"></div>
-      <div class="summary" id="summary"></div>
+      <div id="dlvChoice"></div>
+      <div class="sum-card"><h3>Your order</h3><div class="summary" id="summary"></div></div>
       <div class="coupon-row">
         <input type="text" id="couponInput" placeholder="Have a coupon code?" maxlength="20" autocapitalize="characters" autocomplete="off">
         <button type="button" class="ghost" id="couponBtn">Apply</button>
       </div>
-      <div class="note" id="couponMsg" style="margin-top:6px;min-height:16px;"></div>
-      <div class="coupon-row" id="acctRow" style="margin-top:4px;">
+      <div class="note" id="couponMsg"></div>
+      <div class="acct-link" id="acctLink">Business account? <button type="button" class="linkbtn" id="acctOpen">Add account code</button></div>
+      <div class="coupon-row" id="acctRow" style="display:none;">
         <input type="text" id="acctInput" placeholder="Business account code (optional)" maxlength="20" autocapitalize="characters" autocomplete="off">
         <button type="button" class="ghost" id="acctBtn">Use</button>
       </div>
-      <div class="note" id="acctMsg" style="margin-top:6px;min-height:16px;"></div>
+      <div class="note" id="acctMsg"></div>
       <button class="primary" id="payBtn" disabled>Pay &amp; print</button>
-      <div class="note" id="payNowNote" style="display:none;margin-top:8px;">Ready when you arrive. Pay securely with UPI, cards, or net banking.</div>
+      <div class="note" id="payNowNote" style="display:none;"></div>
       <div id="counterBox" style="display:none;">
-        <div class="or-line"><span>or</span></div>
-        <button class="ghost counter-btn" id="counterBtn" type="button" disabled><i class="ic" data-ic="store"></i> Pay at counter</button>
+        <button class="ghost counter-btn" id="counterBtn" type="button" disabled><i class="ic" data-ic="store"></i> Pay at the counter instead</button>
         <div class="note" id="counterNote">Prints when you reach the shop. Pay there by cash or UPI.</div>
       </div>
-      <button class="ghost" id="back3" type="button">Back</button>
-      <div class="note" id="payNote">Pay securely with UPI, cards, or net banking via Razorpay.</div>
+      <div class="nav-row embed-only"><button class="ghost" id="back3" type="button">Back</button></div>
+      <div class="note pay-foot" id="payNote">UPI, cards, net banking · secured by Razorpay</div>
     </section>
 
     <div class="price-bar" id="priceBar" style="display:none;">
-      <div><div class="label">Total</div><div class="sub" id="priceSub"></div></div>
-      <div class="amount" id="amountLabel">₹0.00</div>
+      <div class="pb-txt"><div class="label">Total</div><div class="amount" id="amountLabel">₹0.00</div><div class="sub" id="priceSub"></div></div>
+      <button class="primary" id="next2" type="button">Continue</button>
     </div>
   </div>
 

@@ -110,7 +110,12 @@ async function compressImageIfNeeded(file) {
   return new File([compressedBlob], newName, { type: 'image/jpeg' });
 }
 
-function payLabel() { if (payBtn && payBtn.dataset.test) return 'Place test order (free)'; return state.account ? 'Bill to ' + state.account.name + ' & print' : (delivery && delivery.on() ? 'Pay & get it delivered' : 'Pay & print'); }
+function payLabel() {
+  if (payBtn && payBtn.dataset.test) return 'Place test order (free)';
+  if (state.account) return 'Bill to ' + state.account.name + ' & print';
+  const amt = (amountLabel && amountLabel.textContent || '').replace(/\.00$/, '');
+  return 'Pay ' + (amt && amt !== '₹0' ? amt + ' ' : '') + (delivery && delivery.on() ? '& get it delivered' : '& print');
+}
 const state = { exact: false, account: null, file: null, blobUrl: null, pages: 1, copies: 1, colorMode: 'bw', duplex: 'single', paper: 'plain', service: null, coupon: null, finishing: { spiral: false, laminate: false } };
 
 const dropzone = document.getElementById('dropzone');
@@ -130,13 +135,18 @@ const uploadStatus = document.getElementById('uploadStatus');
 function setStatus(text, cls) { uploadStatus.textContent = text; uploadStatus.className = 'upload-status' + (cls ? ' ' + cls : ''); }
 
 // --- Steps ---
+const STEP_SUB = { 1: 'Step 1 · add what you want to print', 2: 'Step 2 · how should we print it?', 3: 'Step 3 · check and pay' };
+let curStep = 1;
 function goStep(n) {
+  curStep = n;
+  const hs = document.getElementById('hdSub'); if (hs) hs.textContent = STEP_SUB[n];
   [1, 2, 3].forEach(i => { document.getElementById('step' + i).style.display = i === n ? 'block' : 'none'; });
   document.querySelectorAll('#steps li').forEach(li => {
     const i = Number(li.dataset.step);
     li.className = i === n ? 'on' : i < n ? 'done' : '';
   });
-  document.getElementById('priceBar').style.display = n >= 2 ? 'flex' : 'none';
+  // Step 2 has the total + Continue bar; step 3 has its own Pay button.
+  document.getElementById('priceBar').style.display = n === 2 ? 'flex' : 'none';
   updatePrice();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -144,11 +154,33 @@ next1.addEventListener('click', () => { if (batch.active) { batch.enterOptions()
 document.getElementById('next2').addEventListener('click', () => goStep(3));
 document.getElementById('back2').addEventListener('click', () => goStep(1));
 document.getElementById('back3').addEventListener('click', () => goStep(2));
+// Header back: a step back inside the page, or leave the page from step 1.
+document.getElementById('hdBack').addEventListener('click', () => {
+  if (curStep > 1) return goStep(curStep - 1);
+  if (history.length > 1 && document.referrer && new URL(document.referrer).host === location.host) history.back();
+  else location.href = '/';
+});
+// "Add files" opens the picker (more files join the list once one is chosen).
+document.getElementById('addFiles').addEventListener('click', () => { if (!needConsent()) fileInput.click(); });
+// Business account code: tucked behind a link until asked for.
+document.getElementById('acctOpen').addEventListener('click', () => {
+  document.getElementById('acctRow').style.display = ''; document.getElementById('acctLink').style.display = 'none';
+  document.getElementById('acctInput').focus();
+});
+// The picked file as a row: type badge, name, "24 pages · ready".
+function showFileRow(name, meta, ready) {
+  const ext = (String(name).split('.').pop() || '').toUpperCase();
+  document.getElementById('fileBadge').textContent = ext === 'JPEG' ? 'JPG' : ext === 'DOCX' ? 'DOC' : ext.slice(0, 4) || 'FILE';
+  document.getElementById('fileMeta').textContent = meta || '';
+  document.getElementById('fileOk').style.visibility = ready ? 'visible' : 'hidden';
+  dropzone.classList.toggle('has-file', !!name);
+}
 
 // Show the shop's real prices on the option cards.
 loadConfig().then(cfg => {
   if (cfg.prices) prices = cfg.prices;
   if (cfg.shopName) {
+    document.getElementById('hdTitle').textContent = 'Print at ' + cfg.shopName;
     const line = document.getElementById('shopLine');
     line.textContent = '';
     if (cfg.shopLogo) { const im = document.createElement('img'); im.className = 'shop-logo'; im.src = cfg.shopLogo; im.alt = ''; line.append(im); }
@@ -209,13 +241,13 @@ function applyAbilities(c) {
   batch.setAbilities && batch.setAbilities(can);
 }
 function renderPriceLabels() {
-  document.getElementById('priceBw').textContent = rs(prices.bw) + ' per page';
-  if (can.color) document.getElementById('priceColor').textContent = rs(prices.color) + ' per page';
+  document.getElementById('priceBw').textContent = rs(prices.bw) + '/page';
+  if (can.color) document.getElementById('priceColor').textContent = rs(prices.color) + '/page';
   renderFinishing();
-  if (prices.glossy && document.getElementById('priceGlossy')) document.getElementById('priceGlossy').textContent = rs(prices.glossy) + ' per page · for photos';
+  if (prices.glossy && document.getElementById('priceGlossy')) document.getElementById('priceGlossy').textContent = rs(prices.glossy) + '/page · for photos';
   const dbl = perPage(state.colorMode, true, 'plain');
   const single = perPage(state.colorMode, false, 'plain');
-  if (can.duplex) document.getElementById('priceDouble').textContent = dbl === single ? 'Both sides of the sheet' : rs(dbl) + ' per page';
+  if (can.duplex) document.getElementById('priceDouble').textContent = dbl === single ? 'Both sides · saves paper' : rs(dbl) + '/page · saves paper';
 }
 
 // --- File pick ---
@@ -258,7 +290,7 @@ window.addEventListener('df-app-files', e => {
 });
 consentChk.addEventListener('change', () => { if (consentChk.checked && sharedFiles) { const f = sharedFiles; sharedFiles = null; pickFiles(f); } });
 if (window.dfTellApp) window.dfTellApp({ type: 'ready' });
-camInput.addEventListener('change', e => { state.exact = false; if (e.target.files[0]) { batch.reset(); handleFile(e.target.files[0]); } });
+camInput.addEventListener('change', e => { state.exact = false; if (e.target.files[0]) { if (batch.active || state.blobUrl) pickFiles([e.target.files[0]]); else handleFile(e.target.files[0]); } e.target.value = ''; });
 
 async function handleFile(file, { skipCompress = false, signature = null } = {}) {
   if (needConsent()) return;
@@ -282,7 +314,7 @@ async function handleFile(file, { skipCompress = false, signature = null } = {})
   }
 
   state.file = file;
-  filenameLabel.textContent = file.name;
+  filenameLabel.textContent = file.name; showFileRow(file.name, 'Uploading…', false);
   pagesField.style.display = 'none';
   next1.textContent = 'Uploading…';
   dfFill(next1, 6);
@@ -344,10 +376,11 @@ async function handleFile(file, { skipCompress = false, signature = null } = {})
     setStatus('✓ Uploaded', 'ok');
   }
 
-  document.getElementById('fileChip').textContent = `${file.name} · ${state.pages} page${state.pages > 1 ? 's' : ''}`;
+  document.getElementById('fileChip').textContent = `${file.name.replace(/\.[a-z0-9]+$/i, '')} · ${state.pages} pg`;
+  showFileRow(file.name, `${state.pages} page${state.pages > 1 ? 's' : ''} · ready`, true);
   dfFillDone(next1);
   next1.disabled = false;
-  next1.textContent = 'Continue';
+  next1.textContent = `Continue · ${state.pages} page${state.pages > 1 ? 's' : ''}`;
 }
 
 // --- Options ---
@@ -367,7 +400,8 @@ document.querySelectorAll('.cards').forEach(row => {
 });
 pagesInput.addEventListener('input', () => {
   state.pages = Math.max(1, parseInt(pagesInput.value) || 1);
-  document.getElementById('fileChip').textContent = `${state.file?.name || ''} · ${state.pages} page${state.pages > 1 ? 's' : ''}`;
+  document.getElementById('fileChip').textContent = `${(state.file?.name || '').replace(/\.[a-z0-9]+$/i, '')} · ${state.pages} pg`;
+  showFileRow(state.file?.name || '', `${state.pages} page${state.pages > 1 ? 's' : ''} · ready`, true);
   updatePrice();
 });
 function setCopies(n) { state.copies = Math.min(500, Math.max(1, n || 1)); copiesInput.value = state.copies; updatePrice(); }
@@ -390,26 +424,17 @@ function updatePrice() {
     `${state.pages} page${state.pages > 1 ? 's' : ''} × ${state.copies} cop${state.copies > 1 ? 'ies' : 'y'} × ${rs(per)}` + (fin.amount ? ` + ${rs(fin.amount)} finishing` : '') + (fee ? ` + ${rs(fee)} service` : '') + (discount ? ` − ${rs(discount)} coupon` : '') + (dFee ? ` + ${rs(dFee)} delivery` : '');
   const sum = document.getElementById('summary');
   if (sum) {
-    const rows = [
-      ['File', state.file?.name || '—'],
-      ['Pages × copies', `${state.pages} × ${state.copies}`],
-      ['Colour', state.colorMode === 'color' ? 'Colour' : 'Black & white'],
-      ['Sides', state.duplex === 'double' ? 'Double-sided' : 'Single-sided'],
-      ...(state.paper === 'glossy' ? [['Paper', 'Glossy photo paper']] : []),
-      ...(state.service ? [['Service', state.service.name + (fee ? ' · ' + rs(fee) : '')]] : []),
-      ['Rate', rs(per) + ' per page'],
-      ...(fin.books ? [[`Spiral binding × ${fin.books} book${fin.books > 1 ? 's' : ''}`, rs(fin.books * prices.spiral)]] : []),
-      ...(fin.sheets ? [[`Lamination × ${fin.sheets} sheet${fin.sheets > 1 ? 's' : ''}`, rs(fin.sheets * prices.laminate)]] : []),
-      ...(discount ? [['Coupon ' + state.coupon.code, '− ' + rs(discount)]] : []),
-      ...(delivery ? delivery.rows(printTotal) : []),
-      ['Total to pay', '₹' + (total / 100).toFixed(2)],
+    const name = (state.file?.name || '—').replace(/\.[a-z0-9]+$/i, '');
+    const how = [state.colorMode === 'color' ? 'Colour' : 'B/W', state.duplex === 'double' ? 'both sides' : 'one side', state.paper === 'glossy' ? 'glossy photo paper' : ''].filter(Boolean).join(', ');
+    const lines = [
+      [`${name} · ${state.pages} pg × ${state.copies}`, how + ' · ' + rs(per) + '/page', rs(per * state.pages * state.copies)],
+      ...(state.service ? [[state.service.name, 'Service fee', fee ? rs(fee) : 'Free']] : []),
+      ...(fin.books ? [[`Spiral binding × ${fin.books} book${fin.books > 1 ? 's' : ''}`, name, rs(fin.books * prices.spiral)]] : []),
+      ...(fin.sheets ? [[`Lamination × ${fin.sheets} sheet${fin.sheets > 1 ? 's' : ''}`, name, rs(fin.sheets * prices.laminate)]] : []),
+      ...(discount ? [['Coupon ' + state.coupon.code, '', '− ' + rs(discount)]] : []),
+      ...(delivery && delivery.feeRows ? delivery.feeRows() : []),
     ];
-    sum.innerHTML = rows.map(() => `<div class="row"><span></span><span></span></div>`).join('');
-    sum.querySelectorAll('.row').forEach((row, i) => {
-      row.children[0].textContent = rows[i][0];
-      row.children[1].textContent = rows[i][1];
-      if (i === rows.length - 1) row.classList.add('total');
-    });
+    paintSummary(sum, lines, '₹' + (total / 100).toFixed(2));
   }
   const dOk = !delivery || delivery.ready();
   payBtn.disabled = !state.blobUrl || !dOk;
@@ -436,7 +461,7 @@ function syncCounter(total) {
   const show = !!(counterCfg && counterCfg.available) && !state.account && !(delivery && delivery.on());
   box.style.display = show ? 'block' : 'none';
   document.getElementById('payNowNote').style.display = show ? 'block' : 'none';
-  document.getElementById('payNote').style.display = show ? 'none' : 'block';
+  document.getElementById('payNote').style.display = 'block';
   if (!show) return;
   const over = counterTotal > counterCfg.max;
   if (!counterBtn.textContent.includes('…')) counterBtn.disabled = payBtn.disabled || over || counterTotal <= 0;
@@ -449,7 +474,7 @@ counterBtn.addEventListener('click', () => startOrder('counter'));
 
 function resetPayButtons() {
   payBtn.disabled = false; payBtn.textContent = payLabel();
-  counterBtn.innerHTML = window.dfIcon ? window.dfIcon('store') + ' Pay at counter' : 'Pay at counter';
+  counterBtn.innerHTML = window.dfIcon ? window.dfIcon('store') + ' Pay at the counter instead' : 'Pay at the counter instead';
   syncCounter();
 }
 async function holdAtCounter(codes, tokens) {
@@ -698,6 +723,8 @@ function pickFiles(files) {
   files = Array.from(files || []);
   if (!files.length) return;
   state.exact = false;
+  // One file is already in: more files are added next to it (a list of files, paid together).
+  if (!batch.active && state.blobUrl && state.file && !state.service) { files = [state.file, ...files]; }
   if (files.length > 1 || batch.active) { state.blobUrl = null; state.service = null; batch.start(files); }
   else handleFile(files[0]);
 }
@@ -769,7 +796,7 @@ couponInput.addEventListener('keydown', e => { if (e.key === 'Enter') applyCoupo
 (function () {
   const input = document.getElementById('acctInput'), btn = document.getElementById('acctBtn'), msg = document.getElementById('acctMsg');
   if (!input) return;
-  const setPay = () => { payBtn.textContent = state.account ? 'Bill to ' + state.account.name + ' & print' : 'Pay & print'; };
+  const setPay = () => { payBtn.textContent = payLabel(); };
   btn.addEventListener('click', async () => {
     if (state.account) { state.account = null; input.value = ''; input.disabled = false; btn.textContent = 'Use'; msg.textContent = ''; setPay(); return; }
     const code = input.value.trim();
@@ -802,16 +829,52 @@ function renderFinishing() {
     const pr = card.querySelector('[data-fin-price]');
     if (pr) pr.textContent = k === 'spiral' ? `${rs(prices.spiral || 0)} per book · clear front, hard back` : `${rs(prices.laminate || 0)} per sheet · certificates, ID copies`;
   });
+  const ex = document.getElementById('spiralExtra');
+  if (ex) {
+    const f0 = finishOf(state.pages, state.copies, state.duplex === 'double', state.paper, state.finishing);
+    ex.textContent = state.finishing.spiral && f0.books ? `${f0.books} book${f0.books > 1 ? 's' : ''} (one per copy) · up to ${prices.spiralMaxSheets || 100} sheets each` : '';
+  }
   const n = document.getElementById('finishNote');
   if (n) {
     const f = finishOf(state.pages, state.copies, state.duplex === 'double', state.paper, state.finishing);
     const perCopy = state.duplex === 'double' && state.paper !== 'glossy' ? Math.ceil(state.pages / 2) : state.pages;
     n.textContent = state.finishing.spiral && perCopy < 2 ? 'Spiral binding needs at least 2 sheets.'
-      : f.books || f.sheets ? [f.books ? `${f.books} spiral book${f.books > 1 ? 's' : ''}` : '', f.sheets ? `${f.sheets} laminated sheet${f.sheets > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ') + (prices.finishMinutes ? ` · adds about ${prices.finishMinutes} min` : '')
-      : 'Done at the counter after printing.';
+      : f.books || f.sheets ? (prices.finishMinutes ? `Adds about ${prices.finishMinutes} min. ` : '') + 'Done at the counter, so delivery orders may take a little longer.'
+      : 'Binding and lamination are done at the counter, so delivery orders may take a little longer.';
   }
 }
 document.querySelectorAll('#finishGroup [data-fin]').forEach((card) => card.addEventListener('click', () => {
   const k = card.dataset.fin; state.finishing[k] = !state.finishing[k];
   renderFinishing(); updatePrice();
 }));
+
+// "Your order": one line per item (title, small detail, amount), then the total.
+function paintSummary(box, lines, totalText) {
+  box.textContent = '';
+  const add = (t, d, a, cls) => {
+    const row = document.createElement('div'); row.className = 'row' + (cls ? ' ' + cls : '');
+    const l = document.createElement('span'); const b = document.createElement('b'); b.textContent = t; l.append(b);
+    if (d) { const sm = document.createElement('small'); sm.textContent = d; l.append(sm); }
+    const r = document.createElement('span'); r.textContent = a;
+    row.append(l, r); box.append(row);
+  };
+  lines.forEach(x => add(x[0], x[1], x[2]));
+  add('Total', '', totalText.replace(/\.00$/, ''), 'total');
+}
+window.dfPaintSummary = paintSummary;
+
+// ---- Scan at the shop (replaces "Photos to PDF" where the shop has a scanner switched on) ----
+loadConfig().then(cfg => {
+  const p = cfg.prices || {};
+  if (!p.scan) return;
+  const scan = document.querySelector('#modes .mode[data-mode="scan"]');
+  const photos = document.querySelector('#modes .mode[data-mode="photos"]');
+  if (scan) scan.style.display = '';
+  if (photos) photos.style.display = 'none';
+  const sp = document.getElementById('scanPrice'); if (sp) sp.textContent = rs(p.scan) + ' per page';
+});
+document.getElementById('scanStart').addEventListener('click', () => {
+  if (needConsent()) return;
+  if (window.dfStartScan) return window.dfStartScan();
+  setStatus('Scanning is being set up at this shop. Please ask at the counter.', 'err');
+});

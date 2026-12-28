@@ -67,3 +67,162 @@ html.df-embed .price-bar{margin:22px -16px -24px;border-radius:0}
 .b-fin{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-weight:700}
 .b-fin input{width:20px;height:20px;accent-color:var(--df-navy)}
 .mode.active .tname{color:var(--df-navy)!important}.mode.active .tsub{color:#5B6680!important}
+
+/* ================= B1 design: print page layout (header, upload, options, pay) ================= */
+html,body{background:var(--df-bg)}
+.wrap{padding:0 16px 40px}
+#uploadCard{background:transparent;border:0;box-shadow:none;padding:0;margin-top:14px}
+html.df-embed #uploadCard{padding:0}
+.shop-line:empty{display:none}
+.shop-line{font-size:12.5px;color:#5B6680;margin:-4px 0 10px}
+.shop-line .shop-logo,.shop-line>span:first-of-type{display:none}
+
+/* app header: navy, rounded bottom, back button, title + step line */
+.app-head{background:var(--df-navy);border:0;border-radius:0 0 26px 26px;color:#fff}
+.app-head .inner{padding:14px 16px 18px;justify-content:flex-start;flex-wrap:wrap;gap:10px}
+.hd-back,.hd-track{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:none}
+.hd-track .ic{width:19px;height:19px}
+.hd-txt{flex:1;min-width:0}
+.hd-txt h1{margin:0;font-size:21px;font-weight:800;line-height:1.25;color:#fff}
+.hd-txt p{margin:2px 0 0;font-size:12px;color:#C9D3E8}
+.app-head .lang-sw{order:9;flex-basis:100%;margin:2px 0 0 54px;justify-content:flex-start;background:rgba(255,255,255,.1);border-color:transparent;width:max-content;max-width:max-content}
+.app-head .lang-sw button{color:#C9D3E8;padding:4px 10px;font-size:11.5px}
+.app-head .lang-sw button.on{background:#fff;color:var(--df-navy)}
+
+/* steps with connecting lines */
+.steps{gap:6px;margin:0 0 14px;align-items:center}
+.steps li{flex:1;font-size:13px;padding:0;border:0!important;gap:7px;white-space:nowrap}
+.steps li:last-child{flex:0 0 auto}
+.steps li:not(:last-child)::after{margin:0 2px 0 4px}
+.steps li.done span{font-size:0;background:var(--df-green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/15px no-repeat}
+.steps li.done{color:#5B6680}
+
+/* upload: question + 3-column tiles */
+.q-title{margin:2px 0 10px;font-size:16.5px;font-weight:800;color:var(--df-navy)}
+.modes.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.modes.tiles .mode{position:relative;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px;padding:12px 6px;min-height:84px;white-space:normal;border-radius:16px!important}
+.modes.tiles .mode .tico{background:transparent!important;width:auto;height:auto;color:var(--df-navy)!important}
+.modes.tiles .mode .tico .ic{width:22px;height:22px}
+.modes.tiles .mode .tname{font-size:13px;line-height:1.2}
+.modes.tiles .mode .tsub{font-size:11px;color:#5B6680;line-height:1.25}
+.modes.tiles .mode.active{background:var(--df-navy)!important;border:1px solid var(--df-navy)!important;color:#fff!important}
+.modes.tiles .mode.active .tico,.modes.tiles .mode.active .tname{color:#fff!important}
+.modes.tiles .mode.active .tsub{color:#C9D3E8!important}
+.modes.tiles .new-tag{position:absolute;top:6px;right:6px;font-size:9px;font-weight:800;padding:1px 5px;border-radius:6px;background:#FFF4DC;color:var(--df-brown)}
+/* protected PDF: a text link under the tiles */
+.modes.tiles .mode.link-mode{order:99;grid-column:1/-1;flex-direction:row;justify-content:flex-start;min-height:0;padding:4px 2px;background:transparent!important;border:0!important;gap:6px}
+.modes.tiles .mode.link-mode .ic{width:15px;height:15px}
+.modes.tiles .mode.link-mode .tname{font-size:13px;color:var(--df-navy)!important}
+.modes.tiles .mode.link-mode .tsub{font-size:13px;font-weight:800;color:var(--df-brown)!important}
+.modes.tiles .mode.link-mode.active{background:transparent!important;border:0!important}
+.modes.tiles .mode.link-mode.active .tname{color:var(--df-navy)!important;text-decoration:underline}
+
+/* files card */
+.files-card,.opt-card,.how-card,.sum-card,.scan-card{background:#fff;border:1px solid var(--df-line);border-radius:20px;padding:14px 16px}
+.files-card .dropzone{border:0;background:transparent;padding:6px 0;cursor:pointer}
+.dz-empty{display:flex;flex-direction:column;align-items:center;gap:3px;padding:14px 4px 10px}
+.dz-empty b{font-size:14.5px;color:var(--df-navy)}
+.dz-empty small{font-size:12px;color:#5B6680}
+.dz-file{display:none;align-items:center;gap:12px;text-align:left}
+.dropzone.has-file .dz-empty{display:none}
+.dropzone.has-file .dz-file{display:flex}
+.dropzone.compact{display:none}
+.fbadge{width:40px;height:44px;flex:none;border-radius:10px;background:#FDECEC;color:#B42318;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.dz-file .ftxt{flex:1;min-width:0;display:flex;flex-direction:column}
+.dz-file .filename{font-family:inherit;font-size:14.5px;font-weight:800;color:var(--df-navy);margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dz-file small{font-size:12.5px;color:#5B6680}
+.fok{color:var(--df-green)}
+#batchList .b-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #EEF1F6}
+#batchList .b-row::before{content:"FILE";width:40px;height:44px;flex:none;border-radius:10px;background:#FDECEC;color:#B42318;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center}
+#batchList .b-name{flex:1;min-width:0;font-weight:800;color:var(--df-navy);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#batchList .b-st{font-size:12px;color:#5B6680}
+.file-acts{display:flex;gap:10px;margin-top:10px}
+.file-acts .ghost{flex:1;margin:0;min-height:46px;border:1.5px dashed #9AA7C0;background:#fff;color:var(--df-navy);display:flex;align-items:center;justify-content:center;gap:7px}
+#panelFile .consent,#step1 > .consent{margin:12px 0 4px}
+.consent{background:transparent;border:0;padding:4px 2px}
+.consent .chk{font-size:12.5px;color:#5B6680}
+.consent .chk a{color:var(--df-navy);font-weight:800}
+.consent.need{background:#FDECEC;border:1px solid #F3B5B0;padding:10px 12px}
+#next1{position:sticky;bottom:12px;margin-top:18px;z-index:5;box-shadow:0 6px 18px rgba(10,46,110,.18)}
+
+/* scan intro */
+.scan-card{text-align:center;padding:20px 18px;margin-bottom:6px}
+.scan-ico{width:52px;height:52px;margin:0 auto 8px;border-radius:16px;background:#FFF4DC;color:var(--df-brown);display:flex;align-items:center;justify-content:center}
+.scan-ico .ic{width:26px;height:26px}
+.scan-card h3{margin:0 0 6px;font-size:17px;font-weight:800;color:var(--df-navy)}
+.scan-card p{margin:0;font-size:13px;line-height:1.5;color:#5B6680}
+.scan-price{margin-top:10px;font-weight:800;color:var(--df-brown)}
+.scan-price:empty{display:none}
+
+/* options */
+.chip-row{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px}
+.file-chip{font-family:inherit;flex:none;background:var(--df-navy);color:#fff;font-weight:800;font-size:12.5px;padding:9px 13px;border-radius:100px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.file-chip:empty{display:none}
+.opt-card{margin-bottom:12px}
+.opt-card .group-label{margin:12px 0 8px}
+.opt-card > .group-label:first-child{margin-top:2px}
+.stepper{gap:12px;align-items:center}
+.stepper input{border:0;background:transparent;font-size:20px;font-weight:800;color:var(--df-navy);width:56px}
+.fin-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.fin-head b{font-size:15.5px;font-weight:800;color:var(--df-navy)}
+.fin-head .new-pill{margin:0}
+.fcard{flex-wrap:wrap}
+.fcard .fextra{flex-basis:100%;font-size:12px;font-weight:800;color:var(--df-brown);padding-left:2px}
+.fcard .fextra:empty{display:none}
+#finishNote{font-weight:500;color:#5B6680;font-size:12px}
+#batchOpts .b-card{background:#fff;border:1px solid var(--df-line);border-radius:18px}
+
+/* bottom bar on options: total left, Continue right */
+.price-bar{position:sticky;bottom:0;margin:16px -16px 0;padding:12px 16px;border-radius:0;align-items:center;gap:12px;z-index:6}
+.pb-txt{min-width:0}
+.price-bar .label{font-size:12px;letter-spacing:0;text-transform:none;font-weight:600}
+.price-bar .amount{font-size:24px;line-height:1.15}
+.price-bar .sub{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.price-bar #next2{flex:none;width:auto;min-width:148px;margin:0}
+
+/* pay: how card, order card, coupon, buttons */
+.how-card{margin-bottom:12px}
+.how-card h3,.sum-card h3{margin:0 0 10px;font-size:16px;font-weight:800;color:var(--df-navy)}
+.cards.how .ocard{gap:2px}
+.cards.how .hico{width:20px;height:20px;color:var(--df-navy);margin-bottom:4px}
+.cards.how .hico svg{width:20px;height:20px}
+.sum-card .summary{border:0;padding:0;background:transparent}
+.summary .row{padding:9px 0;border-bottom:1px solid #EEF1F6;align-items:flex-start}
+.summary .row span:first-child{display:flex;flex-direction:column;color:var(--df-navy)}
+.summary .row span:first-child b{font-weight:800;font-size:14px}
+.summary .row span:first-child small{font-size:12px;color:#5B6680;font-weight:500}
+.summary .row span:last-child{font-weight:800;color:var(--df-navy)}
+.summary .row.total{border-top:1.5px solid var(--df-navy);border-bottom:0;padding-top:12px;margin-top:2px}
+.summary .row.total span{font-size:17px}
+.coupon-row{margin-top:12px}
+.coupon-row input{border-radius:14px;background:#fff}
+.coupon-row .ghost{border:1.5px solid var(--df-navy);color:var(--df-navy)}
+#couponMsg:empty,#acctMsg:empty{display:none}
+.acct-link{font-size:12.5px;font-weight:700;color:#5B6680;margin:8px 2px 0}
+.linkbtn{border:0;background:none;padding:0;font:inherit;font-weight:800;color:var(--df-brown);cursor:pointer}
+#payBtn{margin-top:18px}
+#counterBox .counter-btn{width:100%;margin-top:10px;min-height:50px;background:#fff;border:1px solid #D5DBE6;color:var(--df-navy);display:flex;align-items:center;justify-content:center;gap:8px}
+#counterNote{text-align:center;font-size:12px}
+.pay-foot,#payNowNote{text-align:center;font-size:12px;color:#5B6680}
+#payNowNote:empty{display:none!important}
+
+/* in-page Back buttons only inside the DocuFast app (its own header has the back arrow) */
+.embed-only{display:none}
+html.df-embed .embed-only{display:flex}
+/* fixes: header not sticky, language switch on its own line, tile details always shown */
+.app-head{position:relative}
+.app-head .inner::after{content:"";flex-basis:100%;order:8;height:0}
+.app-head .lang-sw{flex:0 0 auto;margin:0 0 0 54px}
+.modes.tiles .mode .tsub{display:block!important;margin-top:0}
+.modes.tiles .mode{box-shadow:none;min-height:84px}
+.modes.tiles .mode.link-mode{box-shadow:none!important;min-height:0!important}
+.upload-status.ok{display:none}
+.modes.tiles .mode.link-mode > *{flex:none!important;width:auto!important}.modes.tiles .mode.link-mode{justify-content:flex-start!important;text-align:left}
+.summary .row:has(+ .row.total){border-bottom:0}
+#counterBox .counter-btn{border-style:solid!important}
+#batchAdd{display:none!important}
+#batchList .b-row{border:0;border-bottom:1px solid #EEF1F6;border-radius:0;padding:10px 0;background:transparent}
+#batchList .b-row:last-child{border-bottom:0}
+#batchList .b-name{font-family:inherit}
+#batchList .b-x{width:32px;height:32px}
+#next1:disabled{position:static;box-shadow:none}
