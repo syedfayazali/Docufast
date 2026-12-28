@@ -13,6 +13,9 @@
 //          each file's own settings, when given, win over the order's;
 //          one order with one payment (the website's multi-file order); the answer adds codes:[…] and files.
 //   { action:'list', refs:[...] }  -> { orders: [...] }   for the DocuFast admin's "WhatsApp prints" page
+//   { action:'scan', shopSlug, appRef } -> { code, price, shop, watchUrl }   "Scan at the shop" from the chat: the
+//          customer agreed to the privacy note in the chat; watchUrl opens the live scan page (their reference in the #hash).
+//          list also answers scans:[…] (the chat customer's scans, same shape as the app's).
 //   { action:'rate', code, appRef, rating } -> { ok } | 400 { error }   the customer's 1-5 star rating of a delivered/printed
 //          order, from WhatsApp (same private order rating as the app's); only for an order placed with that appRef
 //   create (one file) also takes pageRange ('2-5', '1, 3, 7'): only those pages of a PDF are printed and billed.
@@ -38,6 +41,8 @@ import { holdForCounter } from '@/lib/orders/counter';
 import { createBatchAndRespond } from '@/pages/api/jobs/batch';
 import { getActiveService } from '@/lib/catalog/services';
 import { addOrderRating } from '@/lib/reviews/reviews';
+import { startScan, scansForRef } from '@/lib/scans/scans';
+import { getShopBySlug } from '@/lib/shops/shops';
 
 // Sheets the bot makes itself (passport photos, collage, ID card / passport copy): the same tool fee as the
 // website's tools when the owner has switched that fee on, and "print at true size" for the sized sheets.
@@ -180,7 +185,18 @@ async function handler(req, res) {
       createdAt: r.created_at, printedAt: r.printed_at, collectedAt: r.collected_at, shop: r.shop, paper: r.paper === 'glossy' ? 'glossy' : 'plain',
       // Unpaid: the signed pay link again, so the bot's "My orders" can offer a Pay button.
       ...(r.status === 'pending_payment' && r.payment_provider !== 'test' ? { payUrl: getBaseUrl(req) + payPath(r.code) } : {}),
-    })) };
+    })), scans: (await Promise.all(refs.slice(0, 20).map((ref) => scansForRef(ref).then((xs) => xs.map((x) => ({ ...x, ref }))).catch(() => [])))).flat() };
+  }
+
+  if (b.action === 'scan') {
+    const appRef = String(b.appRef || '');
+    if (!/^[a-f0-9]{48}$/.test(appRef)) throw fail(400, 'Invalid reference');
+    const shop = await getShopBySlug(String(b.shopSlug || '').slice(0, 80));
+    if (!shop) throw fail(404, 'Shop not found.');
+    const open = await query(`SELECT count(*)::int AS n FROM scans WHERE app_ref=$1 AND status IN ('waiting','scanning') AND created_at > now() - interval '2 hours'`, [appRef]);
+    if (open.rows[0].n >= 3) throw fail(429, 'You already have scans waiting. Finish or cancel one first.');
+    const r = await startScan(shop, { consent: true, appRef });
+    return { code: r.code, price: r.price, shop: shop.name, watchUrl: `${getBaseUrl(req)}/?shop=${encodeURIComponent(shop.slug)}&scan=${r.code}#ref=${appRef}` };
   }
 
   if (b.action === 'rate') {

@@ -9,6 +9,12 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const rs = (p) => '₹' + (p / 100).toFixed(p % 100 ? 2 : 0);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const shop = new URLSearchParams(location.search).get('shop') || '';
+// Opened from My prints in the DocuFast app (or the WhatsApp link): ?scan=<code> and the customer's
+// private reference (the #hash, kept by app.js for this tab) open their scan on any device.
+const askScan = (/^S[A-Z0-9]{5}$/.exec(String(new URLSearchParams(location.search).get('scan') || '').toUpperCase()) || [])[0] || null;
+const myRef = () => {
+  try { const m = /(?:^|[#&])ref=([A-Za-z0-9_-]{24,80})/.exec(location.hash); return (m && m[1]) || sessionStorage.getItem('df_app_ref') || ''; } catch { return ''; }
+};
 const KEY = 'df_scan_' + shop;
 const inApp = () => !!window.dfInApp;
 
@@ -16,6 +22,7 @@ let st = null;          // { code, token }
 let scan = null;        // last view from the server
 let view = 'code';      // code | pages | send | counter | done
 let timer = null, cfg = null, busy = false, lastSig = '', backToPages = false;
+let seen = null;        // page ids already shown: a page that arrives after that fills in from the top
 const srcs = {};
 const send = { format: 'pdf', fileName: '', email: '', useEmail: false, whatsapp: false, myDocs: true, download: true };
 
@@ -33,7 +40,7 @@ const ICON = {
 };
 
 async function call(method, path, body) {
-  const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json', 'X-Scan-Token': st?.token || '' }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json', 'X-Scan-Token': st?.token || '', ...(st?.ref || myRef() ? { 'X-Scan-Ref': st?.ref || myRef() } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong. Please try again.'), { status: r.status });
   return d;
@@ -93,7 +100,7 @@ async function refresh() {
   else if (scan.status === 'done') { if (view !== 'send' && !(view === 'pages' && backToPages)) view = 'send'; stopPoll(); }
   else if (view === 'code' && (scan.status !== 'waiting' || scan.count)) view = 'pages';
   // Redraw only when something changed (never while the customer is typing on the Send step).
-  const sig = [view, scan.status, scan.count, scan.amount, scan.pages.map((p) => p.id).join(',')].join('|');
+  const sig = [view, scan.status, scan.count, scan.amount, scan.busy, scan.pages.map((p) => p.id).join(',')].join('|');
   if (sig === lastSig && before === view) return;
   lastSig = sig;
   render();
@@ -112,6 +119,7 @@ function render() {
   else if (view === 'counter') { setSub('Pay at the counter'); box.innerHTML = steps(3) + counterHtml(); }
   else { setSub('Scan sent'); box.innerHTML = doneHtml(); afterDone(); }
   wire();
+  seen = new Set((scan.pages || []).map((p) => p.id));
 }
 function codeHtml() {
   const started = scan.status !== 'waiting';
@@ -127,10 +135,15 @@ function codeHtml() {
 }
 function pagesHtml() {
   const scanning = scan.status === 'scanning' || scan.status === 'waiting';
-  const tiles = scan.pages.map((p) => `<div class="sc-page" data-big="${esc(p.src)}"><img src="${esc(p.src)}" alt="Page ${p.n}" loading="lazy"><i class="sc-n">${p.n}</i><button type="button" class="sc-del" data-del="${esc(p.id)}" aria-label="Delete page ${p.n}">${ICON.trash}</button></div>`).join('');
-  const next = scanning ? `<div class="sc-page sc-next">${ICON.scan}<b>Scanning<br>page ${scan.count + 1}…</b></div>` : '';
+  const fresh = scan.pages.filter((p) => seen && !seen.has(p.id));
+  const tiles = scan.pages.map((p) => `<div class="sc-page${seen && !seen.has(p.id) ? ' sc-in' : ''}" data-big="${esc(p.src)}"><img src="${esc(p.src)}" alt="Page ${p.n}" loading="lazy"><i class="sc-n">${p.n}</i><button type="button" class="sc-del" data-del="${esc(p.id)}" aria-label="Delete page ${p.n}">${ICON.trash}</button></div>`).join('');
+  const next = !scanning ? ''
+    : scan.busy ? `<div class="sc-page sc-now" aria-hidden="true"><b>Scanning<br>page ${scan.count + 1}…</b></div>`
+    : `<div class="sc-page sc-next">${ICON.scan}<b>Waiting for<br>page ${scan.count + 1}</b></div>`;
+  const status = !scanning ? '' : scan.busy ? `<span class="sc-status" role="status">Scanning page ${scan.count + 1}…</span>`
+    : fresh.length ? `<span class="sc-status ok" role="status">✓ Page ${fresh[fresh.length - 1].n} is here</span>` : '';
   return `<div class="sc-head"><b>${plural(scan.count, 'page')} so far</b>${scanning ? '<span class="sc-live"><i class="sc-dot"></i> Live from the shop</span>' : ''}</div>
-  <div class="sc-grid">${tiles}${next}</div>
+  <div class="sc-grid">${tiles}${next}</div>${status}
   <p class="sc-hint">Tap a page to see it big.</p>
   <div class="sc-card sc-row">${ICON.scan}<div><b>Page not clear?</b><span>Delete it and ask the shop to scan it again</span></div></div>
   <div class="price-bar sc-bar"><div class="pb-txt"><div class="label">So far</div><div class="amount">${rs(scan.amount)}</div><div class="sub">${plural(scan.count, 'page')} × ${rs(scan.price)}</div></div>
@@ -292,7 +305,9 @@ async function printToo(btn) {
 fetch('/api/config?shop=' + encodeURIComponent(shop)).then((r) => r.json()).then((c) => { cfg = c; }).catch(() => {});
 window.dfStartScan = begin;
 try { st = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { st = null; }
-if (st && st.code && st.token) {
+if (askScan && (!st || st.code !== askScan) && myRef()) { st = { code: askScan, token: '', ref: myRef() }; save(); }
+if (askScan) { try { const u = new URL(location.href); u.searchParams.delete('scan'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch { /* old browser */ } }
+if (st && st.code && (st.token || st.ref)) {
   view = 'code';
   open(); refresh().then(() => { if (scan && !scan.paid) startPoll(); });
 }

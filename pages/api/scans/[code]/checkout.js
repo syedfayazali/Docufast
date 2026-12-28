@@ -2,13 +2,13 @@
 // Online: answers a Razorpay order to pay. Counter: the shop takes the money and taps "Got cash".
 import { api, fail } from '@/lib/api';
 import { scanForCustomer, checkout, view, getScan } from '@/lib/scans/scans';
-import { tokenOf } from '@/lib/scans/http';
+import { tokenOf, refOf } from '@/lib/scans/http';
 import { createOrder, isConfigured } from '@/lib/razorpay';
 import { getShopById } from '@/lib/shops/shops';
 import { settings } from '@/lib/settings';
 
 async function post(req) {
-  const s = await scanForCustomer(req.query.code, tokenOf(req));
+  const s = await scanForCustomer(req.query.code, tokenOf(req), refOf(req));
   const b = req.body || {};
   const mode = b.mode === 'counter' ? 'counter' : 'online';
   if (mode === 'counter') {

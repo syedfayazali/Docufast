@@ -109,9 +109,16 @@
 
   // ---------------------------------------------------------------- the scanning page
   let cur = null, poll = null, src = 'camera', colour = true, found = null, scanning = false;
+  // Live scanning look: the page being scanned shows in a frame with a moving line and what is
+  // happening now; a page that has just arrived fills in from the top. Pages already there don't.
+  let phase = 'start', phaseTimer = null, seen = null;
+  const PHASE = { start: 'Starting scan…', scan: 'Scanning…', camera: 'Preparing the photo…', send: 'Sending to customer…' };
+  const setPhase = (p) => { phase = p; const el = $('spPhase'); if (el) el.textContent = PHASE[p]; };
+  const busy = (on) => cur && fetch(`/api/admin/scans/${cur.code}`, { method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'busy', on }) }).catch(() => {});
   const pref = (() => { try { return localStorage.getItem('df_scan_src'); } catch { return null; } })();
 
   async function openScan(code) {
+    seen = null;
     $('ordHome').hidden = true; $('scanPage').hidden = false; $('spTitle').textContent = 'Scanning ' + code;
     $('spBody').innerHTML = '<p class="hint">Opening…</p>';
     window.scrollTo({ top: 0 });
@@ -159,14 +166,16 @@
       </div>
       <div class="sp-chips"><button type="button" class="${colour ? 'on' : ''}" data-col="1">Colour</button><button type="button" class="${colour ? '' : 'on'}" data-col="0">Black &amp; white</button>${src === 'scanner' ? '<span>300 dpi</span>' : ''}</div>
     </div>` : ''}
+    ${scanning ? `<div class="sp-live"><div class="sp-frame" aria-hidden="true"><span>Page ${cur.count + 1} is coming from the ${src === 'scanner' ? 'scanner' : 'camera'}</span></div><b class="sp-chip" id="spPhase" role="status">${PHASE[phase]}</b></div>` : ''}
     <div class="sp-head"><b>Sent to customer</b><span>${plural(cur.count, 'page')}</span></div>
-    <div class="sp-grid">${cur.pages.map((p) => `<div class="sp-page"><img src="${esc(p.src)}" alt="Page ${p.n}" loading="lazy"><i>${p.n}</i>${open ? `<button type="button" data-del="${esc(p.id)}" aria-label="Delete page ${p.n}"><i class="ic" data-ic="trash"></i></button>` : ''}</div>`).join('')}
-      ${scanning ? `<div class="sp-page sp-next"><i class="ic" data-ic="scan"></i><b>Scanning<br>page ${cur.count + 1}…</b></div>` : ''}</div>
+    <div class="sp-grid">${cur.pages.map((p) => `<div class="sp-page${seen && !seen.has(p.id) ? ' sp-in' : ''}"><img src="${esc(p.src)}" alt="Page ${p.n}" loading="lazy"><i>${p.n}</i>${open ? `<button type="button" data-del="${esc(p.id)}" aria-label="Delete page ${p.n}"><i class="ic" data-ic="trash"></i></button>` : ''}</div>`).join('')}
+</div>
     <p class="hint">${open ? (src === 'scanner' ? 'Put the next page on the glass and tap Scan.' : 'Hold the phone over the page, fill the screen with it, and take the photo.') + ' The customer can delete a page and ask again. When all pages are in, tap Finish.' : ''}</p>
     <p class="cb-msg" id="spMsg"></p>
     <div class="sp-bar"><button class="btn" type="button" id="spFinish" ${scanning ? 'disabled' : ''}>${open ? 'Finish' : 'Close'}</button>${open ? `<button class="btn primary" type="button" id="spScan" ${scanning ? 'disabled' : ''}><i class="ic" data-ic="${src === 'scanner' ? 'scan' : 'camera'}"></i> ${scanning ? 'Scanning…' : (src === 'scanner' ? 'Scan page ' : 'Photo of page ') + (cur.count + 1)}</button>` : ''}</div>
     <input type="file" id="spCam" accept="image/*" capture="environment" hidden>`;
     icons($('spBody'));
+    seen = new Set(cur.pages.map((p) => p.id));
     const body = $('spBody');
     body.querySelectorAll('[data-src]').forEach((b) => b.onclick = () => { src = b.dataset.src; try { localStorage.setItem('df_scan_src', src); } catch { /* */ } if (src === 'scanner' && !(found && found.ok)) scanner.find().then((f) => { found = f; paint(); }); paint(); });
     body.querySelectorAll('[data-col]').forEach((b) => b.onclick = () => { colour = b.dataset.col === '1'; paint(); });
@@ -204,14 +213,16 @@
   }
   async function sendPage(make) {
     if (scanning || !cur) return;
-    scanning = true; paint();
+    scanning = true; phase = src === 'scanner' ? 'start' : 'camera'; paint(); busy(true);
+    clearTimeout(phaseTimer); if (src === 'scanner') phaseTimer = setTimeout(() => setPhase('scan'), 1500);
     try {
       const blob = await make();
+      clearTimeout(phaseTimer); setPhase('send');
       const r = await fetch(`/api/admin/scans/${cur.code}/pages`, { method: 'POST', headers: { ...H(), 'Content-Type': 'image/jpeg' }, body: blob });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Could not send the page.');
       cur = d.scan; scanning = false; paint(); msg('✓ Page ' + cur.count + ' sent to the customer.');
-    } catch (e) { scanning = false; paint(); msg(e.message, true); }
+    } catch (e) { clearTimeout(phaseTimer); scanning = false; busy(false); paint(); msg(e.message, true); }
   }
   async function delPage(id) {
     if (!confirm('Delete this page? The customer stops seeing it.')) return;

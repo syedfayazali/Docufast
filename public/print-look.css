@@ -317,3 +317,15 @@ html.df-embed .embed-only{display:flex}
 .modes.tiles .mode.prot-tile.active{background:#FFF8EA!important;border:2px solid #F5A623!important}
 .modes.tiles .mode.prot-tile.active .tname{color:var(--df-navy)!important}
 .prot-tile[data-span="1"] .pt-long{display:none!important}
+/* Scan at the shop: live scanning look (the page being scanned, and a new page filling in from the top) */
+.sc-now{cursor:default;background:#1B1F2A;border:2px solid #8EA2D8;color:#C9D0E0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:0 8px}
+.sc-now b{font-size:11.5px;line-height:1.3}
+.sc-now::after{content:'';position:absolute;left:-2px;right:-2px;top:0;height:2px;background:#8EA2D8;box-shadow:0 0 8px 2px rgba(142,162,216,.8);animation:dfSweep 2.4s ease-in-out infinite alternate}
+.sc-in img{animation:dfReveal 1.2s linear both}
+.sc-in::after{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:#8EA2D8;box-shadow:0 0 8px 2px rgba(142,162,216,.8);animation:dfLine 1.2s linear both;pointer-events:none}
+.sc-status{display:inline-block;margin:10px 0 0;background:#fff;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:700;color:var(--df-navy,#0A2E6E);box-shadow:0 1px 4px rgba(10,46,110,.16)}
+.sc-status.ok{background:#E7F5EC;color:#1E6B43;box-shadow:none}
+@keyframes dfSweep{from{top:0}to{top:calc(100% - 2px)}}
+@keyframes dfReveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes dfLine{0%{top:0;opacity:1}96%{top:calc(100% - 2px);opacity:1}100%{top:calc(100% - 2px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sc-now::after,.sc-in img,.sc-in::after{animation:none}.sc-in::after{display:none}}

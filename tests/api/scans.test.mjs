@@ -3,7 +3,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { start, stop, actor, sql, OWNER_KEY, BASE } from './harness.mjs';
+import { start, stop, actor, sql, OWNER_KEY, BASE, PUSH_FILE } from './harness.mjs';
 
 const owner = actor();
 const PIN = '573920', PIN2 = '681204';
@@ -14,6 +14,7 @@ const S = {};
 const raw = (path, buf, headers) => fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-real-ip': '10.9.9.9', ...headers }, body: buf });
 const cust = actor();
 const tok = () => ({ 'x-scan-token': S.token });
+const pushes = () => readFileSync(PUSH_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 
 before(start, { timeout: 180000 });
 after(stop);
@@ -166,6 +167,41 @@ test('shop taps Finish: needs a page; then the customer moves on to pay and the 
   const c = await cust.post(`/api/scans/${F.code}/checkout`, { mode: 'counter', format: 'pdf' }, t);
   assert.equal(c.status, 200, c.text); assert.equal(c.body.scan.status, 'counter');
   assert.equal((await staff().post(`/api/admin/scans/${F.code}`, { action: 'cash' })).status, 200);
+});
+
+test('app customer: scan opens with their reference, shows in My prints and the live card, and they get updates', async () => {
+  const ref = 'a1'.repeat(24);
+  const r = await cust.post('/api/scans', { shop: 'scan-shop', consent: true, appRef: ref });
+  const T = r.body; const byRef = { 'x-scan-ref': ref };
+  assert.equal((await actor().get(`/api/scans/${T.code}`, byRef)).status, 200, 'their reference opens it on another device');
+  assert.equal((await actor().get(`/api/scans/${T.code}`, { 'x-scan-ref': 'b2'.repeat(24) })).status, 404, 'another reference does not');
+  const live0 = await actor().post('/api/app-orders', { ref, live: true });
+  assert.equal(live0.status, 200, live0.text);
+  assert.equal(live0.body.live.find((x) => x.code === T.code)?.stage, 'scan_waiting');
+  const before = pushes().length;
+  assert.equal((await staff().post(`/api/admin/scans/${T.code}`, { action: 'join' })).status, 200);
+  assert.equal((await staff().post(`/api/admin/scans/${T.code}`, { action: 'busy', on: true })).status, 200);
+  let v = await actor().get(`/api/scans/${T.code}`, byRef);
+  assert.equal(v.body.busy, true, 'the customer sees the shop scanning');
+  assert.equal((await raw(`/api/admin/scans/${T.code}/pages`, JPG, { 'x-staff-slug': 'scan-shop', 'x-staff-pin': PIN })).status, 200);
+  v = await actor().get(`/api/scans/${T.code}`, byRef);
+  assert.equal(v.body.busy, false, 'a page arriving ends it'); assert.equal(v.body.count, 1);
+  assert.equal((await raw(`/api/admin/scans/${T.code}/pages`, JPG, { 'x-staff-slug': 'scan-shop', 'x-staff-pin': PIN })).status, 200);
+  assert.equal((await staff().post(`/api/admin/scans/${T.code}`, { action: 'finish' })).status, 200);
+  const live1 = (await actor().post('/api/app-orders', { ref, live: true })).body.live.find((x) => x.code === T.code);
+  assert.equal(live1.stage, 'scan_choose'); assert.equal(live1.pages, 2); assert.equal(live1.amount, 600);
+  assert.equal((await actor().post(`/api/scans/${T.code}/checkout`, { mode: 'counter', format: 'pdf', fileName: 'Land papers' }, byRef)).status, 200, 'pays with their reference too');
+  assert.equal((await staff().post(`/api/admin/scans/${T.code}`, { action: 'cash' })).status, 200);
+  await new Promise((res) => setTimeout(res, 800));
+  const mine = pushes().slice(before).filter((p) => p.customer === ref);
+  assert.deepEqual(mine.map((p) => p.tag), [`scan-${T.code}-started`, `scan-${T.code}-ready`, `scan-${T.code}-sent`]);
+  assert.match(mine[1].title, /2 pages are scanned/); assert.equal(mine[1].url, `/print/scan-shop/order?scan=${T.code}`);
+  assert.equal(mine[2].scanFile.code, T.code); assert.match(mine[2].scanFile.key, /^[A-Z0-9]{10}$/);
+  const list = await actor().post('/api/app-orders', { ref });
+  const row = list.body.orders.find((o) => o.code === T.code);
+  assert.equal(row.kind, 'scan'); assert.equal(row.status, 'scan_sent'); assert.equal(row.fileName, 'Land papers.pdf'); assert.equal(row.pages, 2);
+  assert.ok(!(await actor().post('/api/app-orders', { ref, live: true })).body.live.some((x) => x.code === T.code), 'off the live card once sent');
+  assert.ok(!list.body.orders.some((o) => o.kind !== 'scan' && o.files.some((f) => /Land papers/.test(f.name))), 'the ledger order is not listed twice');
 });
 
 test('app admin link: owner routes refuse a made-up app token or a missing admin name', async () => {

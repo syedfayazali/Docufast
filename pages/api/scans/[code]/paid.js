@@ -3,11 +3,11 @@
 // and e-mailed if the customer asked.
 import { api, fail } from '@/lib/api';
 import { scanForCustomer, markScanPaid, view } from '@/lib/scans/scans';
-import { tokenOf } from '@/lib/scans/http';
+import { tokenOf, refOf } from '@/lib/scans/http';
 import { verifySignature } from '@/lib/razorpay';
 
 async function post(req) {
-  const s = await scanForCustomer(req.query.code, tokenOf(req));
+  const s = await scanForCustomer(req.query.code, tokenOf(req), refOf(req));
   const b = req.body || {};
   if (!s.razorpay_order_id || b.razorpay_order_id !== s.razorpay_order_id) throw fail(400, 'This payment is not for this scan.');
   if (!verifySignature(b)) throw fail(400, 'Payment could not be verified.');
