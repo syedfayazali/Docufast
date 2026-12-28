@@ -108,11 +108,34 @@
       const r = await fetch(`/api/admin/scans/${code}`, { method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'cash' }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Could not update.');
-      btn.textContent = '✓ Paid. File sent to the customer.';
+      btn.textContent = d.email && d.email.error ? '✓ Paid. The e-mail did not go.' : '✓ Paid. File sent to the customer.';
       setTimeout(loadRequests, 1500);
       if (cur && cur.code === code) { cur = d; paint(); }
+      // The customer asked for an e-mail and it didn't go: say why and offer to send it again.
+      if (d.email && d.email.error && !(cur && cur.code === code)) {
+        if (await ask(`Paid. The customer can download the file on their phone, but the e-mail to ${d.email.to} did not go: ${d.email.error}\nSend the e-mail again?`, { ok: 'Send again' })) resendEmail(code);
+      }
     } catch (e) { alert(e.message); btn.disabled = false; btn.textContent = t; }
   }
+  // Sends the customer's scan e-mail again (after a failure, or when the customer says it never came).
+  async function resendEmail(code, btn) {
+    const t = btn && btn.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending the e-mail…'; }
+    try {
+      const r = await fetch(`/api/admin/scans/${code}`, { method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'email' }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not send the e-mail.');
+      if (cur && cur.code === code) { cur = d; paint(); }
+      else (window.dfAlert ? window.dfAlert('E-mail sent to the customer.') : alert('E-mail sent to the customer.'));
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = t; }
+      window.dfAlert ? window.dfAlert(e.message) : alert(e.message);
+    }
+  }
+  const emailLine = (d) => !d.email ? '' : d.email.sent
+    ? `<br>E-mail sent to ${esc(d.email.to)}. <button class="btn sp-mail" type="button" id="spMail">Send e-mail again</button>`
+    : d.email.error ? `<br><b>The e-mail to ${esc(d.email.to)} did not go:</b> ${esc(d.email.error)} <button class="btn primary sp-mail" type="button" id="spMail">Send e-mail again</button>`
+    : `<br>Sending the e-mail to ${esc(d.email.to)}…`;
 
   // ---------------------------------------------------------------- the scanning page
   let cur = null, poll = null, src = 'camera', colour = true, found = null, scanning = false;
@@ -153,7 +176,7 @@
     } catch { /* offline for a moment */ }
   }
   const imgs = {};
-  const sig = (d) => [d.status, d.count, d.pages.map((p) => p.id).join(',')].join('|');
+  const sig = (d) => [d.status, d.count, d.pages.map((p) => p.id).join(','), d.email ? `${d.email.sent}${d.email.error}` : ''].join('|');
   const keepSrc = (d) => { for (const p of d.pages) { if (imgs[p.id]) p.src = imgs[p.id]; else imgs[p.id] = p.src; } };
 
   function paint() {
@@ -163,7 +186,7 @@
     const kind = scanner.kind();
     const sName = found && found.ok ? (found.name || 'Scanner') + ' ready' : found ? (found.error || 'No scanner found') : 'Looking for a scanner…';
     const head = cur.status === 'counter' ? `<div class="sp-note pay">The customer chose <b>pay at the counter</b>: collect ${rs(cur.amount)} and tap Got cash.<br><button class="btn primary" type="button" id="spCash">Got cash · ${rs(cur.amount)}</button></div>`
-      : cur.paid ? '<div class="sp-note ok">Paid. The customer has the file. Pages disappear from this screen now.</div>'
+      : cur.paid ? `<div class="sp-note ${cur.email && cur.email.error ? 'warn' : 'ok'}">Paid. The customer has the file on their phone. Pages disappear from this screen now.${emailLine(cur)}</div>`
       : cur.status === 'done' ? `<div class="sp-note">${cur.doneBy === 'shop' ? 'Scanning finished.' : 'The customer tapped <b>All pages done</b>.'} The customer now chooses PDF or photos and pays. For more pages, they start a new scan.</div>` : '';
     $('spBody').innerHTML = `${head}
     ${open ? `<div class="card sp-card"><div class="sp-lbl">SCAN WITH</div>
@@ -190,6 +213,7 @@
     body.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => delPage(b.dataset.del));
     $('spFinish').onclick = finishScan;
     if ($('spCash')) $('spCash').onclick = (e) => gotCash(cur.code, e.currentTarget);
+    if ($('spMail')) $('spMail').onclick = (e) => resendEmail(cur.code, e.currentTarget);
     if ($('spScan')) $('spScan').onclick = () => (src === 'scanner' ? scanPage() : $('spCam').click());
     $('spCam').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; await sendPage(() => cleanPhoto(f, !colour)); };
   }

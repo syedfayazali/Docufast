@@ -91,7 +91,7 @@ test('All pages done closes it for the shop; online pay is off in tests, so pay 
   assert.equal((await staff().post(`/api/admin/scans/${S.code}`, { action: 'cash' })).status, 409, 'no cash before the customer chooses the counter');
   assert.equal((await cust.post(`/api/scans/${S.code}/checkout`, { mode: 'online' }, tok())).status, 503);
   assert.equal((await cust.post(`/api/scans/${S.code}/checkout`, { mode: 'counter', email: 'not-an-email' }, tok())).status, 400);
-  const c = await cust.post(`/api/scans/${S.code}/checkout`, { mode: 'counter', format: 'pdf', fileName: 'Land / documents', whatsapp: true }, tok());
+  const c = await cust.post(`/api/scans/${S.code}/checkout`, { mode: 'counter', format: 'pdf', fileName: 'Land / documents', whatsapp: true, email: 'ravi@example.com' }, tok());
   assert.equal(c.status, 200, c.text); assert.equal(c.body.amount, 600); assert.equal(c.body.scan.status, 'counter');
   assert.equal(c.body.scan.fileName, 'Land documents');
 });
@@ -104,6 +104,18 @@ test('shop takes the cash: the scan is paid, counted as a finished order, never 
   const [j] = await sql(`SELECT status, payment_provider, amount, blob_url, service_id, shop_id FROM jobs WHERE code=$1`, [s.job_code]);
   assert.deepEqual({ ...j }, { status: 'printed', payment_provider: 'counter', amount: 600, blob_url: null, service_id: 'scan', shop_id: S['scan-shop'] });
   assert.equal((await staff().post(`/api/admin/scans/${S.code}`, { action: 'cash' })).status, 409, 'cannot be paid twice');
+});
+
+test('an e-mail that does not go says why, to the shop and the customer, and the shop can send it again', async () => {
+  // Mail is not set up in tests, so the send fails the same way a refused send does.
+  const [row] = await sql(`SELECT emailed_at, email_error FROM scans WHERE code=$1`, [S.code]);
+  assert.equal(row.emailed_at, null); assert.ok(row.email_error);
+  const shop = await staff().get(`/api/admin/scans/${S.code}`);
+  assert.deepEqual(shop.body.email, { to: 'ra•••@example.com', sent: false, error: 'e-mail is not set up yet.' });
+  const v = await cust.get(`/api/scans/${S.code}`, tok());
+  assert.equal(v.body.emailTo, 'ravi@example.com'); assert.equal(v.body.emailedTo, null); assert.equal(v.body.emailError, 'e-mail is not set up yet.');
+  const again = await staff().post(`/api/admin/scans/${S.code}`, { action: 'email' });
+  assert.equal(again.status, 502); assert.match(again.body.error, /e-mail didn't go/);
 });
 
 test('customer downloads the PDF and each page as JPG; WhatsApp key works, a wrong one does not', async () => {

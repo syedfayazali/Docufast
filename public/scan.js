@@ -59,7 +59,7 @@ function open() {
   window.scrollTo({ top: 0 });
 }
 function close() {
-  stopPoll(); st = null; scan = null; save();
+  stopPoll(); st = null; scan = null; paidSeen = 0; save();
   $('scanCard').style.display = 'none';
   $('uploadCard').style.display = '';
   if (cfg?.shopName) setTitle('Print at ' + cfg.shopName);
@@ -87,6 +87,13 @@ async function begin() {
 
 // ---- live updates ----
 function startPoll() { stopPoll(); timer = setInterval(refresh, 2500); }
+// After paying, the e-mail can still be on its way: keep asking (up to 90 seconds) until it went or failed.
+let paidSeen = 0;
+const mailWaitOver = () => paidSeen && Date.now() - paidSeen > 90000;
+function mailPending() {
+  if (!paidSeen) paidSeen = Date.now();
+  return !!scan.emailTo && !scan.emailedTo && !scan.emailError && !mailWaitOver();
+}
 function stopPoll() { if (timer) clearInterval(timer); timer = null; }
 async function refresh() {
   if (!st) return;
@@ -95,14 +102,14 @@ async function refresh() {
   // Keep each page's first image link (valid an hour) so the phone doesn't download it again every poll.
   for (const p of scan.pages) { if (srcs[p.id]) p.src = srcs[p.id]; else srcs[p.id] = p.src; }
   const before = view;
-  if (scan.paid) { view = 'done'; stopPoll(); }
+  if (scan.paid) { view = 'done'; if (!mailPending()) stopPoll(); }
   else if (scan.status === 'counter') view = 'counter';
   // Finished (the shop tapped Finish, or this phone tapped All pages done): on to "how do you want it",
   // unless the customer went back to look at the pages themselves.
   else if (scan.status === 'done') { if (view !== 'send' && !(view === 'pages' && backToPages)) view = 'send'; stopPoll(); }
   else if (view === 'code' && (scan.status !== 'waiting' || scan.count)) view = 'pages';
   // Redraw only when something changed (never while the customer is typing on the Send step).
-  const sig = [view, scan.status, scan.count, scan.amount, scan.busy, scan.pages.map((p) => p.id).join(',')].join('|');
+  const sig = [view, scan.status, scan.count, scan.amount, scan.busy, scan.pages.map((p) => p.id).join(','), scan.emailedTo, scan.emailError, mailWaitOver()].join('|');
   if (sig === lastSig && before === view) return;
   lastSig = sig;
   render();
@@ -189,8 +196,10 @@ function doneHtml() {
   const f = scan.files || {};
   const name = esc(scan.fileName || 'Scan');
   const rows = [];
+  const to = scan.emailTo || (send.useEmail && send.email) || '';
   if (scan.emailedTo) rows.push(`<div class="sc-opt"><span class="sc-ico ok">${ICON.check}</span><div class="sc-ot"><b>Sent to ${esc(scan.emailedTo)}</b><span>Check your inbox (and spam)</span></div></div>`);
-  else if (send.useEmail && send.email) rows.push(`<div class="sc-opt"><span class="sc-ico">${ICON.mail}</span><div class="sc-ot"><b>E-mail to ${esc(send.email)}</b><span>Sending… it can take a minute</span></div></div>`);
+  else if (to && (scan.emailError || mailWaitOver())) rows.push(`<div class="sc-opt"><span class="sc-ico bad">${ICON.mail}</span><div class="sc-ot"><b>The e-mail to ${esc(to)} did not go</b><span>${esc(scan.emailError ? 'Sorry, ' + scan.emailError : 'It is taking too long.')} Download your file below, or ask the shop to send the e-mail again.</span></div></div>`);
+  else if (to) rows.push(`<div class="sc-opt"><span class="sc-ico">${ICON.mail}</span><div class="sc-ot"><b>E-mail to ${esc(to)}</b><span>Sending… it can take a minute</span></div></div>`);
   if (scan.whatsapp) rows.push(`<div class="sc-opt"><span class="sc-ico">${ICON.wa}</span><div class="sc-ot"><b>WhatsApp</b><span>Tap Send in WhatsApp; the file comes back to you</span></div><a class="ghost sc-mini" href="${esc(scan.whatsapp)}" target="_blank" rel="noopener">Open</a></div>`);
   if (inApp()) rows.push(`<div class="sc-opt" id="scDocRow"><span class="sc-ico">${ICON.folder}</span><div class="sc-ot"><b>My Documents</b><span id="scDocMsg">${send.myDocs ? 'Saving…' : 'Not saved'}</span></div>${send.myDocs ? '' : '<button type="button" class="ghost sc-mini" data-act="savedoc">Save</button>'}</div>`);
   const dl = scan.format === 'jpg'

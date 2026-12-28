@@ -498,3 +498,5 @@
 @media (prefers-reduced-motion:reduce){.sp-frame::after,.sp-in img,.sp-in::after{animation:none}.sp-in::after{display:none}}
 /* Settings > Scanner: buttons and the test picture stay hidden until they apply */
 #scanTestCard [hidden]{display:none!important}
+.sp-note .sp-mail{margin-top:8px;display:inline-flex}
+.sp-note.warn{background:#FFF4DB}
