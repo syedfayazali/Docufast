@@ -496,3 +496,5 @@
 @keyframes dfReveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes dfLine{0%{top:0;opacity:1}96%{top:calc(100% - 2px);opacity:1}100%{top:calc(100% - 2px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.sp-frame::after,.sp-in img,.sp-in::after{animation:none}.sp-in::after{display:none}}
+/* Settings > Scanner: buttons and the test picture stay hidden until they apply */
+#scanTestCard [hidden]{display:none!important}

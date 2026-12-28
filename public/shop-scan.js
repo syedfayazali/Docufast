@@ -31,12 +31,16 @@
   });
   const IN_PC = /[?&]app=1\b/.test(location.search) && window.parent !== window;
   const android = () => { try { return !!(window.DFNative && DFNative.scanFind); } catch { return false; } };
+  // DF Shop before 1.5 has no scanner bridge: say so, instead of "needs the DF Shop app" (it IS the DF Shop app).
+  const oldShopApp = () => { try { return !!window.DFNative && !DFNative.scanFind && DFNative.platform && DFNative.platform() === 'android-shop'; } catch { return false; } };
+  const shopAppVersion = () => { try { return DFNative.version ? String(DFNative.version()) : ''; } catch { return ''; } };
+  const UPDATE_MSG = () => `This DF Shop${shopAppVersion() ? ' ' + shopAppVersion() : ''} can't use a scanner yet. Update DF Shop to version 1.5 or newer to scan with your printer. Until then you can scan with the phone camera.`;
   const scanner = {
     kind: () => (android() ? 'android' : IN_PC ? 'pc' : null),
     find() {
       return new Promise((resolve) => {
         const k = scanner.kind();
-        if (!k) return resolve({ ok: false, error: 'Scanning with a scanner needs the DF Shop phone app or the DocuFast PC app.' });
+        if (!k) return resolve({ ok: false, error: oldShopApp() ? UPDATE_MSG() : 'Scanning with a scanner needs the DF Shop phone app or the DocuFast PC app.' });
         const id = cb(resolve);
         if (k === 'android') DFNative.scanFind(id);
         else window.parent.postMessage({ source: 'docufast-portal', type: 'scan-find', id }, '*');
@@ -164,6 +168,7 @@
         ${kind ? `<button type="button" class="sp-opt ${src === 'scanner' ? 'on' : ''}" data-src="scanner"><i class="ic" data-ic="printer"></i><b>Shop scanner</b><small class="${found && found.ok ? 'ok' : ''}">${found && found.ok ? '● ' : ''}${esc(sName)}</small></button>` : ''}
         <button type="button" class="sp-opt ${src === 'camera' ? 'on' : ''}" data-src="camera"><i class="ic" data-ic="camera"></i><b>Phone camera</b><small>Clean, bright pages</small></button>
       </div>
+      ${!kind && oldShopApp() ? `<p class="hint">${esc(UPDATE_MSG())}</p>` : ''}
       <div class="sp-chips"><button type="button" class="${colour ? 'on' : ''}" data-col="1">Colour</button><button type="button" class="${colour ? '' : 'on'}" data-col="0">Black &amp; white</button>${src === 'scanner' ? '<span>300 dpi</span>' : ''}</div>
     </div>` : ''}
     ${scanning ? `<div class="sp-live"><div class="sp-frame" aria-hidden="true"><span>Page ${cur.count + 1} is coming from the ${src === 'scanner' ? 'scanner' : 'camera'}</span></div><b class="sp-chip" id="spPhase" role="status">${PHASE[phase]}</b></div>` : ''}
@@ -239,7 +244,7 @@
   function testCard() {
     if (!$('scanTestCard')) return;
     const k = scanner.kind();
-    $('stWhere').textContent = k === 'android' ? 'This phone looks for a scanner on the shop Wi-Fi (most printers with a scanner: HP, Canon, Epson, Brother).'
+    $('stWhere').textContent = oldShopApp() ? UPDATE_MSG() : k === 'android' ? 'This phone looks for a scanner on the shop Wi-Fi (most printers with a scanner: HP, Canon, Epson, Brother).'
       : k === 'pc' ? 'This PC uses the scanners Windows knows (USB or network). Install the printer maker\'s scanner driver first.'
       : 'Open DF Shop on your phone, or the DocuFast PC app, to use a scanner. On any device you can scan with the camera.';
     $('stFind').hidden = !k;
