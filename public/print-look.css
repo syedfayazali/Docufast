@@ -329,3 +329,7 @@ html.df-embed .embed-only{display:flex}
 @keyframes dfReveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes dfLine{0%{top:0;opacity:1}96%{top:calc(100% - 2px);opacity:1}100%{top:calc(100% - 2px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.sc-now::after,.sc-in img,.sc-in::after{animation:none}.sc-in::after{display:none}}
+/* Scan: "Pay at the counter" is a real button under "Pay & send" */
+.sc-counter{display:block;width:100%;min-height:44px;margin-top:8px;border-radius:14px;border:2px solid var(--df-navy);background:#fff;color:var(--df-navy);font:inherit;font-size:14px;font-weight:800;cursor:pointer;padding:0 14px}
+.sc-counter:active{transform:scale(.98)}
+.sc-counter:disabled{opacity:.6}

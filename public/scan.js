@@ -177,7 +177,7 @@ function sendHtml() {
   <div class="note err" id="scErr"></div>
   <div class="price-bar sc-bar sc-pay"><div class="pb-txt"><div class="label">Total</div><div class="amount">${rs(scan.amount)}</div><div class="sub">${plural(n, 'page')}</div></div>
     <div class="sc-paycol"><button class="primary" id="scPay" type="button" data-act="pay">Pay &amp; send</button>
-    ${counterOk ? `<div class="sc-or">or <button type="button" class="linkbtn" data-act="counter">pay at the counter</button></div>` : ''}</div></div>
+    ${counterOk ? `<button type="button" class="sc-counter" data-act="counter">Pay at the counter</button>` : ''}</div></div>
   <button class="ghost" type="button" data-act="back-pages">Back to pages</button>`;
 }
 function counterHtml() {
