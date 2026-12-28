@@ -298,3 +298,22 @@ html.df-embed .embed-only{display:flex}
 .sc-card > .sc-opt:first-child{border-top:0;padding-top:2px}
 .sc-paycol{display:flex;flex-direction:column;align-items:center;gap:4px}
 .sc-paycol .sc-or{margin:0;font-size:12px}
+
+/* Protected / e-signed PDF: last tile, fills what is left of the last row (data-span set by app.js) */
+.modes.tiles .mode.prot-tile{order:99;position:relative;background:#fff!important;border:1.5px dashed #E9B65C!important;color:var(--df-navy)!important;min-height:84px;gap:10px;box-shadow:none}
+.modes.tiles .mode.prot-tile[data-span="3"]{grid-column:span 3;flex-direction:row;justify-content:flex-start;text-align:left;padding:10px 12px}
+.modes.tiles .mode.prot-tile[data-span="2"]{grid-column:span 2;flex-direction:row;justify-content:flex-start;text-align:left;padding:10px}
+.pt-lock{width:38px;height:38px;flex:none;border-radius:12px;background:#FFF4DC;color:#9A5B00;display:flex;align-items:center;justify-content:center}
+.pt-lock .ic{width:20px;height:20px}
+.prot-tile[data-span="1"] .pt-lock{width:auto;height:auto;background:transparent}
+.prot-tile[data-span="1"] .pt-lock .ic{width:22px;height:22px}
+.pt-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.prot-tile .pt-short,.prot-tile .pt-s1,.prot-tile .pt-s2,.prot-tile .pt-s3,.prot-tile .pt-go{display:none}
+.prot-tile[data-span="3"] .pt-long,.prot-tile[data-span="2"] .pt-long,.prot-tile[data-span="3"] .pt-s3,.prot-tile[data-span="3"] .pt-go,.prot-tile[data-span="2"] .pt-s2,.prot-tile[data-span="1"] .pt-short,.prot-tile[data-span="1"] .pt-s1{display:inline}
+.prot-tile[data-span="3"] .pt-long{display:block;font-size:13px}
+.prot-tile .pt-s2{font-weight:800;color:var(--df-brown)!important}
+.prot-tile .tsub{color:#5B6680!important}
+.prot-tile .pt-go{font-size:12px;font-weight:800;color:var(--df-brown);white-space:nowrap;flex:none}
+.modes.tiles .mode.prot-tile.active{background:#FFF8EA!important;border:2px solid #F5A623!important}
+.modes.tiles .mode.prot-tile.active .tname{color:var(--df-navy)!important}
+.prot-tile[data-span="1"] .pt-long{display:none!important}

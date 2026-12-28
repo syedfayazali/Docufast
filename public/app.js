@@ -878,3 +878,18 @@ document.getElementById('scanStart').addEventListener('click', () => {
   if (window.dfStartScan) return window.dfStartScan();
   setStatus('Scanning is being set up at this shop. Please ask at the counter.', 'err');
 });
+
+// "Protected or e-signed PDF" is always the last tile and fills what is left of the last row:
+// 3 tiles wide when the row is full, 2 next to one tile, a normal tile next to two. Tiles a shop
+// adds (its services, Scan) move it along by themselves.
+(function fitProtectedTile() {
+  const bar = document.getElementById('modes'); if (!bar) return;
+  const fit = () => {
+    const prot = bar.querySelector('.prot-tile'); if (!prot) return;
+    const n = [...bar.querySelectorAll('.mode')].filter((b) => b !== prot && getComputedStyle(b).display !== 'none').length;
+    const span = String(3 - (n % 3));
+    if (prot.dataset.span !== span) prot.dataset.span = span;
+  };
+  new MutationObserver(fit).observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+  fit();
+})();
