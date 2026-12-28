@@ -80,6 +80,7 @@
 
   // ---------------------------------------------------------------- scan requests on the board
   let reqs = [];
+  const rung = new Set(); let rungOnce = false;
   async function loadRequests() {
     const host = $('scanReqs'); if (!host) return;
     try {
@@ -87,6 +88,10 @@
       if (!r.ok) return;
       reqs = (await r.json()).scans || [];
     } catch { return; }
+    // A new request (or a customer now paying at the counter) rings like a new order.
+    const fresh = reqs.filter((s) => (s.status === 'waiting' || s.status === 'counter') && !rung.has(s.code + s.status));
+    if (fresh.length && rungOnce && typeof alertSound === 'function') alertSound('new');
+    fresh.forEach((s) => rung.add(s.code + s.status)); rungOnce = true;
     host.innerHTML = reqs.map((s) => {
       if (s.status === 'counter') return `<div class="scr-card pay"><div class="scr-top"><b class="scr-code">${esc(s.code)}</b><span class="scr-tag">SCAN · PAY AT COUNTER</span></div>
         <p>Collect <b>${rs(s.amount)}</b> for ${plural(s.pages, 'page')}. The file goes to the customer when you tap Got cash.</p>
@@ -294,5 +299,7 @@
 
   window.dfOpenScan = openScan;
   window.dfScanRequests = loadRequests;
+  // Backup check every 8 s while the board is on screen (wake-ups normally bring them instantly).
+  setInterval(() => { if (!document.hidden && $('scanReqs') && !$('ordHome').hidden) loadRequests(); }, 8000);
   testCard();
 })();
