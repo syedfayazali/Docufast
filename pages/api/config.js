@@ -7,6 +7,7 @@ import { DELIVERY, shopCity } from '@/lib/nearby';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
 import { shopAbilities } from '@/lib/shops/abilities';
+import { shopStatus } from '@/lib/shops/timing';
 
 // Public settings for the customer page. With ?shop=<slug> it also returns
 // that shop's price list so the page shows the same numbers the server bills.
@@ -25,6 +26,8 @@ async function handler(req, res) {
     const dc = shop && shop.lat != null && shop.lng != null ? shopCity(shop) : null;   // delivery is per city (lib/nearby CITIES)
     out.delivery = dc && dc.deliveryKm ? { available: true, ...DELIVERY, town: dc.name } : { available: false };
     out.printerProblem = st.printerProblem;
+    // Open, on a break, busy (paused), closed or holiday: the page says so, and whether orders still go through.
+    if (shop) { const t = shopStatus(shop); out.status = { state: t.state, label: t.label, takesOrders: t.takesOrders, printsNow: t.printsNow, holdUntil: t.holdUntil }; }
     // What this shop can print: the page greys out the rest (colour, double-sided, photo tools).
     const ab = await shopAbilities(shop?.id); out.can = { color: ab.color, duplex: ab.duplex };
     out.counter = shop && shop.counter_on ? { available: true, max: shop.counter_max } : { available: false };

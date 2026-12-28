@@ -90,6 +90,7 @@ async function createMany(req, b) {
   const base = {
     code: codes[0], codes, amount: out.amount, deliveryFee: out.deliveryFee || 0, payUrl: getBaseUrl(req) + payPath(codes[0]),
     pages: out.jobs.reduce((t, j) => t + (j.pages || 0), 0), copies: b.copies, files: out.jobs.length,
+    readyNote: out.readyNote || undefined,   // ordered while the shop is closed or busy: when it prints
   };
   if (b.payMode === 'counter') {
     const held = await holdForCounter(codes, out.tokens).catch((e) => ({ ok: false, error: e?.message }));
@@ -160,7 +161,7 @@ async function handler(req, res) {
     if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
     await query(`UPDATE jobs SET source='whatsapp' WHERE code=$1`, [out.code]);   // shown to the shop as a WhatsApp order
     if (!out.razorpayEnabled) throw fail(503, 'Online payment is not available right now.');
-    const base = { code: out.code, amount: out.amount, deliveryFee: out.deliveryFee || 0, payUrl: getBaseUrl(req) + payPath(out.code) };
+    const base = { code: out.code, amount: out.amount, deliveryFee: out.deliveryFee || 0, payUrl: getBaseUrl(req) + payPath(out.code), readyNote: out.readyNote || undefined };
     if (b.payMode === 'counter') {
       // Same as the website's "Pay at counter" button: proof of ownership is the order's own secret token.
       const held = await holdForCounter([out.code], { [out.code]: out.deleteToken }).catch((e) => ({ ok: false, error: e?.message }));

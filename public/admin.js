@@ -132,7 +132,7 @@ async function loadSettings() {
     $s('sRetention').value = d.retentionMinutes ?? ''; if ((d.retentionMinutes || 30) !== keepMinutes) { keepMinutes = d.retentionMinutes || 30; boardSig = ''; refresh(); }   // Reprint buttons follow the kept time
     if (d.counter) { $s('sCounterOn').checked = !!d.counter.on; $s('sCounterMax').value = toR(d.counter.max); $s('sCounterAuto').value = d.counter.auto ? toR(d.counter.auto) : '0'; }
     $s('sKey').dataset.k = d.agentKey || '';
-    showHours(d.hours);
+    if (window.dfTiming) window.dfTiming.show(d);
     showAbilities(d.abilities);
   } catch { /* optional */ }
 }
@@ -168,28 +168,7 @@ $s('savePrices').onclick = () => {
 };
 $s('showKey').onclick = () => { const k = $s('sKey'); const hidden = !k.value; k.value = hidden ? (k.dataset.k || '') : ''; $s('showKey').textContent = hidden ? 'Hide' : 'Show'; };
 $s('saveCounter').onclick = () => setCall({ counter: { on: $s('sCounterOn').checked, max: $s('sCounterMax').value.trim() || '200', auto: $s('sCounterAuto').value.trim() || '0' } }, $s('saveCounter'), 'Pay at counter saved.');
-// ---- Business hours ----
-const h12 = t => { if (!t) return ''; if (t === '24:00') return 'midnight'; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}`; };
-let hours24 = false;
-function showHours(h) {
-  hours24 = !!(h && h.open === '00:00' && h.close === '24:00');
-  $s('hOpen').value = h && !hours24 ? h.open : ''; $s('hClose').value = h && !hours24 ? h.close : '';
-  document.querySelectorAll('.hours-presets .chip').forEach(c => c.classList.toggle('on', !!h && c.dataset.o === h.open && c.dataset.c === h.close));
-  const m = $s('hoursMsg'); m.style.color = '';
-  m.textContent = !h ? 'No hours set. Customers won\'t see whether you are open.' : hours24 ? 'Open 24 hours, every day.' : `Open ${h12(h.open)} to ${h12(h.close)}, every day.`;
-}
-async function saveHours(h) {
-  const d = await setCall({ hours: h }, $s('saveHours'), h ? 'Hours saved.' : 'Hours hidden from customers.');
-  if (!d) return;
-  showHours(d.hours); $s('hoursMsg').textContent = 'Saved. ' + $s('hoursMsg').textContent;
-}
-document.querySelectorAll('.hours-presets .chip').forEach(c => c.onclick = () => {
-  if (c.dataset.c === '24:00') { showHours({ open: '00:00', close: '24:00' }); return; }
-  showHours({ open: c.dataset.o, close: c.dataset.c });
-});
-$s('saveHours').onclick = () => saveHours(hours24 ? { open: '00:00', close: '24:00' } : { open: $s('hOpen').value, close: $s('hClose').value });
-$s('clearHours').onclick = () => saveHours(null);
-['hOpen', 'hClose'].forEach(id => $s(id).addEventListener('input', () => { hours24 = false; document.querySelectorAll('.hours-presets .chip').forEach(c => c.classList.remove('on')); }));
+// ---- Shop timing: public/shop-timing.js (hours per day, breaks, holidays, pause) ----
 // ---- Printing: from phone or PC (one at a time; the server sends orders to one device only) ----
 // Not shown inside the Windows app: that app is unchanged.
 const ago = t => { if (!t) return ''; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
@@ -573,6 +552,7 @@ async function refresh() {
     const t = data.today;
     document.getElementById('kpiJobs').textContent = t ? t.jobs : data.jobs.length;
     document.getElementById('kpiPages').textContent = t ? t.pages : '—';
+    if (window.dfTiming) window.dfTiming.board(data.shopState);   // Paused / closed banner on the orders board
     document.getElementById('kpiRevenue').textContent = '₹' + (((t ? t.money : data.revenueToday) || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });   // ₹1,250 fits the tile; paise only when there are some
     document.getElementById('kpiPending').textContent = data.jobs.filter(j => j.status === 'paid' && !j.printError).length;
 
@@ -658,7 +638,7 @@ soundBtn.addEventListener('click', () => setSound(!soundOn));
 const VIBES = { new: [120, 60, 120], hold: [80, 80, 80, 80, 200], fail: [400, 100, 400] };
 function alertSound(kind) {
   if (vibrateOn && navigator.vibrate) { try { navigator.vibrate(VIBES[kind] || 120); } catch {} }
-  if (soundOn && window.DFSound) window.DFSound.play(kind === 'glossy' ? 'hold' : kind);
+  if (soundOn && window.DFSound) window.DFSound.play(kind === 'glossy' || kind === 'later' ? 'hold' : kind);
 }
 function beep() { alertSound('new'); }
 
@@ -670,6 +650,7 @@ const ALERT = {
   hold: { icon: 'store', title: n => 'Pay-at-counter order' + (n > 1 ? 's' : ''), sub: 'Prints when the customer gives the code' },
   fail: { icon: 'bell', title: () => 'Print problem', sub: 'Check the printer, then tap Retry print' },
   glossy: { icon: 'printer', title: n => 'Glossy paper order' + (n > 1 ? 's' : ''), sub: 'Load glossy photo paper, then press Print on the order' },
+  later: { icon: 'clock', title: n => 'New paid order' + (n > 1 ? 's' : ''), sub: 'Came in while you were closed or paused. Prints when you are back, or press Print now' },
 };
 let toastTimer = null;
 function showAlert(kind, codes) {
@@ -702,6 +683,7 @@ function notifyNewPaid(jobs) {
   // most urgent first; one sound per refresh
   if (fresh.fail.length) showAlert('fail', fresh.fail);
   else if (fresh.new.some(c => jobs.find(j => j.code === c && j.waitingForPaper))) showAlert('glossy', fresh.new.filter(c => jobs.find(j => j.code === c && j.waitingForPaper)));
+  else if (fresh.new.length && fresh.new.every(c => jobs.find(j => j.code === c && j.holdUntil))) showAlert('later', fresh.new);
   else if (fresh.new.length) showAlert('new', fresh.new);
   else if (fresh.hold.length) showAlert('hold', fresh.hold);
 }
@@ -727,6 +709,7 @@ function jobCard(job, kind) {
   }
   if (job.spiralBooks) tag('spiral', `SPIRAL × ${job.spiralBooks} BOOK${job.spiralBooks > 1 ? 'S' : ''}`, 'Spiral bind after printing (one book per copy)');
   if (job.laminateSheets) tag('lam', `LAMINATE ${job.laminateSheets} SHEET${job.laminateSheets > 1 ? 'S' : ''}`, 'Laminate every printed sheet');
+  if (job.holdUntil && kind === 'queue') tag('cash', 'PRINTS AT ' + (window.dfTiming ? window.dfTiming.when(job.holdUntil).toUpperCase() : 'OPENING') + ' · came in while you were away', 'Prints by itself when the shop opens. Press Print now if you are here.');
   if (job.paper === 'glossy') tag('glossy', job.waitingForPaper ? 'GLOSSY PHOTO PAPER · load it, then press Print' : 'GLOSSY PHOTO PAPER');
   if (job.delivery) tag('cash', job.delivery === 'delivered' ? 'DELIVERED HOME' : job.delivery === 'picked_up' ? 'COLLECTED BY DOCUFAST EXECUTIVE' : 'HOME DELIVERY · keep aside for executive');
   if (job.serviceName) tag('svc', job.serviceName);
@@ -746,6 +729,18 @@ function jobCard(job, kind) {
       if (!(await dfConfirm(`Is glossy photo paper loaded in the printer?\n${job.code} will print now.`, { ok: 'Yes, print now' }))) return;
       await busy(b, 'Sending to printer…', async () => {
         const r = await fetch(`/api/admin/jobs/${encodeURIComponent(job.code)}/paper-ready`, { method: 'POST', headers: authHeaders() }).catch(() => null);
+        if (!r || !r.ok) { const d = r ? await r.json().catch(() => ({})) : {}; dfAlert(d.error || (r ? 'Could not start printing.' : 'No internet. Check the connection and try again.')); return; }
+        await refresh();
+      });
+    });
+    div.appendChild(b);
+  }
+  if (job.holdUntil && kind === 'queue') {
+    const b = document.createElement('button'); b.className = 'retry-btn go-btn'; b.textContent = 'Print now';
+    b.addEventListener('click', async () => {
+      if (!(await dfConfirm(`Print ${job.code} now?\nIt came in while you were closed or paused, and would print when you are back.`, { ok: 'Print now' }))) return;
+      await busy(b, 'Sending to printer…', async () => {
+        const r = await fetch(`/api/admin/jobs/${encodeURIComponent(job.code)}/print-now`, { method: 'POST', headers: authHeaders() }).catch(() => null);
         if (!r || !r.ok) { const d = r ? await r.json().catch(() => ({})) : {}; dfAlert(d.error || (r ? 'Could not start printing.' : 'No internet. Check the connection and try again.')); return; }
         await refresh();
       });
@@ -896,7 +891,7 @@ function clearError() {
 // ---- Settings: a short menu; each row opens its own page ----
 // Opening a page adds "#set-<page>" to the address, so the phone's Back button (and the browser's)
 // returns to the menu instead of leaving the app.
-const SET_PAGES = ['sub', 'profile', 'prices', 'printing', 'alerts', 'account', 'data', 'help', 'feedback'];
+const SET_PAGES = ['sub', 'timing', 'holidays', 'profile', 'prices', 'printing', 'alerts', 'account', 'data', 'help', 'feedback'];
 const setHash = () => { const m = location.hash.match(/^#set-(\w+)$/); return m && SET_PAGES.includes(m[1]) ? m[1] : null; };
 const clearSetHash = () => { if (location.hash.startsWith('#set-')) history.replaceState(null, '', location.pathname + location.search); };
 clearSetHash();   // a reload never lands inside a page before sign-in

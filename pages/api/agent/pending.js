@@ -14,6 +14,7 @@ import { api } from '@/lib/api';
 import { dispatchDue } from '@/lib/notify/campaigns';
 import { waitUntil } from '@vercel/functions';
 import { takePcRequest } from '@/lib/scans/scans';
+import { shopStatus } from '@/lib/shops/timing';
 
 // Per-shop throttle for the Razorpay reconcile below (best effort — resets
 // on cold start, which only means one extra check).
@@ -63,11 +64,11 @@ async function handler(req, res) {
   const printerId = req.headers['x-printer-id'] || null;
   const machineId = req.headers['x-machine-id'] || null;
 
-  let shopId = null, shopPrintMode = 'pc', printerRouting = true;
+  let shopId = null, shopPrintMode = 'pc', printerRouting = true, shopRow = null;
   if (!isLegacyAgentKey(agentKey)) {
     const shop = await getShopByApiKey(agentKey);
     if (!shop) return res.status(401).json({ error: 'Invalid agent key' });
-    shopId = shop.id;
+    shopId = shop.id; shopRow = shop;
     shopPrintMode = shop.print_mode || 'pc';
     printerRouting = canRoutePrinters(shop);
 
@@ -91,7 +92,10 @@ async function handler(req, res) {
   // Shop prints from its phone (DF Shop app): this PC shows orders but never prints them.
   // A DF Shop phone asked this PC to scan a customer's papers (works in any print mode).
   const scanRequest = shopId ? await takePcRequest(shopId).catch(() => null) : null;
-  if (shopId && shopPrintMode === 'phone') return res.status(200).json({ serverTime: Date.now(), jobs: [], printMode: 'phone', scanRequest });
+  // The shop's open / paused / closed status, for the PC app's banner (Resume works from there too).
+  let shopState = null;
+  if (shopRow) { try { const t = shopStatus(shopRow); shopState = { state: t.state, label: t.label, pausedUntil: t.pausedUntil }; } catch { /* not shown */ } }
+  if (shopId && shopPrintMode === 'phone') return res.status(200).json({ serverTime: Date.now(), jobs: [], printMode: 'phone', scanRequest, shopState });
 
   // Orders first: a shop PC woken up for a new order gets it straight away.
   let jobs = await listPendingPrintJobs(shopId);
@@ -109,6 +113,7 @@ async function handler(req, res) {
   return res.status(200).json({
     serverTime: Date.now(),
     scanRequest,
+    shopState,
     // PC Pro (several printers): the PC app may send B&W, colour and photo orders to different printers.
     printerRouting,
     // Paid glossy-paper orders waiting until the shop loads glossy paper (the PC shows them with a Print button).

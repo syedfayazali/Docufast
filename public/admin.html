@@ -131,6 +131,7 @@ body.tour-on{overflow:hidden}
     <!-- ORDERS -->
     <section id="viewOrders" class="view">
       <div id="ordHome">
+      <div class="tm-banner" id="tmBanner" hidden></div>
       <div class="kpis">
         <button type="button" class="kpi k1 kpi-tap" data-day="orders"><i class="ic" data-ic="receipt"></i><div><div class="num" id="kpiJobs">0</div><div class="lbl">Orders today</div></div><i class="ic kpi-chev" data-ic="arrowRight"></i></button>
         <button type="button" class="kpi k2 kpi-tap" data-day="pages"><i class="ic" data-ic="file"></i><div><div class="num" id="kpiPages">0</div><div class="lbl">Pages printed</div></div><i class="ic kpi-chev" data-ic="arrowRight"></i></button>
@@ -227,6 +228,12 @@ body.tour-on{overflow:hidden}
       <div id="setHome" class="set-home">
         <div class="view-head"><h2>Settings</h2><p>Tap a section to open it.</p></div>
 
+        <!-- Open / busy / closed right now, with Pause. Same status customers see everywhere. -->
+        <div class="tm-now card" id="tmNow" hidden>
+          <button type="button" class="tm-now-main" data-goto="timing"><span class="tm-dot" id="tmNowDot"></span><span class="tm-now-txt"><b id="tmNowTitle">Open</b><small id="tmNowSub"></small></span></button>
+          <button type="button" class="tm-now-btn" id="tmNowBtn"><i class="ic" data-ic="pause"></i><span>Pause</span></button>
+        </div>
+
         <button type="button" class="sub-hero" id="subHero" data-page="sub">
           <span class="sub-hero-ic"><i class="ic" data-ic="shield"></i></span>
           <span class="sub-hero-txt"><small>Subscription</small><b id="subHeroTitle">Checking your plan…</b><em id="subHeroSub"></em></span>
@@ -235,7 +242,8 @@ body.tour-on{overflow:hidden}
 
         <div class="set-group">Your shop</div>
         <div class="set-list card">
-          <button type="button" data-page="profile"><i class="ic" data-ic="store"></i><span><b>Shop profile</b><small>Name, logo, business hours, photos, QR code</small></span><i class="ic chev" data-ic="arrowRight"></i></button>
+          <button type="button" data-page="timing"><i class="ic" data-ic="clock"></i><span><b>Shop timing</b><small>Hours for each day, breaks, holidays, pause</small></span><em class="tm-badge" id="tmBadge" hidden></em><i class="ic chev" data-ic="arrowRight"></i></button>
+          <button type="button" data-page="profile"><i class="ic" data-ic="store"></i><span><b>Shop profile</b><small>Name, logo, photos, location, QR code</small></span><i class="ic chev" data-ic="arrowRight"></i></button>
           <button type="button" data-page="prices"><i class="ic" data-ic="tag"></i><span><b>Prices &amp; pay at counter</b><small>Per-page prices, glossy paper, counter orders</small></span><i class="ic chev" data-ic="arrowRight"></i></button>
           <button type="button" data-page="printing"><i class="ic" data-ic="printer"></i><span><b>Printing &amp; printer</b><small>Phone or PC printing, colour and double-sided, PC app key</small></span><i class="ic chev" data-ic="arrowRight"></i></button>
         </div>
@@ -319,21 +327,10 @@ body.tour-on{overflow:hidden}
           <div class="msg" id="profileMsg"></div>
         </div>
 
-        <div class="card set-card" id="hoursCard">
-          <div class="set-h"><i class="ic" data-ic="clock"></i><div><b>Business hours</b><small>Customers see "Open now" or "Closed" on Print near you and in the DocuFast app.</small></div></div>
-          <div class="hours-row">
-            <label class="fld">Opens at<input type="time" id="hOpen" class="sin" step="900"></label>
-            <label class="fld">Closes at<input type="time" id="hClose" class="sin" step="900"></label>
-          </div>
-          <div class="hours-presets">
-            <button type="button" class="chip" data-o="09:00" data-c="21:00">9 am – 9 pm</button>
-            <button type="button" class="chip" data-o="08:00" data-c="22:00">8 am – 10 pm</button>
-            <button type="button" class="chip" data-o="10:00" data-c="20:00">10 am – 8 pm</button>
-            <button type="button" class="chip" data-o="00:00" data-c="24:00">Open 24 hours</button>
-          </div>
-          <div class="row-wrap"><button class="btn primary" id="saveHours" type="button">Save hours</button><button class="link-btn" id="clearHours" type="button">Don't show hours</button></div>
-          <div class="msg" id="hoursMsg"></div>
-        </div>
+        <button type="button" class="card set-card tm-link" data-goto="timing">
+          <span class="set-h" style="margin:0"><i class="ic" data-ic="clock"></i><span><b>Shop timing</b><small id="tmProfileLine">Hours for each day, breaks and holidays now have their own page.</small></span></span>
+          <i class="ic chev" data-ic="arrowRight"></i>
+        </button>
 
         <div class="card set-card">
           <div class="set-h"><i class="ic" data-ic="image"></i><div><b>Shop photos</b><small>Shop front, counter, printer.</small></div></div>
@@ -356,6 +353,63 @@ body.tour-on{overflow:hidden}
       </div>
 
       <!-- PRICES & PAY AT COUNTER -->
+      <!-- SHOP TIMING -->
+      <div class="set-page" data-page="timing" hidden>
+        <div class="page-head"><button type="button" class="icon-btn set-back" aria-label="Back to settings"><i class="ic" data-ic="arrowLeft"></i></button><div><h2>Shop timing</h2><p class="page-sub">Customers see this everywhere, straight away</p></div></div>
+
+        <div class="card set-card tm-status">
+          <div class="tm-status-top"><span class="tm-status-ic" id="tmStIc"><i class="ic" data-ic="clock"></i></span><span class="tm-status-txt"><b id="tmStTitle">…</b><small id="tmStSub"></small></span><span class="tm-pill" id="tmStPill"></span></div>
+          <div id="tmPauseBox">
+            <div class="tm-lbl">BUSY OR STEPPING OUT? PAUSE NEW ORDERS</div>
+            <div class="tm-seg" id="tmPause"><button type="button" data-p="30">30 min</button><button type="button" data-p="60">1 hour</button><button type="button" data-p="today">Rest of today</button></div>
+            <p class="tm-hint">Orders already placed still ring and print. New orders <span id="tmPauseRule">wait until you are back</span>.</p>
+          </div>
+          <div id="tmResumeBox" hidden><button type="button" class="btn primary tm-wide" id="tmResume">Resume orders now</button></div>
+        </div>
+
+        <div class="card set-card tm-week">
+          <div class="tm-lbl tm-lbl-row"><span>WEEKLY HOURS</span><button type="button" class="link-btn" id="tmAll">Same for all days</button></div>
+          <div id="tmWeek"></div>
+        </div>
+
+        <button type="button" class="card set-card tm-link" data-goto="holidays">
+          <span class="set-h" style="margin:0"><i class="ic tm-gold" data-ic="calendar"></i><span><b>Holidays &amp; orders after closing</b><small id="tmHolLine">Festivals, short days, last order time</small></span></span>
+          <i class="ic chev" data-ic="arrowRight"></i>
+        </button>
+        <p class="tm-saved" id="tmSaved" aria-live="polite"></p>
+      </div>
+
+      <!-- HOLIDAYS & AFTER CLOSING -->
+      <div class="set-page" data-page="holidays" hidden>
+        <div class="page-head"><button type="button" class="icon-btn set-back" aria-label="Back"><i class="ic" data-ic="arrowLeft"></i></button><div><h2>Holidays &amp; after closing</h2><p class="page-sub">Shop timing</p></div></div>
+
+        <div class="card set-card">
+          <div class="tm-lbl tm-lbl-row"><span>HOLIDAYS &amp; SPECIAL DAYS</span><button type="button" class="link-btn" id="tmHolAdd">+ Add a day</button></div>
+          <div id="tmHolForm" class="tm-holform" hidden>
+            <label class="fld">Date<input type="date" id="tmHolDate" class="sin"></label>
+            <label class="fld">Name<input type="text" id="tmHolName" class="sin" maxlength="40" placeholder="e.g. Sankranti"></label>
+            <div class="tm-seg" id="tmHolKind"><button type="button" data-k="closed" class="on">Closed all day</button><button type="button" data-k="short">Different hours</button></div>
+            <div class="hours-row" id="tmHolTimes" hidden><label class="fld">Opens<input type="time" id="tmHolOpen" class="sin" step="900" value="10:00"></label><label class="fld">Closes<input type="time" id="tmHolClose" class="sin" step="900" value="14:00"></label></div>
+            <div class="row-wrap"><button type="button" class="btn primary" id="tmHolSave">Add day</button><button type="button" class="link-btn" id="tmHolCancel">Cancel</button></div>
+          </div>
+          <div id="tmHolList"></div>
+        </div>
+
+        <div class="card set-card">
+          <div class="tm-lbl">WHEN A CUSTOMER ORDERS WHILE YOU ARE CLOSED</div>
+          <label class="tm-radio"><input type="radio" name="tmAfter" value="queue"><span><b>Take it, print when I open</b><small>The customer sees when it will be ready before paying.</small></span></label>
+          <label class="tm-radio"><input type="radio" name="tmAfter" value="refuse"><span><b>Don't take orders while closed</b><small>Your shop shows Closed and customers pick another shop.</small></span></label>
+          <p class="tm-hint">This also applies while you are on a break or paused.</p>
+        </div>
+
+        <div class="card set-card">
+          <div class="tm-lbl">LAST ORDER BEFORE CLOSING</div>
+          <div class="tm-seg" id="tmLast"><button type="button" data-m="0">None</button><button type="button" data-m="15">15 min</button><button type="button" data-m="30">30 min</button><button type="button" data-m="60">1 hour</button></div>
+          <p class="tm-hint">Orders after this print the next time you open.</p>
+        </div>
+        <p class="tm-saved" id="tmSaved2" aria-live="polite"></p>
+      </div>
+
       <div class="set-page" data-page="prices" hidden>
         <div class="page-head"><button type="button" class="icon-btn set-back" aria-label="Back to settings"><i class="ic" data-ic="arrowLeft"></i></button><h2>Prices &amp; pay at counter</h2></div>
 
@@ -590,6 +644,25 @@ body.tour-on{overflow:hidden}
   </div>
 </div>
 
+<!-- Shop timing: edit one day -->
+<div class="tm-sheet-bg" id="tmSheet" hidden>
+  <div class="tm-sheet" role="dialog" aria-modal="true" aria-labelledby="tmSheetTitle">
+    <div class="tm-grip"></div>
+    <div class="tm-sheet-head"><h2 id="tmSheetTitle">Monday</h2><label class="tgl"><input type="checkbox" id="tmDayOpen"><span></span> Open</label></div>
+    <div id="tmDayTimes">
+      <div class="hours-row"><label class="fld">Opens<input type="time" id="tmDayFrom" class="sin" step="900"></label><label class="fld">Closes<input type="time" id="tmDayTo" class="sin" step="900"></label></div>
+      <div class="tm-break">
+        <div class="tm-break-top"><span><b>Break</b><small>Lunch or prayer. New orders wait, nothing rings.</small></span><label class="tgl"><input type="checkbox" id="tmBreakOn"><span></span></label></div>
+        <div class="hours-row" id="tmBreakTimes" hidden><label class="fld">From<input type="time" id="tmBreakFrom" class="sin" step="900"></label><label class="fld">To<input type="time" id="tmBreakTo" class="sin" step="900"></label></div>
+      </div>
+      <div class="tm-lbl">ALSO USE THESE HOURS FOR</div>
+      <div class="tm-days" id="tmDayCopy"></div>
+    </div>
+    <p class="msg" id="tmSheetMsg"></p>
+    <div class="tm-sheet-btns"><button type="button" class="btn" id="tmSheetCancel">Cancel</button><button type="button" class="btn primary" id="tmSheetSave">Save</button></div>
+  </div>
+</div>
+
 <script src="/dialog.js"></script>
 <script src="/ui.js"></script>
 <script src="/push.js"></script>
@@ -597,5 +670,6 @@ body.tour-on{overflow:hidden}
 <script src="/sounds.js"></script>
 <script src="/admin.js"></script>
 <script src="/shop-scan.js"></script>
+<script src="/shop-timing.js"></script>
 </body>
 </html>

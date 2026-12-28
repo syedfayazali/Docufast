@@ -28,7 +28,7 @@ async function handler(req, res) {
   else if (job.status === 'expired') stage = 'expired';
   else if (job.status === 'refunded') stage = 'refunded';
   else if (job.status === 'paid' && job.print_error && (job.print_attempts || 0) >= 3) stage = 'problem';
-  else if (job.status === 'paid' && extras.shopOnline === false) stage = 'waiting';
+  else if (job.status === 'paid' && (extras.shopOnline === false || view.holdUntil)) stage = 'waiting';   // PC off, or ordered while the shop was closed (job.holdUntil)
   else stage = 'queued';
 
   if (stage === 'queued' && !job.print_error) {

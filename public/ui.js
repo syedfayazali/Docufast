@@ -17,6 +17,8 @@
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    pause: '<rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     shield: '<path d="M12 3.5 19 6v5.5c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
     printer: '<path d="M7 9V4.5h10V9"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14.5h10V20H7z"/>',
@@ -58,6 +60,15 @@
     });
   }
   window.dfIcons = paint;
+  // "9:00 AM", "9:00 AM tomorrow", "9:00 AM Friday" (India time): when an order made while the shop
+  // was closed or paused will print.
+  window.dfHoldAt = function (iso) {
+    var d = new Date(new Date(iso).getTime() + 30000); if (isNaN(d)) return '';
+    var day = function (ms) { return Math.floor((ms + 19800000) / 86400000); };
+    var diff = day(d.getTime()) - day(Date.now());
+    var t = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).toUpperCase();
+    return diff <= 0 ? t : diff === 1 ? t + ' tomorrow' : t + ' ' + d.toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' });
+  };
   window.dfIcon = function (n, cls) { return '<i class="ic ' + (cls || '') + '" data-ic="' + n + '"></i>'; };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { paint(); });
   else paint();
@@ -117,16 +128,17 @@
       '<div class="pw-bar" role="progressbar" aria-label="Time left"><i></i></div>' +
       (o.steps === false ? '' : '<ol class="pw-steps"><li data-s="paid">Paid</li><li data-s="printing">Printing</li><li data-s="done">Ready</li></ol>') + '</div>';
     var title = box.querySelector('.pw-title'), sub = box.querySelector('.pw-sub'), bar = box.querySelector('.pw-bar i');
-    var stage = 'waiting', timer = null;
+    var stage = 'waiting', timer = null, laterAt = '';
     function steps() {
-      var order = { waiting: 1, offline: 1, printing: 1, done: 3, error: 1 }[stage];
+      var order = { waiting: 1, offline: 1, later: 1, printing: 1, done: 3, error: 1 }[stage];
       box.querySelectorAll('.pw-steps li').forEach(function (li, i) { li.className = i < order ? 'on' : (i === order ? 'now' : ''); });
     }
     function tick() {
       if (stage === 'done' || stage === 'error') return;
-      if (stage === 'offline') {
-        title.textContent = 'Waiting for the shop';
-        sub.textContent = 'The shop\u2019s printer is offline right now. Your order is paid and safe; it prints as soon as it is back.';
+      if (stage === 'offline' || stage === 'later') {
+        title.textContent = stage === 'later' ? 'Prints when the shop is back' : 'Waiting for the shop';
+        sub.textContent = stage === 'later' ? 'The shop is closed or busy right now. Your order is paid and safe' + (laterAt ? '; it prints by itself at ' + laterAt + '.' : '; it prints by itself when the shop is back.')
+          : 'The shop\u2019s printer is offline right now. Your order is paid and safe; it prints as soon as it is back.';
         box.classList.add('pw-late'); return;
       }
       var left = total - (Date.now() - start) / 1000;
@@ -144,7 +156,8 @@
       box.classList.toggle('pw-late', left <= 0);
     }
     var api = {
-      set: function (s) {
+      set: function (s, at) {
+        if (s === 'later') laterAt = at || '';   // ordered while the shop was closed or paused: when it prints
         if (s === stage && timer) return api;
         stage = s;
         box.classList.remove('pw-done', 'pw-error');

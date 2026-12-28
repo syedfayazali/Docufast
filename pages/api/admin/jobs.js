@@ -2,6 +2,7 @@ import { isOwner, isLegacyAgentKey } from '@/lib/auth';
 import { listRecentJobs, listTodayJobs, listJobsBetween, publicView } from '@/lib/orders/jobs';
 import { getShopToday } from '@/lib/shops/stats';
 import { authStaff } from '@/lib/staff';
+import { shopStatus } from '@/lib/shops/timing';
 import { browserPush, shopChannel, ownerChannel } from '@/lib/wake';
 import { deliveryFlags } from '@/lib/delivery/deliveries';
 import { api } from '@/lib/api';
@@ -12,7 +13,7 @@ async function handler(req, res) {
   // Shop dashboard: authenticate with shop's own API key
   const shopKey = req.headers['x-shop-key'];
 
-  let shopId = null;
+  let shopId = null, shopRow = null;
   let shopName = null;
   let shopSlug = null;
   let shopApiKey = null;
@@ -22,7 +23,7 @@ async function handler(req, res) {
     // Shop-scoped view — only show this shop's jobs
     const auth = await authStaff(req);
     if (!auth.shop) return res.status(auth.status || 401).json({ error: auth.error });
-    shopId = auth.shop.id;
+    shopId = auth.shop.id; shopRow = auth.shop;
     shopName = auth.shop.name;
     shopSlug = auth.shop.slug;
     shopApiKey = auth.shop.api_key;
@@ -57,7 +58,10 @@ async function handler(req, res) {
 
   const today = shopId ? await getShopToday(shopId).catch(() => null) : null;
   const push = browserPush(shopApiKey ? shopChannel(shopApiKey) : ownerChannel());
-  return res.status(200).json({ jobs, revenueToday: revenue, shopName, shopSlug, today, push });
+  // Open / paused / closed: the board shows a banner with Resume when new orders are paused.
+  let shopState = null;
+  if (shopRow) { const t = shopStatus(shopRow); shopState = { state: t.state, label: t.label, pausedUntil: t.pausedUntil, known: t.known }; }
+  return res.status(200).json({ jobs, revenueToday: revenue, shopName, shopSlug, today, push, shopState });
 }
 
 export default api({ GET: handler });

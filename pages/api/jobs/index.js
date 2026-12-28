@@ -106,7 +106,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
   const deleteToken = newDeleteToken();
 
   const baseJob = {
-    code, shopId, filename, blobUrl,
+    code, shopId, filename, blobUrl, holdUntil: q.holdUntil,
     pages: pageCount, copies: copyCount,
     colorMode: mode, duplex: !!duplex,
     amount, status: 'pending_payment',
@@ -126,7 +126,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
     const made = await createAccountJob(baseJob, acc.id);
     if (made.over) return res.status(402).json({ error: 'This order is over the account credit limit. Please pay online or contact the shop.' });
     const job = await getJob(code);
-    return res.status(201).json({ code, amount, deleteToken: deleteToken.token, accountBilled: true, accountName: acc.name, job: publicView(job) });
+    return res.status(201).json({ readyNote: q.readyNote || undefined, holdUntil: q.holdUntil || undefined, code, amount, deleteToken: deleteToken.token, accountBilled: true, accountName: acc.name, job: publicView(job) });
   }
 
   // Test mode (signed in to the owner dashboard on this browser): the order is paid at no cost
@@ -138,7 +138,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
     await markPrinted(code);   // never sent to the shop PC: no paper used
     const job = await getJob(code);
     await markDeliveryPaidForJob(job, 'test_free');
-    return res.status(201).json({ code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token, testPaid: true, job: publicView(job) });
+    return res.status(201).json({ readyNote: q.readyNote || undefined, holdUntil: q.holdUntil || undefined, code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token, testPaid: true, job: publicView(job) });
   }
 
   if (isConfigured()) {
@@ -146,7 +146,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
       const { orderId } = await createOrder({ amountPaise: amount + deliveryFee, receipt: code });
       await createJob({ ...baseJob, paymentProvider: 'razorpay', razorpayOrderId: orderId });
       if (dl.quote) await insertCheckoutDelivery({ orderRef: orderId, jobCode: code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: orderId });
-      return res.status(201).json({
+      return res.status(201).json({ readyNote: q.readyNote || undefined, holdUntil: q.holdUntil || undefined,
         code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token,
         razorpayEnabled: true,
         razorpayOrderId: orderId,
@@ -165,7 +165,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
   }
   await createJob({ ...baseJob, paymentProvider: 'mock' });
   if (dl.quote) await insertCheckoutDelivery({ orderRef: code, jobCode: code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
-  return res.status(201).json({ code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token, razorpayEnabled: false });
+  return res.status(201).json({ readyNote: q.readyNote || undefined, holdUntil: q.holdUntil || undefined, code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token, razorpayEnabled: false });
 }
 
 export default api({ POST: handler });

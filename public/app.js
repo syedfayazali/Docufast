@@ -186,7 +186,15 @@ loadConfig().then(cfg => {
     if (cfg.shopLogo) { const im = document.createElement('img'); im.className = 'shop-logo'; im.src = cfg.shopLogo; im.alt = ''; line.append(im); }
     const nm = document.createElement('span'); nm.textContent = 'Printing at '; const b0 = document.createElement('b'); b0.textContent = cfg.shopName; nm.append(b0); line.append(nm);
     if (cfg.verified) { const b = document.createElement('span'); b.className = 'vbadge'; b.textContent = '\u2713 Verified DocuFast shop'; b.title = 'The DocuFast team has checked this shop'; line.append(' ', b); }
-    if (cfg.printerProblem) { const w = document.createElement('div'); w.className = 'shop-warn'; w.textContent = "This shop's printer is not ready right now. Please try again in a few minutes."; line.append(w); }
+    // Closed, on a break or paused (shop timing): say so, and whether files can still be sent now.
+    const st = cfg.status;
+    if (st && st.state !== 'open') {
+      const w = document.createElement('div'); w.className = st.takesOrders ? 'shop-warn shop-later' : 'shop-warn';
+      w.textContent = st.takesOrders
+        ? `${st.label}. You can still send your files now; they print ${st.state === 'busy' ? 'as soon as the shop is back' : 'when the shop opens'}.`
+        : `${st.label}. This shop is not taking orders right now. Please choose another shop or come back later.`;
+      line.append(w);
+    } else if (cfg.printerProblem) { const w = document.createElement('div'); w.className = 'shop-warn'; w.textContent = "This shop's printer is not ready right now. Please try again in a few minutes."; line.append(w); }
   }
   applyAbilities(cfg.can);
   // Glossy photo paper: offered only when the shop has set a glossy price.
@@ -672,6 +680,12 @@ function showTicket(job) {
     pill.textContent = 'Payment received'; pill.className = 'status-pill error';
     note.textContent = `Payment went through, but printing failed (${job.printError}). Please show this code at the counter.`;
     wait.set('error');
+  } else if (job.holdUntil) {
+    // Ordered while the shop was closed, on a break or paused: it prints when the shop is back.
+    const at = window.dfHoldAt(job.holdUntil);
+    pill.textContent = 'Paid — prints at ' + at; pill.className = 'status-pill paid';
+    note.textContent = `The shop is closed or busy right now. Your file is safe and prints by itself at ${at}. Keep your code.`;
+    wait.set('later', at);
   } else {
     pill.textContent = job.payAtCounter ? 'Printing now — pay at counter' : 'Paid — printing soon'; pill.className = 'status-pill paid';
     note.textContent = job.payAtCounter ? 'Your file has gone to the shop\u2019s printer. Pay at the counter when you collect it.' : 'Payment confirmed. Your file has gone to the shop\u2019s printer.';
@@ -697,7 +711,7 @@ function pollUntilPrinted(code) {
       const data = await res.json();
       if (!res.ok) return;
       showTicket(data.job);
-      if (data.stage === 'waiting' && pwait) pwait.set('offline');
+      if (data.stage === 'waiting' && pwait) { if (data.job.holdUntil) pwait.set('later', window.dfHoldAt(data.job.holdUntil)); else pwait.set('offline'); }
       if (!live && window.DFPush) live = window.DFPush.live(data.push, check, 5000, ['update']);
       // While paid and not printed, also check every 15s even if the live connection is up:
       // each check lets the server re-send the shop PC's "new order" ping if it was missed.

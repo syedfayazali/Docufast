@@ -76,7 +76,7 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
       const code = generateCode();
       tokens[code] = dt.token;
       return {
-        code, shopId, filename: p.filename, blobUrl: p.blobUrl, pages: l.pages, copies: l.copies,
+        code, shopId, holdUntil: q.holdUntil, filename: p.filename, blobUrl: p.blobUrl, pages: l.pages, copies: l.copies,
         colorMode: l.mode, duplex: l.duplex, paper: l.paper, amount: l.total, status: 'pending_payment',
         // The coupon is recorded once, on the first file, so it is counted as used once.
         couponCode: i === 0 && q.coupon ? q.coupon.code : null, discount: l.discount || null,
@@ -96,7 +96,7 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
         const made = await createAccountJob(j, acc.id);
         if (made.over) return res.status(402).json({ error: 'This order is over the account credit limit. Please pay online or contact the shop.' });
       }
-      return res.status(201).json({ batch: true, accountBilled: true, accountName: acc.name, amount: q.total, tokens, jobs: summary() });
+      return res.status(201).json({ readyNote: q.readyNote || undefined, holdUntil: q.holdUntil || undefined, batch: true, accountBilled: true, accountName: acc.name, amount: q.total, tokens, jobs: summary() });
     }
 
     // Owner's test orders: paid at no cost, then the real flow (shop PC, rider, tracking).
@@ -105,7 +105,7 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
       if (dl.quote) await insertCheckoutDelivery({ orderRef: jobs[0].code, jobCode: jobs[0].code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
       for (const j of jobs) { await markPaid(j.code, 'test_free'); await markPrinted(j.code); }   // never sent to the shop PC
       await markDeliveryPaidForJob(await getJob(jobs[0].code), 'test_free');
-      return res.status(201).json({ batch: true, testPaid: true, amount: q.total + deliveryFee, tokens, jobs: summary().map(x => ({ ...x, status: 'printed' })) });
+      return res.status(201).json({ readyNote: q.readyNote || undefined, holdUntil: q.holdUntil || undefined, batch: true, testPaid: true, amount: q.total + deliveryFee, tokens, jobs: summary().map(x => ({ ...x, status: 'printed' })) });
     }
 
     if (isConfigured()) {
@@ -114,7 +114,7 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
         const { orderId } = await createOrder({ amountPaise: q.total + deliveryFee, receipt: jobs[0].code });
         for (const j of jobs) await createJob({ ...j, paymentProvider: 'razorpay', razorpayOrderId: orderId });
         if (dl.quote) await insertCheckoutDelivery({ orderRef: orderId, jobCode: jobs[0].code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: orderId });
-        return res.status(201).json({ batch: true, amount: q.total + deliveryFee, printAmount: q.total, deliveryFee, tokens, jobs: summary(), razorpayEnabled: true, razorpayOrderId: orderId, razorpayKeyId: settings.razorpayKeyId() });
+        return res.status(201).json({ readyNote: q.readyNote || undefined, holdUntil: q.holdUntil || undefined, batch: true, amount: q.total + deliveryFee, printAmount: q.total, deliveryFee, tokens, jobs: summary(), razorpayEnabled: true, razorpayOrderId: orderId, razorpayKeyId: settings.razorpayKeyId() });
       } catch (err) {
         console.error('Razorpay/DB error (batch):', err.message);
         return res.status(502).json({ error: 'Payment setup failed. Please try again.' });
@@ -125,7 +125,7 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
     }
     for (const j of jobs) await createJob({ ...j, paymentProvider: 'mock' });
     if (dl.quote) await insertCheckoutDelivery({ orderRef: jobs[0].code, jobCode: jobs[0].code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
-    return res.status(201).json({ batch: true, amount: q.total + deliveryFee, printAmount: q.total, deliveryFee, tokens, jobs: summary(), razorpayEnabled: false });
+    return res.status(201).json({ readyNote: q.readyNote || undefined, holdUntil: q.holdUntil || undefined, batch: true, amount: q.total + deliveryFee, printAmount: q.total, deliveryFee, tokens, jobs: summary(), razorpayEnabled: false });
   } catch (err) {
     console.error('Unhandled error in /api/jobs/batch:', err.message, err.stack);
     return res.status(500).json({ error: 'Something went wrong. Please try again.' });

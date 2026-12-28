@@ -41,6 +41,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/admin/jobs/ZZZZZZ/print-now": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/admin/jobs/ZZZZZZ/retry": {
   "GET": 405,
   "POST": 401,

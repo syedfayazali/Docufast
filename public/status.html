@@ -166,7 +166,7 @@ function render(data) {
   if (stage === 'queued' || stage === 'waiting') {
     if (!pw) { pw = document.createElement('div'); pw.id = 'printWait'; tl.insertAdjacentElement('beforebegin', pw); }
     if (!pw._api) pw._api = dfPrintWait(pw, { key: job.code, pages: job.pages * job.copies, ahead: data.ahead || 0, steps: false });
-    pw._api.set(stage === 'waiting' ? 'offline' : (job.printAttempts > 0 ? 'printing' : 'waiting'));
+    pw._api.set(stage === 'waiting' ? (job.holdUntil ? 'later' : 'offline') : (job.printAttempts > 0 ? 'printing' : 'waiting'), job.holdUntil ? window.dfHoldAt(job.holdUntil) : '');
   } else if (pw) { if (pw._api) pw._api.stop(); pw.remove(); }
 
   if (stage === 'unpaid') {
@@ -181,10 +181,10 @@ function render(data) {
   } else if (stage === 'queued' || stage === 'waiting') {
     tl.append(step('done', '✓', job.payAtCounter ? 'At the counter' : 'Paid', job.payAtCounter ? 'Pay at the counter when you collect' : 'Payment received'),
               step('now', '2', stage === 'waiting' ? 'Waiting for the shop' : 'Printing',
-                   stage === 'waiting' ? "The shop's print computer is offline right now. It will print as soon as it is back." :
+                   stage === 'waiting' ? (job.holdUntil ? `The shop is closed or busy right now. Your file is safe and prints by itself at ${window.dfHoldAt(job.holdUntil)}.` : "The shop's print computer is offline right now. It will print as soon as it is back.") :
                    (data.ahead > 0 ? `${data.ahead} order${data.ahead > 1 ? 's' : ''} ahead of yours` : 'Sending to the printer now')),
               step('', '3', 'Ready to collect', ''));
-    if (stage === 'waiting') note('warn', 'You can ask the shop to switch on the print computer. Your file is safe and your code stays valid.');
+    if (stage === 'waiting' && !job.holdUntil) note('warn', 'You can ask the shop to switch on the print computer. Your file is safe and your code stays valid.');
   } else if (stage === 'collected') {
     tl.append(step('done', '✓', 'Paid', ''),
               step('done', '✓', 'Printed', job.printedAt ? 'at ' + fmtTime(job.printedAt) : ''),
