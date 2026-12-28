@@ -4,6 +4,7 @@ import { resetShopMachine } from '@/lib/printing/printers';
 import { toggleShop, setShopVerified, rotateShopKey, setShopPrices, setShopRetention, getShopById, deleteShop } from '@/lib/shops/shops';
 import { setStaffPin } from '@/lib/shops/staffPin';
 import { validatePrices } from '@/lib/pricing';
+import { query } from '@/lib/core/db';
 import { setShopListing } from '@/lib/shops/listing';
 import { setPrintMode } from '@/lib/printing/phone';
 import { api } from '@/lib/api';
@@ -62,7 +63,9 @@ async function handler(req, res) {
 
   if (prices) {
     let clean;
-    try { clean = validatePrices(prices); } catch (e) { return res.status(400).json({ error: e.message }); }
+    // Prices the owner's form does not send (glossy, finishing) keep their current value.
+    const cur = await query('SELECT prices FROM shops WHERE id=$1', [id]).then(r => r.rows[0]?.prices || {}).catch(() => ({}));
+    try { clean = validatePrices({ ...cur, ...prices }); } catch (e) { return res.status(400).json({ error: e.message }); }
     const r = await setShopPrices(id, clean);
     if (!r) return res.status(404).json({ error: 'Shop not found' });
     return res.status(200).json({ ok: true, prices: r.prices });

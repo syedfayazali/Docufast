@@ -42,7 +42,7 @@ async function handler(req, res) {
 
     const appRef = /^[A-Za-z0-9_-]{24,80}$/.test(String((req.body || {}).appRef || '')) ? String(req.body.appRef) : null;
     const testMode = (req.body || {}).testMode === true && isOwner(req);   // owner's test orders: no money
-    return createJobAndRespond({ res, testMode, appRef, delivery: (req.body || {}).delivery || null, signature: cleanSignature((req.body || {}).signature), filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true, paper });
+    return createJobAndRespond({ res, testMode, appRef, delivery: (req.body || {}).delivery || null, signature: cleanSignature((req.body || {}).signature), filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true, paper, finishing: (req.body || {}).finishing });
 
   } catch (err) {
     console.error('Unhandled error in /api/jobs:', err.message, err.stack);
@@ -50,7 +50,7 @@ async function handler(req, res) {
   }
 }
 
-export async function createJobAndRespond({ res, testMode, appRef, delivery, signature, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent, paper }) {
+export async function createJobAndRespond({ res, testMode, appRef, delivery, signature, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent, paper, finishing }) {
   paper = paper === 'glossy' ? 'glossy' : null;
   // Auto-detect page count from file bytes server-side — this is the
   // authoritative count used for billing, regardless of what the client sent.
@@ -90,7 +90,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
   const code = generateCode();
   // Shop, prices, service fee and coupon are all resolved on the server by one
   // shared function — the client only names them, it never sets any money.
-  const q = await quoteOrder({ shopSlug, serviceId, colorMode: mode, duplex, pages: pageCount, copies: copyCount, couponCode, paper });
+  const q = await quoteOrder({ shopSlug, serviceId, colorMode: mode, duplex, pages: pageCount, copies: copyCount, couponCode, paper, finishing: finishing && typeof finishing === 'object' ? { spiral: !!finishing.spiral, laminate: !!finishing.laminate } : null });
   if (q.error) return res.status(400).json({ error: q.error });
   if (q.shop?.demo) return res.status(403).json({ error: DEMO_ORDER_ERROR });
   const shopId = q.shop ? q.shop.id : null;
@@ -113,6 +113,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
     serviceId: service?.id, serviceName: service?.name, serviceFee: service ? service.fee : null,
     couponCode: q.coupon ? q.coupon.code : null, discount: q.discount || null,
     consent: !!consent, deleteTokenHash: deleteToken.hash, exactSize: !!exactSize, appRef, signature, paper,
+    finishBooks: q.finishing?.books || 0, finishSheets: q.finishing?.sheets || 0, finishAmount: q.finishing?.amount || 0,
   };
 
   // Business account: bill to the account instead of taking payment now.

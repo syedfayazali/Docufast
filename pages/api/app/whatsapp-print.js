@@ -2,7 +2,8 @@
 // Only the DocuFast customer app's server may call this (Vercel OIDC, see lib/identity/callerApp.js).
 //   { action:'upload', filename }  -> { token, pathname }   one-time permission to put ONE file
 //                                      straight into the private file store (max 20 MB, 15 minutes)
-//   { action:'create', blobUrl, filename, copies, colorMode, duplex, shopSlug, appRef, paper?, payMode?, delivery? }
+//   { action:'create', blobUrl, filename, copies, colorMode, duplex, shopSlug, appRef, paper?, finishing?, payMode?, delivery? }
+//   finishing: { spiral?: true, laminate?: true } (spiral binding / lamination, when the shop offers it)
 //                                   -> { code, amount, pages, shop, payUrl, deliveryFee, counter?, autoPrint?, counterError? }
 //        payMode 'counter': the order waits on hold and is paid at the shop (same rules as the website's
 //          "Pay at counter"); if the shop says no (limit, online only) the order stays payable online and
@@ -74,6 +75,7 @@ async function createMany(req, b) {
       colorMode: f.colorMode === 'color' || f.colorMode === 'bw' ? f.colorMode : b.colorMode,
       duplex: typeof f.duplex === 'boolean' ? f.duplex : !!b.duplex,
       paper: (f.paper !== undefined ? f.paper : b.paper) === 'glossy' ? 'glossy' : null,
+      finishing: finishingOf(f.finishing !== undefined ? f.finishing : b.finishing),
     })),
   });
   if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
@@ -148,6 +150,7 @@ async function handler(req, res) {
       copies: b.copies, colorMode: b.colorMode, duplex: !!b.duplex, shopSlug: String(b.shopSlug || ''),
       serviceId: await toolService(b.tool), couponCode: null, accountCode: null, exactSize: b.exactSize === true, consent: true,
       paper: b.paper === 'glossy' ? 'glossy' : null,
+      finishing: finishingOf(b.finishing),
     });
     if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
     await query(`UPDATE jobs SET source='whatsapp' WHERE code=$1`, [out.code]);   // shown to the shop as a WhatsApp order
@@ -196,3 +199,7 @@ async function handler(req, res) {
 }
 
 export default api({ POST: handler });
+
+function finishingOf(f) {
+  return f && typeof f === 'object' && (f.spiral || f.laminate) ? { spiral: !!f.spiral, laminate: !!f.laminate } : null;
+}

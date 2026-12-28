@@ -26,3 +26,21 @@ test('glossy photo paper has its own price, only when the shop offers it', async
   assert.equal(normalizePrices({ bw: 200, color: 1000 }).glossy, null);
   assert.equal(calcAmount({ bw: 200, color: 1000 }, { mode: 'bw', duplex: false, pages: 1, copies: 1, paper: 'glossy' }), 200);
 });
+
+// ---- Finishing: spiral binding (per book) and lamination (per sheet) ----
+import { calcFinishing as fin, validatePrices as vp } from '../lib/pricing.js';
+test('finishing: spiral is one book per copy; double-sided halves the sheets', () => {
+  const p = { bw: 200, color: 800, spiral: 3000, laminate: 1500, spiralMaxSheets: 100 };
+  assert.deepEqual(fin(p, { duplex: true, pages: 24, copies: 2, finishing: { spiral: true } }), { books: 2, sheets: 0, amount: 6000, error: null });
+  assert.equal(fin(p, { duplex: false, pages: 250, copies: 1, finishing: { spiral: true } }).books, 3);
+  assert.deepEqual(fin(p, { duplex: false, pages: 3, copies: 2, finishing: { laminate: true } }), { books: 0, sheets: 6, amount: 9000, error: null });
+  assert.equal(fin(p, { duplex: false, pages: 1, copies: 1, finishing: { spiral: true } }).error, 'Spiral binding needs at least 2 sheets. Please turn it off for a one-page file.');
+  assert.match(fin({ bw: 200, color: 800 }, { pages: 5, copies: 1, finishing: { laminate: true } }).error, /does not offer lamination/);
+  assert.equal(fin(p, { pages: 5, copies: 1, finishing: null }).amount, 0);
+});
+test('finishing prices save and an owner save of other prices keeps them', () => {
+  const saved = vp({ bw: 200, color: 800, glossy: 2000, spiral: 3000, laminate: 1500, spiralMaxSheets: 80, finishMinutes: 20 });
+  const again = vp({ ...saved, bw: 250, color: 900 });
+  assert.equal(again.spiral, 3000); assert.equal(again.laminate, 1500); assert.equal(again.glossy, 2000); assert.equal(again.spiralMaxSheets, 80);
+  assert.throws(() => vp({ bw: 200, color: 800, spiral: -1 }), /Spiral binding price/);
+});

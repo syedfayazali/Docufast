@@ -58,7 +58,7 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
       try { buffer = await readBytes(it.blobUrl); } catch { return res.status(400).json({ error: `${filename} could not be verified. Please upload it again.` }); }
       const p = await pagesOf(filename, buffer);
       if (p.error) return res.status(400).json({ error: `${filename}: ${p.error}` });
-      prepared.push({ filename, blobUrl: it.blobUrl, pages: p.pages, copies: it.copies, colorMode: it.colorMode, duplex: !!it.duplex, paper: it.paper === 'glossy' ? 'glossy' : null });
+      prepared.push({ filename, blobUrl: it.blobUrl, pages: p.pages, copies: it.copies, colorMode: it.colorMode, duplex: !!it.duplex, paper: it.paper === 'glossy' ? 'glossy' : null, finishing: it.finishing && typeof it.finishing === 'object' ? { spiral: !!it.finishing.spiral, laminate: !!it.finishing.laminate } : null });
     }
 
     const q = await quoteBatch({ shopSlug, items: prepared, couponCode });
@@ -81,9 +81,10 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
         // The coupon is recorded once, on the first file, so it is counted as used once.
         couponCode: i === 0 && q.coupon ? q.coupon.code : null, discount: l.discount || null,
         consent: consent === true, deleteTokenHash: dt.hash, appRef,
+        finishBooks: l.fin.books, finishSheets: l.fin.sheets, finishAmount: l.fin.amount,
       };
     });
-    const summary = () => jobs.map(j => ({ code: j.code, filename: j.filename, pages: j.pages, copies: j.copies, colorMode: j.colorMode, duplex: j.duplex, amount: j.amount }));
+    const summary = () => jobs.map(j => ({ code: j.code, filename: j.filename, pages: j.pages, copies: j.copies, colorMode: j.colorMode, duplex: j.duplex, amount: j.amount, spiralBooks: j.finishBooks || 0, laminateSheets: j.finishSheets || 0 }));
 
     if (accountCode) {
       const pl = getPlan(q.shop?.plan);

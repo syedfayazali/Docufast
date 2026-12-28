@@ -128,7 +128,7 @@ async function loadSettings() {
     const d = await res.json();
     showDemoBanner(d.demo);
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
-    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy));
+    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy)); setV('sSpiral', toR(d.prices.spiral)); setV('sLaminate', toR(d.prices.laminate)); setV('sSpiralMax', d.prices.spiralMaxSheets || ''); setV('sFinishMin', d.prices.finishMinutes ?? '');
     $s('sRetention').value = d.retentionMinutes ?? ''; if ((d.retentionMinutes || 30) !== keepMinutes) { keepMinutes = d.retentionMinutes || 30; boardSig = ''; refresh(); }   // Reprint buttons follow the kept time
     if (d.counter) { $s('sCounterOn').checked = !!d.counter.on; $s('sCounterMax').value = toR(d.counter.max); $s('sCounterAuto').value = d.counter.auto ? toR(d.counter.auto) : '0'; }
     $s('sKey').dataset.k = d.agentKey || '';
@@ -152,15 +152,18 @@ if ($s('saveCaps')) $s('saveCaps').onclick = async () => {
   if (d) showAbilities(d.abilities);
 };
 $s('savePrices').onclick = () => {
-  const prices = { bw: toP('sBw'), color: toP('sColor'), duplexBw: toP('sDuplexBw'), duplexColor: toP('sDuplexColor'), glossy: toP('sGlossy') };
+  const prices = { bw: toP('sBw'), color: toP('sColor'), duplexBw: toP('sDuplexBw'), duplexColor: toP('sDuplexColor'), glossy: toP('sGlossy'), spiral: toP('sSpiral'), laminate: toP('sLaminate') };
   const bad = Object.entries(prices).find(([, v]) => Number.isNaN(v));
+  const maxS = $s('sSpiralMax').value.trim(); const finM = $s('sFinishMin').value.trim();
+  if ((maxS && !(+maxS >= 10 && +maxS <= 500)) || (finM && !(+finM >= 0 && +finM <= 600))) { saveNote($s('savePrices'), 'Sheets per book: 10 to 500. Extra time: 0 to 600 minutes.', false); return; }
+  prices.spiralMaxSheets = maxS ? Math.round(+maxS) : 100; prices.finishMinutes = finM ? Math.round(+finM) : 15;
   if (prices.bw === null || prices.color === null) { saveNote($s('savePrices'), 'Black & white and colour prices are required.', false); return; }
   if (bad) { saveNote($s('savePrices'), 'Type prices as numbers, for example 2 or 2.50.', false); return; }
   setCall({ prices }, $s('savePrices'), 'Prices saved. Customers see the new prices now.').then(d => {
     if (!d || !d.prices) return;
     // Show exactly what was stored (rounded to paise).
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
-    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy));
+    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy)); setV('sSpiral', toR(d.prices.spiral)); setV('sLaminate', toR(d.prices.laminate)); setV('sSpiralMax', d.prices.spiralMaxSheets || ''); setV('sFinishMin', d.prices.finishMinutes ?? '');
   });
 };
 $s('showKey').onclick = () => { const k = $s('sKey'); const hidden = !k.value; k.value = hidden ? (k.dataset.k || '') : ''; $s('showKey').textContent = hidden ? 'Hide' : 'Show'; };
@@ -721,6 +724,8 @@ function jobCard(job, kind) {
     const t = tag('wa', 'WHATSAPP ORDER · from DocuFast', 'The customer ordered on the DocuFast WhatsApp number');
     t.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.2-1.2-.2-.2-.4-.3z"/></svg>');
   }
+  if (job.spiralBooks) tag('spiral', `SPIRAL × ${job.spiralBooks} BOOK${job.spiralBooks > 1 ? 'S' : ''}`, 'Spiral bind after printing (one book per copy)');
+  if (job.laminateSheets) tag('lam', `LAMINATE ${job.laminateSheets} SHEET${job.laminateSheets > 1 ? 'S' : ''}`, 'Laminate every printed sheet');
   if (job.paper === 'glossy') tag('glossy', job.waitingForPaper ? 'GLOSSY PHOTO PAPER · load it, then press Print' : 'GLOSSY PHOTO PAPER');
   if (job.delivery) tag('cash', job.delivery === 'delivered' ? 'DELIVERED HOME' : job.delivery === 'picked_up' ? 'COLLECTED BY DOCUFAST EXECUTIVE' : 'HOME DELIVERY · keep aside for executive');
   if (job.serviceName) tag('svc', job.serviceName);
@@ -752,6 +757,23 @@ function jobCard(job, kind) {
     div.appendChild(b);
     return div;
   }
+  if (kind === 'finish') {
+    // A tick per book / lamination batch, so nothing is missed; Ready works once all are ticked.
+    const items = [];
+    for (let i = 1; i <= (job.spiralBooks || 0); i++) items.push(`Spiral bind book ${i} of ${job.spiralBooks}`);
+    if (job.laminateSheets) items.push(`Laminate all ${job.laminateSheets} sheet${job.laminateSheets > 1 ? 's' : ''}`);
+    const ul = document.createElement('ul'); ul.className = 'fin-list';
+    const b = document.createElement('button'); b.className = 'retry-btn fin-btn';
+    const upd = () => { const left = ul.querySelectorAll('input:not(:checked)').length; b.disabled = left > 0; b.textContent = left ? `Tick ${left} more to mark ready` : (job.delivery ? 'Done — ready for the executive' : 'Done — ready to collect'); };
+    items.forEach((t) => { const li = document.createElement('li'); const c = document.createElement('input'); c.type = 'checkbox'; c.addEventListener('change', upd); const sp = document.createElement('span'); sp.textContent = t; li.append(c, sp); ul.append(li); });
+    b.addEventListener('click', () => busy(b, 'Saving…', async () => {
+      const r = await fetch(`/api/admin/jobs/${encodeURIComponent(job.code)}/finished`, { method: 'POST', headers: authHeaders() }).catch(() => null);
+      if (!r || !r.ok) { const d = r ? await r.json().catch(() => ({})) : {}; dfAlert(d.error || 'No internet. Check the connection and try again.'); return; }
+      await refresh();
+    }));
+    div.append(ul, b); upd();
+    return div;
+  }
   if (kind === 'failed') {
     const err = document.createElement('div'); err.className = 'jerr'; err.textContent = job.printError || 'Print failed';
     div.appendChild(err);
@@ -774,16 +796,23 @@ function jobCard(job, kind) {
 
 let boardSig = '';
 function renderBoard(jobs) {
-  const sig = JSON.stringify(jobs.map(j => [j.code, j.status, j.printError || '', j.printedAt || '', j.attempts || 0, j.delivery || '', j.collectedAt || '', j.waitingForPaper ? 1 : 0]));
+  const sig = JSON.stringify(jobs.map(j => [j.code, j.status, j.printError || '', j.printedAt || '', j.attempts || 0, j.delivery || '', j.collectedAt || '', j.waitingForPaper ? 1 : 0, j.toFinish ? 1 : 0]));
   if (sig === boardSig) return;   // nothing changed: don't rebuild or flash the cards
   boardSig = sig;
   const cols = {
     queue: jobs.filter(j => j.status === 'paid' && !j.printError).reverse(),
     hold: jobs.filter(j => j.status === 'on_hold'),
     failed: jobs.filter(j => j.status === 'paid' && j.printError),
-    printed: jobs.filter(j => j.status === 'printed').slice(0, 12),
+    finish: jobs.filter(j => j.toFinish),
+    printed: jobs.filter(j => j.status === 'printed' && !j.toFinish).slice(0, 12),
   };
-  const ids = { queue: ['colQueue', 'cntQueue'], failed: ['colFailed', 'cntFailed'], printed: ['colPrinted', 'cntPrinted'] };
+  const ids = { queue: ['colQueue', 'cntQueue'], finish: ['colFinish', 'cntFinish'], failed: ['colFailed', 'cntFailed'], printed: ['colPrinted', 'cntPrinted'] };
+  // The To finish column appears only when the shop has binding / lamination orders.
+  const showFin = cols.finish.length > 0;
+  document.getElementById('colFinishWrap').hidden = !showFin;
+  document.getElementById('segFinishBtn').hidden = !showFin;
+  document.getElementById('board').classList.toggle('has-finish', showFin);
+  if (!showFin && document.getElementById('board').dataset.show === 'finish') document.querySelector('#boardSeg button[data-col=queue]').click();
   Object.entries(cols).forEach(([k, list]) => {
     if (k === 'hold') return;
     const body = document.getElementById(ids[k][0]); body.innerHTML = '';
@@ -791,7 +820,7 @@ function renderBoard(jobs) {
     if (k === 'queue') cols.hold.forEach(j => body.appendChild(jobCard(j, 'hold')));
     if (!list.length && !(k === 'queue' && cols.hold.length)) {
       const e = document.createElement('div'); e.className = 'empty-col';
-      e.textContent = k === 'queue' ? 'Nothing waiting' : k === 'failed' ? 'All good' : 'Nothing printed yet';
+      e.textContent = k === 'queue' ? 'Nothing waiting' : k === 'failed' ? 'All good' : k === 'finish' ? 'Nothing to bind or laminate' : 'Nothing printed yet';
       body.appendChild(e);
     }
     list.forEach(j => body.appendChild(jobCard(j, k)));
@@ -799,6 +828,7 @@ function renderBoard(jobs) {
   document.getElementById('segQueue').textContent = cols.queue.length + cols.hold.length;
   document.getElementById('segFailed').textContent = cols.failed.length;
   document.getElementById('segPrinted').textContent = cols.printed.length;
+  document.getElementById('segFinish').textContent = cols.finish.length;
   newCodes = new Set();
 }
 

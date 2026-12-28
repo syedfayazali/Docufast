@@ -147,11 +147,14 @@
 .board-seg button[data-col=printed].on b{background:var(--green);color:#fff}
 .board{display:block}
 .board .col{display:none;background:none;border:0;padding:0}
-.board[data-show=queue] .c-queue,.board[data-show=failed] .c-failed,.board[data-show=printed] .c-printed{display:block}
+.board[data-show=queue] .c-queue,.board[data-show=failed] .c-failed,.board[data-show=printed] .c-printed,.board[data-show=finish] .c-finish{display:block}
 .board .col h4{display:none}
 @media(min-width:900px){
   .board-seg{display:none}
   .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+  .board.has-finish{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .board .col[hidden]{display:none!important}
+  .board .c-finish h4 .ic{color:#6D28D9}.board .c-finish h4 b{background:#6D28D9}
   .board .col{display:block!important;background:#E9EDF4;border-radius:20px;padding:10px}
   .board .col h4{display:flex;align-items:center;gap:8px;margin:4px 6px 10px;font-size:14px;font-weight:700;color:var(--navy-deep)}
   .board .col h4 b{margin-left:auto;min-width:24px;height:22px;padding:0 7px;border-radius:99px;display:grid;place-items:center;font-size:12px;color:#fff}
@@ -420,3 +423,17 @@
 .day-brk{width:100%;display:flex;align-items:center;gap:10px;padding:9px 0;border:0;border-top:1px solid #EEF1F5;background:none;font:inherit;font-size:13px;color:var(--navy-deep);text-align:left;cursor:default}
 .day-brk[data-day]{cursor:pointer}.day-brk .lab{width:96px;flex:0 0 auto;color:#475467}.day-brk .track{flex:1;height:8px;background:#E8EDF5;border-radius:99px;overflow:hidden}
 .day-brk .track i{display:block;height:100%;background:var(--green);border-radius:99px}.day-brk .val{width:110px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* Finishing: spiral binding and lamination */
+.board-seg button[data-col=finish].on b{background:#6D28D9;color:#fff}
+.c-finish .jcard::before{background:#6D28D9}
+.jtag.spiral{color:#3C3489;background:#EEEDFE}.jtag.lam{color:#085041;background:#E1F5EE}
+.col-note{margin:0 6px 10px;font-size:12.5px;color:var(--muted);line-height:1.4}
+.c-finish .jcard .retry-btn.fin-btn{background:#0F6E56;border-color:#0F6E56;color:#fff}
+.fin-list{margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.fin-list li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.fin-list input{width:20px;height:20px;accent-color:#0F6E56;flex:none}
+/* Board tabs: keep each label on one line on small phones */
+.sp .board-seg{gap:2px}
+.sp .board-seg button{white-space:nowrap;gap:4px;padding:0 6px;font-size:12.5px;min-width:0}
+@media (max-width:380px){.sp .board-seg button{font-size:11.5px;padding:0 4px}}

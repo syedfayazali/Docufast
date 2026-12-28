@@ -1,0 +1,69 @@
+/* The DocuFast app's look (B1 design) for the customer print page. Loaded after styles.css;
+   only restyles, never hides anything the page needs. */
+:root{--df-navy:#0A2E6E;--df-gold:#F5A623;--df-gold-tint:#FFF8EA;--df-brown:#9A5B00;--df-line:#E3E7EF;--df-bg:#F4F6FA;--df-green:#0F6E56}
+body{background:var(--df-bg);font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+.card{border-radius:22px;border-color:var(--df-line);box-shadow:0 1px 2px rgba(10,46,110,.05)}
+.trust-strip{display:none}
+html.df-embed .card{margin-top:12px;border:0;box-shadow:none;background:transparent;padding:4px 16px 24px}
+
+/* steps: round numbers, green when done, gold when current */
+.steps li{border-bottom:0;padding-bottom:0;color:#5B6680;font-weight:700}
+.steps li:not(:last-child)::after{content:"";flex:1;height:2px;background:var(--df-line);margin-left:6px}
+.steps li span{width:26px;height:26px;border:0;background:#E3E7EF;color:#5B6680;font-weight:800;font-size:12px}
+.steps li.on{color:var(--df-navy)}
+.steps li.on span{background:var(--df-gold);color:var(--df-navy)}
+.steps li.done span{background:var(--df-green);color:#fff}
+.steps li.done:not(:last-child)::after{background:var(--df-green)}
+
+/* consent: a quiet line, not a big box */
+.consent{background:#fff;border:1px solid var(--df-line);border-radius:16px}
+
+/* "what are you printing" tiles */
+.modes.tiles{gap:8px}
+.mode{border-radius:16px!important;border:1px solid var(--df-line)!important;background:#fff!important;color:var(--df-navy)!important}
+.mode.active{background:var(--df-gold-tint)!important;border:2px solid var(--df-gold)!important;color:var(--df-navy)!important}
+.mode.active .tico{background:#fff!important;color:var(--df-brown)!important}
+.mode .tname{font-weight:800}
+.dropzone{border-radius:18px;border:1.5px dashed #9AA7C0;background:#fff}
+
+/* option cards: gold outline when chosen */
+.group-label{font-size:12px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#5B6680}
+.ocard{border-radius:14px;border-color:#D5DBE6}
+.ocard b{font-weight:800;color:var(--df-navy)}
+.ocard.active{background:var(--df-gold-tint);border:2px solid var(--df-gold);box-shadow:none;padding:13px}
+.stepper button{border-radius:12px}
+.stepper button:last-child{background:var(--df-navy);color:#fff;border-color:var(--df-navy)}
+
+/* buttons */
+button.primary{border-radius:16px;min-height:52px;font-weight:800;background:var(--df-navy);border-color:var(--df-navy)}
+#payBtn:not(:disabled){background:var(--df-gold);border-color:var(--df-gold);color:var(--df-navy)}
+button.ghost{border-radius:14px;font-weight:700}
+
+/* order summary + total */
+.summary{border-radius:16px;border-color:var(--df-line)}
+.summary .row.total{border-top:1.5px solid var(--df-navy)}
+.price-bar{position:sticky;bottom:0;background:#fff;color:var(--df-navy);border-top:1px solid var(--df-line);box-shadow:0 -4px 14px rgba(10,46,110,.06);border-radius:0 0 22px 22px}
+.price-bar .label{opacity:1;color:#5B6680}
+.price-bar .sub{opacity:1;color:#5B6680}
+.price-bar .amount{color:var(--df-navy);font-weight:800}
+html.df-embed .price-bar{margin:22px -16px -24px;border-radius:0}
+
+/* Finishing (new): spiral binding and lamination toggles */
+.new-pill{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:7px;background:#FFF4DC;color:var(--df-brown);font-size:10.5px;letter-spacing:0;text-transform:none;font-weight:800;vertical-align:1px}
+.fin-cards{display:flex;flex-direction:column;gap:8px}
+.fcard{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid #D5DBE6;border-radius:14px;background:#fff;text-align:left;cursor:pointer;color:var(--df-navy)}
+.fcard .fico{width:40px;height:40px;flex:none;border-radius:12px;background:#F4F6FA;display:flex;align-items:center;justify-content:center;color:var(--df-navy)}
+.fcard .fico svg{width:22px;height:22px}
+.fcard .ftxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fcard .ftxt b{font-size:14.5px;font-weight:800}
+.fcard .ftxt small{font-size:12px;color:#5B6680}
+.fcard .ftog{width:44px;height:26px;flex:none;border-radius:13px;background:#D5DBE6;position:relative;transition:background .15s}
+.fcard .ftog::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.fcard.active{background:var(--df-gold-tint);border:2px solid var(--df-gold);padding:11px 13px}
+.fcard.active .fico{background:#fff;color:var(--df-brown)}
+.fcard.active .ftog{background:var(--df-navy)}
+.fcard.active .ftog::after{left:21px}
+#finishNote{margin-top:8px;font-weight:600;color:var(--df-brown)}
+.b-fin{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-weight:700}
+.b-fin input{width:20px;height:20px;accent-color:var(--df-navy)}
+.mode.active .tname{color:var(--df-navy)!important}.mode.active .tsub{color:#5B6680!important}

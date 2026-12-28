@@ -7,6 +7,7 @@
 <title>DocuFast India — upload &amp; print</title>
 <link rel="icon" type="image/png" href="/brand-icon.png">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/print-look.css">
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body>
@@ -213,6 +214,15 @@
         <button type="button" id="copiesMinus" aria-label="Fewer copies">−</button>
         <input type="number" id="copies" min="1" value="1" inputmode="numeric">
         <button type="button" id="copiesPlus" aria-label="More copies">+</button>
+      </div>
+
+      <div id="finishGroup" style="display:none;">
+        <div class="group-label">Finishing <span class="new-pill">New</span></div>
+        <div class="fin-cards">
+          <button type="button" class="fcard" data-fin="spiral" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="3" width="14" height="18" rx="2"/><path d="M3 6h5M3 10h5M3 14h5M3 18h5"/></svg></span><span class="ftxt"><b>Spiral binding</b><small data-fin-price></small></span><span class="ftog" aria-hidden="true"></span></button>
+          <button type="button" class="fcard" data-fin="laminate" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><rect x="3" y="1.5" width="18" height="21" rx="3" stroke-dasharray="2 2"/></svg></span><span class="ftxt"><b>Lamination</b><small data-fin-price></small></span><span class="ftog" aria-hidden="true"></span></button>
+        </div>
+        <div class="note" id="finishNote"></div>
       </div>
 
       <div class="nav-row">
