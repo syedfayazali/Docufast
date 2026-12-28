@@ -67,35 +67,48 @@ public final class Escl {
 
     /** Scans the page on the glass: A4 (or the glass size if smaller), as JPEG. */
     public byte[] scanPage(Caps c, boolean color, int dpi) throws Exception {
-        if (!c.platen) throw new Exception("This scanner has no glass (flatbed).");
+        return scanPages(c, color, dpi, false).get(0);
+    }
+
+    /** Glass: one page. Feeder: every page in the document feeder (up to 50), in order. */
+    public List<byte[]> scanPages(Caps c, boolean color, int dpi, boolean feeder) throws Exception {
+        if (feeder && !c.adf) throw new Exception("This scanner has no document feeder.");
+        if (!feeder && !c.platen) throw new Exception("This scanner has no glass (flatbed).");
         if (!c.jpeg) throw new Exception("This scanner can't send photos (JPEG).");
         int res = c.pick(dpi);
         String mode = color && c.color ? "RGB24" : "Grayscale8";
         int w = Math.min(2480, c.maxWidth), h = Math.min(3508, c.maxHeight);
+        String src = feeder ? "Feeder" : "Platen";
         String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             + "<scan:ScanSettings xmlns:scan=\"http://schemas.hp.com/imaging/escl/2011/05/03\" xmlns:pwg=\"http://www.pwg.org/schemas/2010/12/sm\">"
             + "<pwg:Version>" + c.version + "</pwg:Version>"
             + "<scan:Intent>Document</scan:Intent>"
             + "<pwg:ScanRegions><pwg:ScanRegion><pwg:ContentRegionUnits>escl:ThreeHundredthsOfInches</pwg:ContentRegionUnits>"
             + "<pwg:XOffset>0</pwg:XOffset><pwg:YOffset>0</pwg:YOffset><pwg:Width>" + w + "</pwg:Width><pwg:Height>" + h + "</pwg:Height></pwg:ScanRegion></pwg:ScanRegions>"
-            + "<pwg:InputSource>Platen</pwg:InputSource>"
+            + "<pwg:InputSource>" + src + "</pwg:InputSource>"
             + "<scan:ColorMode>" + mode + "</scan:ColorMode>"
             + "<scan:XResolution>" + res + "</scan:XResolution><scan:YResolution>" + res + "</scan:YResolution>"
             + "<pwg:DocumentFormat>image/jpeg</pwg:DocumentFormat><scan:DocumentFormatExt>image/jpeg</scan:DocumentFormatExt>"
             + "</scan:ScanSettings>";
         Resp r = http("POST", base + "/ScanJobs", xml.getBytes(StandardCharsets.UTF_8), 8000, 30000);
         if (r.code == 503) throw new Exception("The scanner is busy. Try again in a moment.");
+        if (r.code == 409 && feeder) throw new Exception("No pages in the feeder. Put the pages in the document feeder, face up.");
         if (r.code != 201 || r.location == null) throw new Exception("The scanner did not start (" + r.code + ").");
         String job = r.location.startsWith("http") ? r.location : base.substring(0, base.indexOf('/', 8)) + (r.location.startsWith("/") ? "" : "/") + r.location;
+        List<byte[]> pages = new ArrayList<>();
         try {
-            // The page comes when the scan head has passed over it (10-40 s). 503 = not ready yet.
+            // Each page comes when the scanner has read it (10-40 s). 503 = not ready yet, 404 = no more pages.
             long until = System.currentTimeMillis() + 90000;
-            while (true) {
+            while (pages.size() < 50) {
                 Resp d = http("GET", job + "/NextDocument", null, 8000, 90000);
-                if (d.code == 200 && d.body.length > 0) return d.body;
-                if (d.code != 503 || System.currentTimeMillis() > until) throw new Exception(d.code == 404 ? "The scanner sent no page. Is the lid closed and a page on the glass?" : "The scanner stopped (" + d.code + ").");
+                if (d.code == 200 && d.body.length > 0) { pages.add(d.body); until = System.currentTimeMillis() + 90000; if (!feeder) break; continue; }
+                if (d.code == 404 && !pages.isEmpty()) break;
+                if (d.code != 503 || System.currentTimeMillis() > until) {
+                    throw new Exception(d.code == 404 ? (feeder ? "No pages came from the feeder. Put the pages in face up." : "The scanner sent no page. Is the lid closed and a page on the glass?") : "The scanner stopped (" + d.code + ").");
+                }
                 Thread.sleep(1500);
             }
+            return pages;
         } finally {
             try { http("DELETE", job, null, 4000, 4000); } catch (Exception ignored) { }
         }

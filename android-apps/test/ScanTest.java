@@ -30,6 +30,12 @@ public class ScanTest {
         catch (Exception e) { ok(e.getMessage().contains("no page"), "no page: check the lid and glass"); }
         try { new Escl("127.0.0.1", 18649, "eSCL").caps(); ok(false, "nothing there"); }
         catch (Exception e) { ok(true, "no scanner at the address: error, no hang"); }
+        Escl f = new Escl("127.0.0.1", 18646, "eSCL"); Escl.Caps fc = f.caps();
+        ok(fc.adf, "sees the document feeder");
+        java.util.List<byte[]> fp = f.scanPages(fc, false, 300, true);
+        ok(fp.size() == 3 && sent(18646).contains("<pwg:InputSource>Feeder</pwg:InputSource>"), "feeder: all 3 pages in one go");
+        try { s.scanPages(c, true, 300, true); ok(false, "no feeder"); }
+        catch (Exception e) { ok(e.getMessage().contains("no document feeder"), "a scanner without a feeder says so"); }
         System.out.println(fails == 0 ? "all scan tests passed" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

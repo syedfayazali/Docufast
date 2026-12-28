@@ -71,6 +71,37 @@ test('shop joins and scans three pages; only JPEG is taken', async () => {
   assert.equal(p.width, 620); assert.equal(p.height, 877);
 });
 
+test('remote scan: DF Shop on a phone asks the shop PC; the PC scans the feeder and sends the pages', async () => {
+  const [{ api_key: key }] = await sql(`SELECT api_key FROM shops WHERE id=$1`, [S['scan-shop']]);
+  const pc = actor({ 'x-agent-key': key, 'x-machine-id': 'pc-scan-test' });
+  const none = await staff().post(`/api/admin/scans/${S.code}`, { action: 'pc-scan', source: 'feeder' });
+  assert.equal(none.status, 409); assert.match(none.body.error, /no scanner ready/);
+  const hb = await pc.post('/api/agent/heartbeat', { printerName: 'HP Smart Tank 750', printerId: 'hp750', caps: { color: true, scanner: { name: 'HP Smart Tank 750 Scan', feeder: true, junk: 'x' } } });
+  assert.equal(hb.status, 200, hb.text);
+  const v = await staff().get(`/api/admin/scans/${S.code}`);
+  assert.deepEqual(v.body.pcScanner, { name: 'HP Smart Tank 750 Scan', feeder: true });
+  assert.equal((await cust.get(`/api/scans/${S.code}`, tok())).body.pcScanner, undefined, 'customers do not see the shop PC');
+  const ask = await staff().post(`/api/admin/scans/${S.code}`, { action: 'pc-scan', source: 'feeder', color: false });
+  assert.equal(ask.status, 200, ask.text); assert.equal(ask.body.remote.state, 'asked'); assert.equal(ask.body.remote.source, 'feeder');
+  assert.equal((await staff().post(`/api/admin/scans/${S.code}`, { action: 'pc-scan' })).status, 409, 'one request at a time');
+  const p1 = await pc.get('/api/agent/pending');
+  assert.equal(p1.status, 200, p1.text);
+  const rq = p1.body.scanRequest;
+  assert.equal(rq.code, S.code); assert.equal(rq.source, 'feeder'); assert.equal(rq.color, false); assert.match(rq.id, /^[a-f0-9]{12}$/);
+  assert.equal((await pc.get('/api/agent/pending')).body.scanRequest, null, 'only one PC check takes it');
+  assert.equal((await staff().get(`/api/admin/scans/${S.code}`)).body.remote.state, 'scanning');
+  for (let i = 0; i < 2; i++) {
+    const r = await raw(`/api/admin/scans/${S.code}/pages`, JPG, { 'x-agent-key': key, 'x-machine-id': 'pc-scan-test' });
+    assert.equal(r.status, 200, await r.text());
+  }
+  assert.equal((await pc.post(`/api/admin/scans/${S.code}`, { action: 'pc-done', id: 'aaaaaaaaaaaa', ok: true })).status, 409);
+  assert.equal((await pc.post(`/api/admin/scans/${S.code}`, { action: 'pc-done', id: rq.id, ok: true })).status, 200);
+  const after = await staff().get(`/api/admin/scans/${S.code}`);
+  assert.equal(after.body.remote.state, 'done'); assert.equal(after.body.count, 5);
+  // two feeder pages are removed again so the rest of the run sees the usual three
+  for (const pg of after.body.pages.slice(3)) assert.equal((await staff().del(`/api/admin/scans/${S.code}/pages/${pg.id}`)).status, 200);
+});
+
 test('customer sees the pages live through signed image links, and removes one', async () => {
   const v = await cust.get(`/api/scans/${S.code}`, tok());
   assert.equal(v.body.count, 3); assert.equal(v.body.amount, 900);

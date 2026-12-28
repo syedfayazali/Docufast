@@ -198,7 +198,8 @@ final class Bridge {
                     if (!c.usable()) { err = c.name + " can't send scans to a phone (no glass or no JPEG)."; continue; }
                     JSONObject ok = new JSONObject().put("host", t.optString("host")).put("port", t.optInt("port", 80)).put("root", t.optString("root", "eSCL")).put("name", c.name);
                     Store.put(a, Store.SCANNER, ok.toString());
-                    scanAnswer(cb, new JSONObject().put("ok", true).put("name", c.name).put("color", c.color));
+                    scanAnswer(cb, new JSONObject().put("ok", true).put("name", c.name).put("color", c.color).put("feeder", c.adf));
+                    ok.put("feeder", c.adf); Store.put(a, Store.SCANNER, ok.toString());
                     return;
                 } catch (Exception ignored) { }
             }
@@ -218,8 +219,11 @@ final class Bridge {
                 if (sc == null) throw new Exception("Tap Find scanner first.");
                 Escl s = new Escl(sc.optString("host"), sc.optInt("port", 80), sc.optString("root", "eSCL"));
                 Escl.Caps c = s.caps();
-                byte[] raw = s.scanPage(c, o.optBoolean("color", true), o.optInt("dpi", 300));
-                ans.put("ok", true).put("jpeg", Base64.encodeToString(shrink(raw), Base64.NO_WRAP));
+                boolean feeder = "feeder".equals(o.optString("source"));
+                java.util.List<byte[]> raws = s.scanPages(c, o.optBoolean("color", true), o.optInt("dpi", 300), feeder);
+                org.json.JSONArray all = new org.json.JSONArray();
+                for (byte[] raw : raws) all.put(Base64.encodeToString(shrink(raw), Base64.NO_WRAP));
+                ans.put("ok", true).put("jpeg", all.getString(0)).put("jpegs", all);
             } catch (Exception e) {
                 try { ans.put("ok", false).put("error", e.getMessage() == null ? "The scan did not work." : e.getMessage()); } catch (Exception ignored) { }
             }

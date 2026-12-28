@@ -18,6 +18,7 @@ CAPS = f'''<?xml version="1.0" encoding="UTF-8"?>
    <scan:DiscreteResolution><scan:XResolution>300</scan:XResolution><scan:YResolution>300</scan:YResolution></scan:DiscreteResolution>
    <scan:DiscreteResolution><scan:XResolution>600</scan:XResolution><scan:YResolution>600</scan:YResolution></scan:DiscreteResolution>
   </scan:DiscreteResolutions></scan:SupportedResolutions></scan:SettingProfile></scan:SettingProfiles></scan:PlatenInputCaps></scan:Platen>
+ {'<scan:Adf><scan:AdfSimplexInputCaps><scan:MaxWidth>2550</scan:MaxWidth><scan:MaxHeight>4200</scan:MaxHeight></scan:AdfSimplexInputCaps></scan:Adf>' if MODE == 'adf' else ''}
 </scan:ScannerCapabilities>'''
 state = {'tries': 0, 'job': 0}
 class H(http.server.BaseHTTPRequestHandler):
@@ -32,6 +33,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.path == '/eSCL/ScanJobs/1/NextDocument':
             state['tries'] += 1
             if MODE == 'empty': return self.send(404)
+            if MODE == 'adf': return self.send(200, JPEG, 'image/jpeg') if state['tries'] <= 3 else self.send(404)
             if MODE == 'slow' and state['tries'] < 3: return self.send(503)
             if state['tries'] > (3 if MODE == 'slow' else 1): return self.send(404)
             return self.send(200, JPEG, 'image/jpeg')

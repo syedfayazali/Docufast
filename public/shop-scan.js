@@ -80,7 +80,6 @@
 
   // ---------------------------------------------------------------- scan requests on the board
   let reqs = [];
-  const rung = new Set(); let rungOnce = false;
   async function loadRequests() {
     const host = $('scanReqs'); if (!host) return;
     try {
@@ -88,10 +87,6 @@
       if (!r.ok) return;
       reqs = (await r.json()).scans || [];
     } catch { return; }
-    // A new request (or a customer now paying at the counter) rings like a new order.
-    const fresh = reqs.filter((s) => (s.status === 'waiting' || s.status === 'counter') && !rung.has(s.code + s.status));
-    if (fresh.length && rungOnce && typeof alertSound === 'function') alertSound('new');
-    fresh.forEach((s) => rung.add(s.code + s.status)); rungOnce = true;
     host.innerHTML = reqs.map((s) => {
       if (s.status === 'counter') return `<div class="scr-card pay"><div class="scr-top"><b class="scr-code">${esc(s.code)}</b><span class="scr-tag">SCAN · PAY AT COUNTER</span></div>
         <p>Collect <b>${rs(s.amount)}</b> for ${plural(s.pages, 'page')}. The file goes to the customer when you tap Got cash.</p>
@@ -143,7 +138,7 @@
     : `<br>Sending the e-mail to ${esc(d.email.to)}…`;
 
   // ---------------------------------------------------------------- the scanning page
-  let cur = null, poll = null, src = 'camera', colour = true, found = null, scanning = false;
+  let cur = null, poll = null, src = 'camera', colour = true, found = null, scanning = false, feed = false, pcAsked = false;
   // Live scanning look: the page being scanned shows in a frame with a moving line and what is
   // happening now; a page that has just arrived fills in from the top. Pages already there don't.
   let phase = 'start', phaseTimer = null, seen = null;
@@ -166,7 +161,8 @@
     if (scanner.kind()) {
       src = pref === 'camera' ? 'camera' : 'scanner';
       if (!found) scanner.find().then((f) => { found = f; if (!f.ok && src === 'scanner' && pref !== 'scanner') src = 'camera'; paint(); });
-    } else src = 'camera';
+    } else src = cur.pcScanner && pref !== 'camera' ? 'pc' : 'camera';
+    if (pref === 'pc' && cur.pcScanner && scanner.kind() !== 'pc') src = 'pc';
     paint();
     clearInterval(poll); poll = setInterval(reload, 3000);
   }
@@ -177,11 +173,18 @@
       const r = await fetch(`/api/admin/scans/${cur.code}`, { headers: H() });
       if (!r.ok) return;
       const d = await r.json();
-      if (sig(d) !== sig(cur)) { keepSrc(d); cur = d; paint(); }
+      const was = cur.remote && cur.remote.state;
+      if (sig(d) !== sig(cur)) {
+        keepSrc(d); cur = d; paint();
+        const now = d.remote && d.remote.state;
+        if (pcAsked && was !== now && now === 'done') { pcAsked = false; msg('✓ The PC sent the pages to the customer.'); }
+        if (pcAsked && was !== now && now === 'failed') { pcAsked = false; msg(d.remote.error || 'The PC scan did not work.', true); }
+      }
     } catch { /* offline for a moment */ }
   }
   const imgs = {};
-  const sig = (d) => [d.status, d.count, d.pages.map((p) => p.id).join(','), d.email ? `${d.email.sent}${d.email.error}` : ''].join('|');
+  const sig = (d) => [d.status, d.count, d.pages.map((p) => p.id).join(','), d.email ? `${d.email.sent}${d.email.error}` : '', d.remote ? d.remote.state : '', d.pcScanner ? d.pcScanner.name + d.pcScanner.feeder : ''].join('|');
+  const pcBusy = () => !!(cur && cur.remote && ['asked', 'scanning'].includes(cur.remote.state));
   const keepSrc = (d) => { for (const p of d.pages) { if (imgs[p.id]) p.src = imgs[p.id]; else imgs[p.id] = p.src; } };
 
   function paint() {
@@ -189,6 +192,12 @@
     keepSrc(cur);
     const open = ['waiting', 'scanning'].includes(cur.status);
     const kind = scanner.kind();
+    const pc = kind === 'pc' ? null : cur.pcScanner;   // on the PC itself, its scanner is the 'Shop scanner'
+    if (src === 'pc' && !pc) src = kind ? 'scanner' : 'camera';
+    const hasFeeder = src === 'pc' ? !!(pc && pc.feeder) : src === 'scanner' ? !!(found && found.ok && found.feeder) : false;
+    if (!hasFeeder) feed = false;
+    const remote = pcBusy();
+    const working = scanning || remote;
     const sName = found && found.ok ? (found.name || 'Scanner') + ' ready' : found ? (found.error || 'No scanner found') : 'Looking for a scanner…';
     const head = cur.status === 'counter' ? `<div class="sp-note pay">The customer chose <b>pay at the counter</b>: collect ${rs(cur.amount)} and tap Got cash.<br><button class="btn primary" type="button" id="spCash">Got cash · ${rs(cur.amount)}</button></div>`
       : cur.paid ? `<div class="sp-note ${cur.email && cur.email.error ? 'warn' : 'ok'}">Paid. The customer has the file on their phone. Pages disappear from this screen now.${emailLine(cur)}</div>`
@@ -197,34 +206,38 @@
     ${open ? `<div class="card sp-card"><div class="sp-lbl">SCAN WITH</div>
       <div class="sp-src">
         ${kind ? `<button type="button" class="sp-opt ${src === 'scanner' ? 'on' : ''}" data-src="scanner"><i class="ic" data-ic="printer"></i><b>Shop scanner</b><small class="${found && found.ok ? 'ok' : ''}">${found && found.ok ? '● ' : ''}${esc(sName)}</small></button>` : ''}
+        ${pc ? `<button type="button" class="sp-opt ${src === 'pc' ? 'on' : ''}" data-src="pc"><i class="ic" data-ic="printer"></i><b>PC scanner</b><small class="ok">● ${esc(pc.name)}</small></button>` : ''}
         <button type="button" class="sp-opt ${src === 'camera' ? 'on' : ''}" data-src="camera"><i class="ic" data-ic="camera"></i><b>Phone camera</b><small>Clean, bright pages</small></button>
       </div>
       ${!kind && oldShopApp() ? `<p class="hint">${esc(UPDATE_MSG())}</p>` : ''}
-      <div class="sp-chips"><button type="button" class="${colour ? 'on' : ''}" data-col="1">Colour</button><button type="button" class="${colour ? '' : 'on'}" data-col="0">Black &amp; white</button>${src === 'scanner' ? '<span>300 dpi</span>' : ''}</div>
+      <div class="sp-chips"><button type="button" class="${colour ? 'on' : ''}" data-col="1">Colour</button><button type="button" class="${colour ? '' : 'on'}" data-col="0">Black &amp; white</button>${src !== 'camera' ? '<span>300 dpi</span>' : ''}</div>
+      ${hasFeeder ? `<div class="sp-chips"><button type="button" class="${feed ? '' : 'on'}" data-feed="0">Glass · 1 page</button><button type="button" class="${feed ? 'on' : ''}" data-feed="1">Document feeder · all pages</button></div>` : ''}
     </div>` : ''}
+    ${remote ? `<div class="sp-live"><div class="sp-frame" aria-hidden="true"><span>${cur.remote.source === 'feeder' ? 'The PC is scanning the document feeder' : 'The PC is scanning page ' + (cur.count + 1)}</span></div><b class="sp-chip" role="status">${cur.remote.state === 'asked' ? 'Asking the PC…' : 'PC is scanning…'}</b></div>` : ''}
     ${scanning ? `<div class="sp-live"><div class="sp-frame" aria-hidden="true"><span>Page ${cur.count + 1} is coming from the ${src === 'scanner' ? 'scanner' : 'camera'}</span></div><b class="sp-chip" id="spPhase" role="status">${PHASE[phase]}</b></div>` : ''}
     <div class="sp-head"><b>Sent to customer</b><span>${plural(cur.count, 'page')}</span></div>
     <div class="sp-grid">${cur.pages.map((p) => `<div class="sp-page${seen && !seen.has(p.id) ? ' sp-in' : ''}"><img src="${esc(p.src)}" alt="Page ${p.n}" loading="lazy"><i>${p.n}</i>${open ? `<button type="button" data-del="${esc(p.id)}" aria-label="Delete page ${p.n}"><i class="ic" data-ic="trash"></i></button>` : ''}</div>`).join('')}
 </div>
-    <p class="hint">${open ? (src === 'scanner' ? 'Put the next page on the glass and tap Scan.' : 'Hold the phone over the page, fill the screen with it, and take the photo.') + ' The customer can delete a page and ask again. When all pages are in, tap Finish.' : ''}</p>
+    <p class="hint">${open ? (feed ? 'Put all the pages in the document feeder, face up, and tap Scan. Every page goes to the customer.' : src !== 'camera' ? 'Put the next page on the glass and tap Scan.' : 'Hold the phone over the page, fill the screen with it, and take the photo.') + ' The customer can delete a page and ask again. When all pages are in, tap Finish.' : ''}</p>
     <p class="cb-msg" id="spMsg"></p>
-    <div class="sp-bar"><button class="btn" type="button" id="spFinish" ${scanning ? 'disabled' : ''}>${open ? 'Finish' : 'Close'}</button>${open ? `<button class="btn primary" type="button" id="spScan" ${scanning ? 'disabled' : ''}><i class="ic" data-ic="${src === 'scanner' ? 'scan' : 'camera'}"></i> ${scanning ? 'Scanning…' : (src === 'scanner' ? 'Scan page ' : 'Photo of page ') + (cur.count + 1)}</button>` : ''}</div>
+    <div class="sp-bar"><button class="btn" type="button" id="spFinish" ${working ? 'disabled' : ''}>${open ? 'Finish' : 'Close'}</button>${open ? `<button class="btn primary" type="button" id="spScan" ${working ? 'disabled' : ''}><i class="ic" data-ic="${src !== 'camera' ? 'scan' : 'camera'}"></i> ${working ? 'Scanning…' : feed ? 'Scan all pages' : (src !== 'camera' ? 'Scan page ' : 'Photo of page ') + (cur.count + 1)}</button>` : ''}</div>
     <input type="file" id="spCam" accept="image/*" capture="environment" hidden>`;
     icons($('spBody'));
     seen = new Set(cur.pages.map((p) => p.id));
     const body = $('spBody');
     body.querySelectorAll('[data-src]').forEach((b) => b.onclick = () => { src = b.dataset.src; try { localStorage.setItem('df_scan_src', src); } catch { /* */ } if (src === 'scanner' && !(found && found.ok)) scanner.find().then((f) => { found = f; paint(); }); paint(); });
+    body.querySelectorAll('[data-feed]').forEach((b) => b.onclick = () => { feed = b.dataset.feed === '1'; paint(); });
     body.querySelectorAll('[data-col]').forEach((b) => b.onclick = () => { colour = b.dataset.col === '1'; paint(); });
     body.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => delPage(b.dataset.del));
     $('spFinish').onclick = finishScan;
     if ($('spCash')) $('spCash').onclick = (e) => gotCash(cur.code, e.currentTarget);
     if ($('spMail')) $('spMail').onclick = (e) => resendEmail(cur.code, e.currentTarget);
-    if ($('spScan')) $('spScan').onclick = () => (src === 'scanner' ? scanPage() : $('spCam').click());
+    if ($('spScan')) $('spScan').onclick = () => (src === 'pc' ? askPc() : src === 'scanner' ? scanPage() : $('spCam').click());
     $('spCam').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; await sendPage(() => cleanPhoto(f, !colour)); };
   }
   // Finish: all pages are in. The customer's phone moves on to "PDF or photos" and paying.
   async function finishScan() {
-    if (!cur || scanning) return;
+    if (!cur || scanning || pcBusy()) return;
     if (!['waiting', 'scanning'].includes(cur.status)) return closeScan();
     if (!cur.count) {
       if (await ask('No pages scanned yet.\nClose this screen? The customer keeps waiting, and you can open it again from the board.', { ok: 'Close' })) closeScan();
@@ -243,22 +256,38 @@
 
   async function scanPage() {
     await sendPage(async () => {
-      const r = await scanner.scan({ color: colour, dpi: 300 });
+      const r = await scanner.scan({ color: colour, dpi: 300, source: feed ? 'feeder' : 'glass' });
       if (!r || !r.ok || !r.jpeg) throw new Error(r && r.error ? r.error : 'The scanner did not send a page.');
-      return b64ToBlob(r.jpeg);
+      return (r.jpegs && r.jpegs.length ? r.jpegs : [r.jpeg]).map(b64ToBlob);
     });
+  }
+  // The shop PC scans (glass or feeder) and sends the pages itself; this phone just watches.
+  async function askPc() {
+    if (!cur || pcBusy()) return;
+    try {
+      const r = await fetch(`/api/admin/scans/${cur.code}`, { method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'pc-scan', source: feed ? 'feeder' : 'glass', color: colour, dpi: 300 }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not reach the PC.');
+      keepSrc(d); cur = d; pcAsked = true; paint(); msg('Asked the PC. It starts in a few seconds.');
+      clearInterval(poll); poll = setInterval(async () => { await reload(); if (!pcBusy()) { clearInterval(poll); poll = setInterval(reload, 3000); } }, 1500);
+    } catch (e) { msg(e.message, true); }
   }
   async function sendPage(make) {
     if (scanning || !cur) return;
     scanning = true; phase = src === 'scanner' ? 'start' : 'camera'; paint(); busy(true);
     clearTimeout(phaseTimer); if (src === 'scanner') phaseTimer = setTimeout(() => setPhase('scan'), 1500);
     try {
-      const blob = await make();
+      const made = await make();
+      const blobs = Array.isArray(made) ? made : [made];
       clearTimeout(phaseTimer); setPhase('send');
-      const r = await fetch(`/api/admin/scans/${cur.code}/pages`, { method: 'POST', headers: { ...H(), 'Content-Type': 'image/jpeg' }, body: blob });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || 'Could not send the page.');
-      cur = d.scan; scanning = false; paint(); msg('✓ Page ' + cur.count + ' sent to the customer.');
+      for (const blob of blobs) {
+        const r = await fetch(`/api/admin/scans/${cur.code}/pages`, { method: 'POST', headers: { ...H(), 'Content-Type': 'image/jpeg' }, body: blob });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'Could not send the page.');
+        cur = d.scan;
+      }
+      scanning = false; paint(); msg(blobs.length > 1 ? `✓ ${blobs.length} pages sent to the customer.` : '✓ Page ' + cur.count + ' sent to the customer.');
     } catch (e) { clearTimeout(phaseTimer); scanning = false; busy(false); paint(); msg(e.message, true); }
   }
   async function delPage(id) {
@@ -299,7 +328,5 @@
 
   window.dfOpenScan = openScan;
   window.dfScanRequests = loadRequests;
-  // Backup check every 8 s while the board is on screen (wake-ups normally bring them instantly).
-  setInterval(() => { if (!document.hidden && $('scanReqs') && !$('ordHome').hidden) loadRequests(); }, 8000);
   testCard();
 })();
