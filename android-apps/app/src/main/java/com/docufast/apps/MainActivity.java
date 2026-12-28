@@ -57,11 +57,34 @@ public class MainActivity extends Activity {
         Notifs.ensure(this);
         root = new FrameLayout(this);
         root.setBackgroundColor(NAVY);
-        web = new WebView(this);
-        if (customer()) web.setBackgroundColor(NAVY);   // no white flash between the phone's splash and ours
-        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         keepClearOfSystemBars(root);
+        makeWeb();
+        // the customer site's service worker also asks for the shared files: answer those too
+        if (customer()) {
+            try {
+                ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+                    @Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest r) { return local(r.getUrl()); }
+                });
+            } catch (Exception ignored) { }
+        }
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+        }
+        // Back after Android closed the app in the background: open the page the customer was on, fresh.
+        // (WebView.restoreState could leave an empty screen: the blank navy screen from recent apps.)
+        web.loadUrl(pageOrStart(saved == null ? null : saved.getString(STATE_URL)));
+        acceptFrom(getIntent());
+        if (!customer()) askNotifications();
+        else Notifs.ensure(this);   // DocuFast app: asks when the customer signs in (Bridge.customerPush)
+    }
+
+    /** Builds the page view (again after Android stopped its page process) and puts it under any payment window. */
+    private void makeWeb() {
+        web = new WebView(this);
+        if (customer()) web.setBackgroundColor(NAVY);   // no white flash between the phone's splash and ours
+        root.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -83,15 +106,16 @@ public class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return local(r.getUrl()); }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) showOffline(); }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { pageLoading = true; remember(url); }
+            @Override public void onPageFinished(WebView v, String url) { pageLoading = false; remember(url); }
+            @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { remember(url); }
+            // Android stopped the page's process (low memory while in the background, or a crash).
+            // Without this the whole app was closed; now the page simply opens again where it was.
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                if (v == web) rebuildWeb();
+                return true;
+            }
         });
-        // the customer site's service worker also asks for the shared files: answer those too
-        if (customer()) {
-            try {
-                ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
-                    @Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest r) { return local(r.getUrl()); }
-                });
-            } catch (Exception ignored) { }
-        }
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
                 if (hasLocation()) { cb.invoke(origin, true, false); return; }
@@ -127,14 +151,45 @@ public class MainActivity extends Activity {
             }
         });
         web.setDownloadListener((url, ua, disposition, mime, length) -> openExternal(Uri.parse(url)));
+    }
 
-        if (Build.VERSION.SDK_INT >= 33) {
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
-        }
-        if (saved != null) web.restoreState(saved); else web.loadUrl(BuildConfig.START_URL);
-        acceptFrom(getIntent());
-        if (!customer()) askNotifications();
-        else Notifs.ensure(this);   // DocuFast app: asks when the customer signs in (Bridge.customerPush)
+    // ---- never leave the customer on an empty screen ----
+    private static final String STATE_URL = "df_page";
+    private String lastUrl;              // the page on screen (our own site only)
+    private boolean pageLoading;
+    private long pausedAt, lastRebuild;
+
+    private void remember(String url) {
+        if (url != null && ours(Uri.parse(url))) lastUrl = url;
+    }
+    /** Our own page to open again, or the start page. */
+    private static String pageOrStart(String url) {
+        return url != null && ours(Uri.parse(url)) ? url : BuildConfig.START_URL;
+    }
+    /** A new page view in place of the one whose page process is gone, opened where the customer was. */
+    private void rebuildWeb() {
+        if (isFinishing() || isDestroyed()) return;
+        long now = System.currentTimeMillis();
+        boolean again = now - lastRebuild < 60_000;    // gone twice in a minute: start from the start page
+        lastRebuild = now;
+        closePopup();
+        WebView old = web;
+        root.removeView(old);
+        try { old.destroy(); } catch (Exception ignored) { }
+        makeWeb();
+        web.onResume();
+        web.loadUrl(again ? BuildConfig.START_URL : pageOrStart(lastUrl));
+    }
+    /** Back in the app after a while: if the page stopped answering or shows nothing, open it again. */
+    private void checkPageAlive() {
+        if (pageLoading || popup != null) return;
+        final WebView w = web;
+        final boolean[] answered = { false };
+        w.evaluateJavascript("!!(document.body&&document.body.childElementCount>0)", v -> {
+            answered[0] = true;
+            if (w == web && !"true".equals(v) && !pageLoading) web.loadUrl(pageOrStart(lastUrl));
+        });
+        w.postDelayed(() -> { if (!answered[0] && w == web && !isFinishing()) rebuildWeb(); }, 6000);
     }
 
     /** Android 13+: ask once for notifications (order updates; in DF Shop / DF Rider their alerts). */
@@ -221,6 +276,11 @@ public class MainActivity extends Activity {
                 // customer comes back to a white screen until they press Back.
                 String at = v.getUrl();
                 if (at == null || at.isEmpty() || at.startsWith("about:") || !isWeb(Uri.parse(at))) v.post(() -> closePopup());
+                return true;
+            }
+            // its page process stopped: drop the window (the page under it is rebuilt by its own handler)
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                root.post(() -> { if (popup == v) closePopup(); });
                 return true;
             }
         });
@@ -481,11 +541,15 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume(); visible = true; web.onResume();
+        if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 2000) checkPageAlive();
+        pausedAt = 0;
         GoogleAuth.resumed(this);
         if (customer()) SupaAuth.resumed(this);
         Updates.check(this);
     }
-    @Override protected void onPause() { visible = false; CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
-    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+    @Override protected void onPause() { visible = false; pausedAt = System.currentTimeMillis(); CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
+    // Only the page's address: the whole page history could be too big for Android to keep, and
+    // restoring it could leave an empty screen.
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if (lastUrl != null) out.putString(STATE_URL, lastUrl); }
     @Override protected void onDestroy() { closePopup(); web.destroy(); super.onDestroy(); }
 }

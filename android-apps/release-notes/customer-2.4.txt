@@ -1,0 +1,7 @@
+<en-GB>
+What's new in DocuFast 2.4
+• Fixed: opening the app again from recent apps could show an empty blue screen
+• Asks before closing when you press Back on the home screen
+• Quick app tour for new users (replay any time in Profile)
+• Send feedback from Profile, or send "feedback" on WhatsApp
+</en-GB>
