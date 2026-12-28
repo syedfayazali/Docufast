@@ -24,4 +24,5 @@ final class Store {
     static final String SHOP_AUTH = "shop_auth";          // the portal's sign-in headers, as JSON
     static final String PRINTER = "printer";              // chosen printer, as JSON {host,port,path,name}
     static final String PHONE_PRINTING = "phone_printing";
+    static final String SCANNER = "scanner";              // scanner that worked, as JSON {host,port,root,name}
 }

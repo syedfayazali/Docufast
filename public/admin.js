@@ -128,7 +128,7 @@ async function loadSettings() {
     const d = await res.json();
     showDemoBanner(d.demo);
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
-    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy)); setV('sSpiral', toR(d.prices.spiral)); setV('sLaminate', toR(d.prices.laminate)); setV('sSpiralMax', d.prices.spiralMaxSheets || ''); setV('sFinishMin', d.prices.finishMinutes ?? '');
+    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy)); setV('sSpiral', toR(d.prices.spiral)); setV('sLaminate', toR(d.prices.laminate)); setV('sSpiralMax', d.prices.spiralMaxSheets || ''); setV('sFinishMin', d.prices.finishMinutes ?? ''); setV('sScan', toR(d.prices.scan));
     $s('sRetention').value = d.retentionMinutes ?? ''; if ((d.retentionMinutes || 30) !== keepMinutes) { keepMinutes = d.retentionMinutes || 30; boardSig = ''; refresh(); }   // Reprint buttons follow the kept time
     if (d.counter) { $s('sCounterOn').checked = !!d.counter.on; $s('sCounterMax').value = toR(d.counter.max); $s('sCounterAuto').value = d.counter.auto ? toR(d.counter.auto) : '0'; }
     $s('sKey').dataset.k = d.agentKey || '';
@@ -152,7 +152,7 @@ if ($s('saveCaps')) $s('saveCaps').onclick = async () => {
   if (d) showAbilities(d.abilities);
 };
 $s('savePrices').onclick = () => {
-  const prices = { bw: toP('sBw'), color: toP('sColor'), duplexBw: toP('sDuplexBw'), duplexColor: toP('sDuplexColor'), glossy: toP('sGlossy'), spiral: toP('sSpiral'), laminate: toP('sLaminate') };
+  const prices = { bw: toP('sBw'), color: toP('sColor'), duplexBw: toP('sDuplexBw'), duplexColor: toP('sDuplexColor'), glossy: toP('sGlossy'), spiral: toP('sSpiral'), laminate: toP('sLaminate'), scan: toP('sScan') };
   const bad = Object.entries(prices).find(([, v]) => Number.isNaN(v));
   const maxS = $s('sSpiralMax').value.trim(); const finM = $s('sFinishMin').value.trim();
   if ((maxS && !(+maxS >= 10 && +maxS <= 500)) || (finM && !(+finM >= 0 && +finM <= 600))) { saveNote($s('savePrices'), 'Sheets per book: 10 to 500. Extra time: 0 to 600 minutes.', false); return; }
@@ -163,7 +163,7 @@ $s('savePrices').onclick = () => {
     if (!d || !d.prices) return;
     // Show exactly what was stored (rounded to paise).
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
-    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy)); setV('sSpiral', toR(d.prices.spiral)); setV('sLaminate', toR(d.prices.laminate)); setV('sSpiralMax', d.prices.spiralMaxSheets || ''); setV('sFinishMin', d.prices.finishMinutes ?? '');
+    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy)); setV('sSpiral', toR(d.prices.spiral)); setV('sLaminate', toR(d.prices.laminate)); setV('sSpiralMax', d.prices.spiralMaxSheets || ''); setV('sFinishMin', d.prices.finishMinutes ?? ''); setV('sScan', toR(d.prices.scan));
   });
 };
 $s('showKey').onclick = () => { const k = $s('sKey'); const hidden = !k.value; k.value = hidden ? (k.dataset.k || '') : ''; $s('showKey').textContent = hidden ? 'Hide' : 'Show'; };
@@ -633,6 +633,7 @@ async function refresh() {
     }
 
     renderBoard(data.jobs);
+    if (window.dfScanRequests) window.dfScanRequests();
   } catch (err) {
     console.error('Refresh error:', err);
   }
@@ -1260,6 +1261,8 @@ document.getElementById('handForm').addEventListener('submit', async e => {
   e.preventDefault();
   const inp = document.getElementById('handCode');
   if (!inp.value.trim()) { const m = document.getElementById('handMsg'); m.style.color = '#B3261E'; m.textContent = 'Type the order code from the customer\'s phone.'; inp.focus(); return; }
+  const sc = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (/^S[A-Z0-9]{5}$/.test(sc) && window.dfOpenScan) { inp.value = ''; document.getElementById('handMsg').textContent = ''; return window.dfOpenScan(sc); }
   await busy(e.target.querySelector('button[type=submit]'), 'Checking…', async () => { if (await markCollected(inp.value)) inp.value = ''; });
 });
 

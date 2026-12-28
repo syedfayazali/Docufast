@@ -139,14 +139,15 @@ body.tour-on{overflow:hidden}
       </div>
 
       <form id="handForm" class="counter-box">
-        <div class="cb-head"><i class="ic" data-ic="store"></i><div><b>Customer at the counter?</b><small>Type the code from their phone. Pay-at-counter orders print now; printed orders are handed over.</small></div></div>
+        <div class="cb-head"><i class="ic" data-ic="store"></i><div><b>Customer at the counter?</b><small>Type the code from their phone. Pay-at-counter orders print now; printed orders are handed over; a scan code (starts with S) opens scanning.</small></div></div>
         <div class="cb-row">
-          <input id="handCode" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="ORDER CODE" aria-label="Order code">
+          <input id="handCode" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="CODE" aria-label="Order or scan code">
           <button class="btn primary" type="submit">Print / hand over</button>
         </div>
         <span id="handMsg" class="cb-msg"></span>
       </form>
 
+      <div id="scanReqs"></div>
       <div class="seg board-seg" id="boardSeg">
         <button type="button" class="on" data-col="queue"><span>To print</span><b id="segQueue">0</b></button>
         <button type="button" data-col="finish" id="segFinishBtn" hidden><span>To finish</span><b id="segFinish">0</b></button>
@@ -160,6 +161,11 @@ body.tour-on{overflow:hidden}
         <div class="col c-printed"><h4><i class="ic" data-ic="check"></i><span>Ready / printed</span><b id="cntPrinted">0</b></h4><div id="colPrinted"></div></div>
       </div>
       <p class="shop-note">Updates live as orders arrive. <a href="/" id="custLink" target="_blank" rel="noopener">Open customer page</a></p>
+      </div>
+      <!-- Scanning for a customer: pages go straight to their phone -->
+      <div class="scan-page" id="scanPage" hidden>
+        <div class="page-head"><button type="button" class="icon-btn" id="spBack" aria-label="Back to orders"><i class="ic" data-ic="arrowLeft"></i></button><div><h2 id="spTitle">Scanning</h2><small>Customer sees each page live</small></div></div>
+        <div id="spBody"></div>
       </div>
       <!-- Today's lists behind the home totals: Orders today, Pages printed, Collected today (India time) -->
       <div class="day-page" id="dayPage" hidden>
@@ -371,7 +377,18 @@ body.tour-on{overflow:hidden}
             <label class="fld">Extra time for finishing (minutes)<input id="sFinishMin" inputmode="numeric" class="sin" placeholder="15"></label>
           </div>
           <p class="hint" style="margin-top:-4px;">Leave a price empty if you don't offer it. Orders with binding or lamination print as usual, then wait in <b>To finish</b> until you tap Ready; the customer is told then.</p>
+          <h4 style="margin:16px 0 6px;font-size:15px;">Scan for customers <span class="badge" style="background:#FFF4DC;color:#9A5B00;">New</span></h4>
+          <label class="fld" style="max-width:340px;">Scanning (per page)<input id="sScan" inputmode="decimal" class="sin" placeholder="not offered"></label>
+          <p class="hint" style="margin-top:-4px;">When set, customers see <b>Scan</b> on your print page. They show you a code, you scan their papers with your scanner or this phone's camera, and they get a PDF or photos.</p>
           <button class="btn primary" id="savePrices" type="button" style="margin-top:10px;">Save prices</button>
+        </div>
+
+        <div class="card set-card" id="scanTestCard">
+          <div class="set-h"><i class="ic" data-ic="scan"></i><div><b>Scanner</b><small>Scan customers' papers with your printer's scanner.</small></div></div>
+          <p class="hint" id="stWhere"></p>
+          <div class="st-row"><button class="btn" id="stFind" type="button">Find scanner</button><button class="btn primary" id="stScan" type="button" hidden>Test scan</button></div>
+          <p class="cb-msg" id="stMsg"></p>
+          <img id="stImg" class="st-img" alt="Test scan" hidden>
         </div>
 
         <div class="card set-card">
@@ -579,5 +596,6 @@ body.tour-on{overflow:hidden}
 <script src="/shopphotos.js"></script>
 <script src="/sounds.js"></script>
 <script src="/admin.js"></script>
+<script src="/shop-scan.js"></script>
 </body>
 </html>

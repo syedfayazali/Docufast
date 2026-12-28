@@ -190,6 +190,7 @@
   var APP = ['https://app.docufastindia.com', 'https://docufast-app.vercel.app', 'http://localhost:5173'];
   var parentOrigin = '';
   try { parentOrigin = (location.ancestorOrigins && location.ancestorOrigins[0]) || new URL(document.referrer).origin; } catch (e) {}
+  window.dfInApp = APP.indexOf(parentOrigin) >= 0;
   window.dfTellApp = function (msg) {
     if (APP.indexOf(parentOrigin) < 0) return;
     try { window.parent.postMessage(Object.assign({ source: 'docufast-print' }, msg), parentOrigin); } catch (e) {}

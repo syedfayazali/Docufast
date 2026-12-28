@@ -3,6 +3,14 @@ package com.docufast.apps;
 import android.webkit.JavascriptInterface;
 import com.docufast.apps.print.Discovery;
 import com.docufast.apps.print.IppPrinter;
+import com.docufast.apps.scan.Escl;
+import com.docufast.apps.scan.ScanDiscovery;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import org.json.JSONObject;
 
 /**
@@ -158,5 +166,85 @@ final class Bridge {
             String p = Store.get(a, Store.PRINTER);
             return new JSONObject().put("printer", p == null ? JSONObject.NULL : new JSONObject(p)).put("on", Store.flag(a, Store.PHONE_PRINTING)).toString();
         } catch (Exception e) { return "{}"; }
+    }
+
+    // ---------------------------------------------------------------- scanning (eSCL / AirScan)
+    // Answers go to the page as {type:'scan', id, ok, name|jpeg|error}; the page matches them by id.
+    private void scanAnswer(String id, JSONObject o) {
+        try { event(o.put("type", "scan").put("id", id)); } catch (Exception ignored) { }
+    }
+    private static String cleanId(String id) { String c = id == null ? "" : id.replaceAll("[^A-Za-z0-9]", ""); return c.length() > 16 ? c.substring(0, 16) : c; }
+
+    /** Finds a scanner: the one that worked last time, then the Wi-Fi search, then the shop's printer address. */
+    @JavascriptInterface public void scanFind(String id) {
+        if (!shop()) return;
+        final String cb = cleanId(id);
+        a.runOnUiThread(() -> ScanDiscovery.find(a, 5000, list -> new Thread(() -> {
+            List<JSONObject> tries = new ArrayList<>();
+            JSONObject last = obj(Store.get(a, Store.SCANNER));
+            if (last != null) tries.add(last);
+            tries.addAll(list);
+            JSONObject pr = obj(Store.get(a, Store.PRINTER));   // most printers with a scanner answer eSCL on port 80
+            if (pr != null && pr.optString("host").matches("[0-9A-Za-z.\\-]{1,100}")) {
+                for (int port : new int[] { 80, 8080 }) {
+                    try { tries.add(new JSONObject().put("host", pr.optString("host")).put("port", port).put("root", "eSCL").put("name", pr.optString("name", "Scanner"))); } catch (Exception ignored) { }
+                }
+            }
+            String err = "No scanner found on this Wi-Fi. Check the printer is on and on the same Wi-Fi as this phone.";
+            for (JSONObject t : tries) {
+                try {
+                    Escl s = new Escl(t.optString("host"), t.optInt("port", 80), t.optString("root", "eSCL"));
+                    Escl.Caps c = s.caps();
+                    if (!c.usable()) { err = c.name + " can't send scans to a phone (no glass or no JPEG)."; continue; }
+                    JSONObject ok = new JSONObject().put("host", t.optString("host")).put("port", t.optInt("port", 80)).put("root", t.optString("root", "eSCL")).put("name", c.name);
+                    Store.put(a, Store.SCANNER, ok.toString());
+                    scanAnswer(cb, new JSONObject().put("ok", true).put("name", c.name).put("color", c.color));
+                    return;
+                } catch (Exception ignored) { }
+            }
+            try { scanAnswer(cb, new JSONObject().put("ok", false).put("error", err)); } catch (Exception ignored) { }
+        }).start()));
+    }
+
+    /** Scans the page on the glass with the saved scanner -> {ok, jpeg (base64)} at most 2480 px and 3.5 MB. */
+    @JavascriptInterface public void scanPage(String optsJson, String id) {
+        if (!shop()) return;
+        final String cb = cleanId(id);
+        new Thread(() -> {
+            JSONObject ans = new JSONObject();
+            try {
+                JSONObject o = obj(optsJson); if (o == null) o = new JSONObject();
+                JSONObject sc = obj(Store.get(a, Store.SCANNER));
+                if (sc == null) throw new Exception("Tap Find scanner first.");
+                Escl s = new Escl(sc.optString("host"), sc.optInt("port", 80), sc.optString("root", "eSCL"));
+                Escl.Caps c = s.caps();
+                byte[] raw = s.scanPage(c, o.optBoolean("color", true), o.optInt("dpi", 300));
+                ans.put("ok", true).put("jpeg", Base64.encodeToString(shrink(raw), Base64.NO_WRAP));
+            } catch (Exception e) {
+                try { ans.put("ok", false).put("error", e.getMessage() == null ? "The scan did not work." : e.getMessage()); } catch (Exception ignored) { }
+            }
+            scanAnswer(cb, ans);
+        }).start();
+    }
+
+    /** A scanned page small enough to send: longest side 2480 px, JPEG under 3.5 MB. */
+    private static byte[] shrink(byte[] jpeg) throws Exception {
+        BitmapFactory.Options b = new BitmapFactory.Options(); b.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, b);
+        int longest = Math.max(b.outWidth, b.outHeight);
+        if (longest <= 2480 && jpeg.length <= 3_500_000) return jpeg;
+        BitmapFactory.Options d = new BitmapFactory.Options();
+        d.inSampleSize = 1; while (longest / (d.inSampleSize * 2) >= 2480) d.inSampleSize *= 2;
+        Bitmap bm = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, d);
+        if (bm == null) throw new Exception("The scanner sent a page this phone can't read.");
+        int l = Math.max(bm.getWidth(), bm.getHeight());
+        if (l > 2480) { float k = 2480f / l; Bitmap sm = Bitmap.createScaledBitmap(bm, Math.round(bm.getWidth() * k), Math.round(bm.getHeight() * k), true); bm.recycle(); bm = sm; }
+        for (int q : new int[] { 85, 75, 62, 50 }) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            bm.compress(Bitmap.CompressFormat.JPEG, q, out);
+            if (out.size() <= 3_500_000) { bm.recycle(); return out.toByteArray(); }
+        }
+        bm.recycle();
+        throw new Exception("The page is too large.");
     }
 }

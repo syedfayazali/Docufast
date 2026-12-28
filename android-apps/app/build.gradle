@@ -46,8 +46,8 @@ android {
         shop {
             dimension "app"
             applicationId "in.docufast.partner"      // can never change after publishing
-            versionCode 5                            // 1.4: first-run tour, asks before closing on Back, feedback and help
-            versionName "1.4"
+            versionCode 6                            // 1.5: scan customers' papers with the printer's scanner (eSCL)
+            versionName "1.5"
             buildConfigField "String", "START_URL", "\"${SITE}/admin\""
             buildConfigField "String", "AUTH_SCHEME", '"dfshop"'
             manifestPlaceholders = [authScheme: "dfshop"]

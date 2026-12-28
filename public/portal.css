@@ -437,3 +437,51 @@
 .sp .board-seg{gap:2px}
 .sp .board-seg button{white-space:nowrap;gap:4px;padding:0 6px;font-size:12.5px;min-width:0}
 @media (max-width:380px){.sp .board-seg button{font-size:11.5px;padding:0 4px}}
+
+/* ---- Scan for customers ---- */
+#scanReqs:empty{display:none}
+#scanReqs{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}
+.scr-card{background:#fff;border:2px solid #F5A623;border-radius:18px;padding:14px 16px;box-shadow:0 4px 14px rgba(245,166,35,.15)}
+.scr-card.pay{border-color:#0F6E56;box-shadow:0 4px 14px rgba(15,110,86,.12)}
+.scr-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.scr-code{font-family:ui-monospace,Consolas,monospace;font-size:22px;letter-spacing:.06em;color:var(--navy-deep)}
+.scr-new{background:#F5A623;color:#0A2E6E;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px}
+.scr-tag{font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#5B6680;background:#F1F3F8;padding:3px 8px;border-radius:6px}
+.scr-h{display:block;font-size:15.5px;color:var(--navy-deep)}
+.scr-card p{margin:2px 0 10px;font-size:13px;color:#5B6680}
+.scr-card .btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+.scan-page .page-head small{display:block;font-size:12.5px;color:#5B6680}
+.sp-card{padding:14px 16px;margin-bottom:14px}
+.sp-lbl{font-size:12px;font-weight:800;letter-spacing:.05em;color:#5B6680;margin-bottom:8px}
+.sp-src{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sp-opt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px;border:1px solid #D5DBE6;border-radius:14px;background:#fff;cursor:pointer;color:var(--navy-deep)}
+.sp-opt .ic{width:20px;height:20px}
+.sp-opt b{font-size:14.5px}
+.sp-opt small{font-size:12px;color:#5B6680}
+.sp-opt small.ok{color:#0F6E56;font-weight:700}
+.sp-opt.on{background:#FFF8EA;border:2px solid #F5A623;padding:11px}
+.sp-chips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.sp-chips button,.sp-chips span{border:1px solid #D5DBE6;background:#fff;border-radius:100px;padding:7px 14px;font-weight:700;font-size:13px;color:var(--navy-deep)}
+.sp-chips button.on{background:#0A2E6E;border-color:#0A2E6E;color:#fff}
+.sp-head{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 10px}
+.sp-head b{font-size:16px;color:var(--navy-deep)}
+.sp-head span{font-size:13px;font-weight:700;color:#5B6680}
+.sp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:520px){.sp-grid{grid-template-columns:repeat(3,1fr)}}
+.sp-page{position:relative;aspect-ratio:3/4;border-radius:12px;border:1px solid #E3E7EF;background:#fff;overflow:hidden}
+.sp-page img{width:100%;height:100%;object-fit:cover;display:block}
+.sp-page > i{position:absolute;left:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:#0A2E6E;color:#fff;font-style:normal;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center}
+.sp-page button{position:absolute;right:5px;bottom:5px;width:30px;height:30px;border:0;border-radius:50%;background:#FDECEC;color:#B42318;display:grid;place-items:center;cursor:pointer}
+.sp-page button .ic{width:15px;height:15px}
+.sp-next{border:2px dashed #F5A623;background:#FFF8EA;color:#9A5B00;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+.sp-next .ic{width:22px;height:22px}
+.sp-next b{font-size:11.5px}
+.sp-note{background:#F1F3F8;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;color:var(--navy-deep)}
+.sp-note.pay{background:#EEF6F3}
+.sp-note.pay .btn{margin-top:10px;width:100%}
+.sp-note.ok{background:#EEF6F3;color:#0F6E56;font-weight:700}
+.sp-bar{position:sticky;bottom:72px;display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:14px;padding:10px 0;background:linear-gradient(transparent,var(--bg,#F4F6FA) 30%)}
+.sp-bar .btn{min-height:52px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800}
+.sp-bar .btn:only-child{grid-column:1/-1}
+.st-row{display:flex;gap:10px;flex-wrap:wrap}
+.st-img{display:block;max-width:240px;margin-top:10px;border:1px solid #E3E7EF;border-radius:10px}

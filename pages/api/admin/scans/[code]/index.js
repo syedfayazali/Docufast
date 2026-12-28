@@ -1,0 +1,20 @@
+// GET  /api/admin/scans/<code>            — the scan as the shop sees it (pages it sent).
+// POST /api/admin/scans/<code> {action}   — join: start scanning for this customer;
+//                                            cash: the customer paid at the counter (makes the file and sends it).
+import { api, fail } from '@/lib/api';
+import { scanForShop, join, view, getScan, markScanPaid } from '@/lib/scans/scans';
+
+async function get(req, res, auth) {
+  return view(await scanForShop(req.query.code, auth.shop.id), { forShop: true });
+}
+async function post(req, res, auth) {
+  const s = await scanForShop(req.query.code, auth.shop.id);
+  const action = (req.body || {}).action;
+  if (action === 'join') { await join(s); return view(await getScan(s.code), { forShop: true }); }
+  if (action === 'cash') {
+    if (s.status !== 'counter') throw fail(409, s.status === 'paid' || s.status === 'sent' ? 'Already paid.' : 'The customer has not chosen to pay at the counter yet.');
+    return view(await markScanPaid(s.code, { provider: 'counter' }), { forShop: true });
+  }
+  throw fail(400, 'Unknown action');
+}
+export default api({ GET: get, POST: post }, { auth: 'shop' });

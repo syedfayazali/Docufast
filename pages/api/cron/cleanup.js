@@ -23,6 +23,7 @@ import { findCapturedPayment, isConfigured } from '@/lib/razorpay';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
 import { processReferralRewards } from '@/lib/referrals';
+import { scanBlobUrls, purgeOld as purgeOldScans } from '@/lib/scans/scans';
 
 async function handler(req, res) {
   // Fail closed: without CRON_SECRET nobody can trigger a cleanup run.
@@ -78,10 +79,13 @@ async function handler(req, res) {
         results.errors.push(`${job.code}: ${err.message}`);
       }
     }
+    // Scans older than a day: pages and PDF deleted.
+    try { results.scansPurged = await purgeOldScans(500); } catch (err) { results.errors.push(`scans: ${err.message}`); }
     // Files uploaded but never attached to any order (closed tab, abuse): older than 3 hours, safe to remove.
     try {
       const old = await listOldPrivateBlobs(3, 1000);
       const used = await referencedBlobUrls(old);
+      for (const u of await scanBlobUrls(old)) used.add(u);   // pages of a scan still in progress
       for (const url of old) {
         if (used.has(url)) continue;
         if (await deletePrivate(url)) results.orphans++;

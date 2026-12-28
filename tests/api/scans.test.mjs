@@ -1,0 +1,149 @@
+// Scan at the shop, end to end: customer starts, shop scans pages, customer removes one, pays at the
+// counter, gets the PDF / JPGs. Plus who can see what. Run: npm run test:api
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { start, stop, actor, sql, OWNER_KEY, BASE } from './harness.mjs';
+
+const owner = actor();
+const PIN = '573920', PIN2 = '681204';
+const staff = () => actor({ 'x-staff-slug': 'scan-shop', 'x-staff-pin': PIN });
+const other = () => actor({ 'x-staff-slug': 'other-shop', 'x-staff-pin': PIN2 });
+const JPG = readFileSync(new URL('../fixtures/scan-page.jpg', import.meta.url));
+const S = {};
+const raw = (path, buf, headers) => fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-real-ip': '10.9.9.9', ...headers }, body: buf });
+const cust = actor();
+const tok = () => ({ 'x-scan-token': S.token });
+
+before(start, { timeout: 180000 });
+after(stop);
+
+test('setup: two shops; the first offers scanning only after it sets a price', async () => {
+  assert.equal((await owner.post('/api/owner/login', { password: OWNER_KEY })).status, 200);
+  for (const [slug, pin] of [['scan-shop', PIN], ['other-shop', PIN2]]) {
+    const r = await owner.post('/api/owner/shops', { name: slug, slug, city: 'Mahabubnagar', address: 'Main Road' });
+    assert.equal(r.status, 201, r.text);
+    S[slug] = r.body.shop.id;
+    assert.equal((await owner.patch(`/api/shops/${r.body.shop.id}`, { staffPin: pin })).status, 200);
+  }
+  const no = await cust.post('/api/scans', { shop: 'scan-shop', consent: true });
+  assert.equal(no.status, 400); assert.match(no.body.error, /does not scan/);
+  const pr = await staff().patch('/api/admin/settings', { prices: { bw: 200, color: 800, scan: 300 } });
+  assert.equal(pr.status, 200, pr.text);
+  assert.equal((await staff().patch('/api/admin/settings', { counter: { on: true, max: '500', auto: '0' } })).status, 200);
+  const cfg = await actor().get('/api/config?shop=scan-shop');
+  assert.equal(cfg.body.prices.scan, 300);
+});
+
+test('customer starts a scan: needs consent, gets a code and a secret', async () => {
+  assert.equal((await cust.post('/api/scans', { shop: 'scan-shop' })).status, 400);
+  const r = await cust.post('/api/scans', { shop: 'scan-shop', consent: true });
+  assert.equal(r.status, 200, r.text);
+  assert.match(r.body.code, /^S[A-Z0-9]{5}$/); assert.ok(r.body.token.length > 16); assert.equal(r.body.price, 300);
+  Object.assign(S, r.body);
+  const v = await cust.get(`/api/scans/${S.code}`, tok());
+  assert.equal(v.status, 200); assert.equal(v.body.status, 'waiting'); assert.equal(v.body.count, 0);
+  assert.equal((await actor().get(`/api/scans/${S.code}`, { 'x-scan-token': 'wrong' })).status, 404);
+  const [row] = await sql(`SELECT token_hash FROM scans WHERE code=$1`, [S.code]);
+  assert.notEqual(row.token_hash, S.token, 'the secret itself is not stored');
+});
+
+test('only that shop sees and scans it', async () => {
+  const l = await staff().get('/api/admin/scans');
+  assert.ok(l.body.scans.some((x) => x.code === S.code));
+  assert.ok(!(await other().get('/api/admin/scans')).body.scans.some((x) => x.code === S.code));
+  assert.equal((await other().post(`/api/admin/scans/${S.code}`, { action: 'join' })).status, 404);
+  assert.equal((await raw(`/api/admin/scans/${S.code}/pages`, JPG, { 'x-staff-slug': 'other-shop', 'x-staff-pin': PIN2 })).status, 404);
+  assert.equal((await raw(`/api/admin/scans/${S.code}/pages`, JPG, {})).status, 401);
+});
+
+test('shop joins and scans three pages; only JPEG is taken', async () => {
+  const j = await staff().post(`/api/admin/scans/${S.code}`, { action: 'join' });
+  assert.equal(j.status, 200, j.text); assert.equal(j.body.status, 'scanning');
+  for (let i = 0; i < 3; i++) {
+    const r = await raw(`/api/admin/scans/${S.code}/pages`, JPG, { 'x-staff-slug': 'scan-shop', 'x-staff-pin': PIN });
+    assert.equal(r.status, 200, await r.text());
+  }
+  const bad = await raw(`/api/admin/scans/${S.code}/pages`, Buffer.from('%PDF-1.4 not an image'.padEnd(400, ' ')), { 'x-staff-slug': 'scan-shop', 'x-staff-pin': PIN });
+  assert.equal(bad.status, 415);
+  const [p] = await sql(`SELECT width, height FROM scan_pages WHERE scan_code=$1 LIMIT 1`, [S.code]);
+  assert.equal(p.width, 620); assert.equal(p.height, 877);
+});
+
+test('customer sees the pages live through signed image links, and removes one', async () => {
+  const v = await cust.get(`/api/scans/${S.code}`, tok());
+  assert.equal(v.body.count, 3); assert.equal(v.body.amount, 900);
+  const img = await fetch(BASE + v.body.pages[0].src);
+  assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await fetch(BASE + v.body.pages[0].src.replace(/s=[a-f0-9]+/, 's=' + '0'.repeat(32)))).status, 403);
+  assert.equal(v.body.files, undefined, 'no files before payment');
+  assert.equal((await fetch(BASE + `/api/scans/${S.code}/file?f=pdf`)).status, 403);
+  const d = await cust.del(`/api/scans/${S.code}/pages/${v.body.pages[1].id}`, undefined, tok());
+  assert.equal(d.status, 200, d.text); assert.equal(d.body.count, 2); assert.equal(d.body.amount, 600);
+  assert.deepEqual(d.body.pages.map((x) => x.n), [1, 2]);
+});
+
+test('All pages done closes it for the shop; online pay is off in tests, so pay at the counter', async () => {
+  const d = await cust.post(`/api/scans/${S.code}/done`, {}, tok());
+  assert.equal(d.status, 200, d.text); assert.equal(d.body.status, 'done');
+  assert.equal((await raw(`/api/admin/scans/${S.code}/pages`, JPG, { 'x-staff-slug': 'scan-shop', 'x-staff-pin': PIN })).status, 409);
+  assert.equal((await staff().post(`/api/admin/scans/${S.code}`, { action: 'cash' })).status, 409, 'no cash before the customer chooses the counter');
+  assert.equal((await cust.post(`/api/scans/${S.code}/checkout`, { mode: 'online' }, tok())).status, 503);
+  assert.equal((await cust.post(`/api/scans/${S.code}/checkout`, { mode: 'counter', email: 'not-an-email' }, tok())).status, 400);
+  const c = await cust.post(`/api/scans/${S.code}/checkout`, { mode: 'counter', format: 'pdf', fileName: 'Land / documents', whatsapp: true }, tok());
+  assert.equal(c.status, 200, c.text); assert.equal(c.body.amount, 600); assert.equal(c.body.scan.status, 'counter');
+  assert.equal(c.body.scan.fileName, 'Land documents');
+});
+
+test('shop takes the cash: the scan is paid, counted as a finished order, never printed', async () => {
+  const r = await staff().post(`/api/admin/scans/${S.code}`, { action: 'cash' });
+  assert.equal(r.status, 200, r.text); assert.ok(['paid', 'sent'].includes(r.body.status));
+  const [s] = await sql(`SELECT job_code, status, pdf_url FROM scans WHERE code=$1`, [S.code]);
+  assert.equal(s.status, 'sent'); assert.ok(s.pdf_url);
+  const [j] = await sql(`SELECT status, payment_provider, amount, blob_url, service_id, shop_id FROM jobs WHERE code=$1`, [s.job_code]);
+  assert.deepEqual({ ...j }, { status: 'printed', payment_provider: 'counter', amount: 600, blob_url: null, service_id: 'scan', shop_id: S['scan-shop'] });
+  assert.equal((await staff().post(`/api/admin/scans/${S.code}`, { action: 'cash' })).status, 409, 'cannot be paid twice');
+});
+
+test('customer downloads the PDF and each page as JPG; WhatsApp key works, a wrong one does not', async () => {
+  const v = await cust.get(`/api/scans/${S.code}`, tok());
+  assert.ok(v.body.paid);
+  const pdf = await fetch(BASE + v.body.files.pdf);
+  assert.equal(pdf.status, 200); assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  const bytes = Buffer.from(await pdf.arrayBuffer());
+  assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+  assert.equal((bytes.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 2, 'two pages');
+  assert.equal(v.body.files.jpg.length, 2);
+  const jpg = await fetch(BASE + v.body.files.jpg[1]);
+  assert.equal(jpg.status, 200); assert.equal(jpg.headers.get('content-type'), 'image/jpeg');
+  const text = decodeURIComponent(new URL(v.body.whatsapp).searchParams.get('text'));
+  const [, code, key] = text.split(' ');
+  assert.equal(code, S.code);
+  assert.equal((await fetch(BASE + `/api/scans/${S.code}/file?f=pdf&k=${key}`)).status, 200);
+  assert.equal((await fetch(BASE + `/api/scans/${S.code}/file?f=pdf&k=AAAAAAAAAA`)).status, 403);
+});
+
+test('pages cannot change after payment; the shop list no longer shows it', async () => {
+  const v = await cust.get(`/api/scans/${S.code}`, tok());
+  assert.equal((await cust.del(`/api/scans/${S.code}/pages/${v.body.pages[0].id}`, undefined, tok())).status, 409);
+  assert.ok(!(await staff().get('/api/admin/scans')).body.scans.some((x) => x.code === S.code));
+});
+
+test('scans older than a day are deleted: pages and PDF gone, the order record stays', async () => {
+  await sql(`UPDATE scans SET created_at = now() - interval '25 hours' WHERE code=$1`, [S.code]);
+  const r = await cust.post('/api/scans', { shop: 'scan-shop', consent: true });   // a new scan runs the clean-up
+  assert.equal(r.status, 200);
+  await new Promise((res) => setTimeout(res, 1500));
+  const [s] = await sql(`SELECT purged_at, pdf_url, job_code FROM scans WHERE code=$1`, [S.code]);
+  assert.ok(s.purged_at); assert.equal(s.pdf_url, null);
+  assert.equal((await sql(`SELECT count(*)::int AS n FROM scan_pages WHERE scan_code=$1`, [S.code]))[0].n, 0);
+  assert.equal((await sql(`SELECT count(*)::int AS n FROM jobs WHERE code=$1`, [s.job_code]))[0].n, 1);
+  assert.equal((await cust.get(`/api/scans/${S.code}`, tok())).status, 404);
+});
+
+test('app admin link: owner routes refuse a made-up app token or a missing admin name', async () => {
+  const fake = 'eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.eyJwcm9qZWN0IjoiZG9jdWZhc3QtYXBwIiwiZW52aXJvbm1lbnQiOiJwcm9kdWN0aW9uIn0.c2ln';
+  assert.equal((await actor().get('/api/owner/stats', { authorization: 'Bearer ' + fake, 'x-df-admin': 'admin@example.com' })).status, 401);
+  assert.equal((await actor().get('/api/owner/shops', { authorization: 'Bearer ' + fake })).status, 401);
+  assert.equal((await actor().patch(`/api/shops/${S['scan-shop']}`, { prices: { bw: 1, color: 1 } }, { authorization: 'Bearer x.y.z', 'x-df-admin': 'a@b.c' })).status, 401);
+});

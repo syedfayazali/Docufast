@@ -1,0 +1,6 @@
+<en-GB>
+What's new in DF Shop 1.5
+• Scan for customers: scan their papers with your printer's scanner over Wi-Fi (HP, Canon, Epson, Brother and others)
+• Each page goes straight to the customer's phone; they get a PDF or photos
+• Settings: Find scanner and Test scan
+</en-GB>

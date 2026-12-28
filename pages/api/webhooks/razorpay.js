@@ -23,6 +23,7 @@ export const config = { api: { bodyParser: false } };
 
 import { verifyWebhookSignature } from '@/lib/razorpay';
 import { listJobsByRazorpayOrder, markPaid } from '@/lib/orders/jobs';
+import { scanPaidByOrder } from '@/lib/scans/scans';
 import { finalizePlanOrder, completeSignup, applySubscriptionCharge, setSubscriptionStatus } from '@/lib/subscriptions/plans';
 import { markDeliveryPaid } from '@/lib/delivery/deliveries';
 import { api } from '@/lib/api';
@@ -102,6 +103,8 @@ async function handler(req, res) {
         // A shop's plan payment: the shop's end date has been moved forward.
       } else if ((await completeSignup(orderId, paymentId)).found) {
         // A new shop bought a plan from the landing page: the shop has been created.
+      } else if (await scanPaidByOrder(orderId, paymentId)) {
+        // A scan at the shop (the customer's phone may have closed before it confirmed).
       } else {
         // Not necessarily an error — could be a job created by a different
         // integration, or the DB write for createJob raced with this

@@ -1,0 +1,238 @@
+// DF Shop: scan a customer's papers. Pages go straight to the customer's phone.
+//
+// Scanner, in order of preference:
+//   - DF Shop phone app: the printer's scanner over Wi-Fi (eSCL / AirScan), DFNative.scanFind / scanPage
+//   - DocuFast PC app:   Windows scanner (WIA, USB or network), asked through the PC app window
+//   - any device:        the camera (a photo of the page, cleaned up)
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rs = (p) => '₹' + (p / 100).toFixed(p % 100 ? 2 : 0);
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const H = () => (typeof authHeaders === 'function' ? authHeaders() : {});
+  const icons = (el) => { if (window.dfIcons) window.dfIcons(el); };
+
+  // ---------------------------------------------------------------- scanner bridge
+  const cbs = {}; let cbN = 0;
+  const cb = (fn) => { const id = 'sc' + (++cbN); cbs[id] = fn; setTimeout(() => { if (cbs[id]) { delete cbs[id]; fn({ ok: false, error: 'The scanner did not answer in time.' }); } }, 120000); return id; };
+  // Android answers through window.dfScanResult(id, json); the PC app through postMessage.
+  // DF Shop phone app answers through dfNativeEvent({type:'scan', id, ...}).
+  const prevNative = window.dfNativeEvent;
+  window.dfNativeEvent = (ev) => {
+    let e = ev; if (typeof e === 'string') { try { e = JSON.parse(e); } catch { e = null; } }
+    if (e && e.type === 'scan' && e.id) return window.dfScanResult(e.id, e);
+    if (prevNative) return prevNative(ev);
+  };
+  window.dfScanResult = (id, res) => { if (typeof res === 'string') { try { res = JSON.parse(res); } catch { res = { ok: false, error: 'Bad answer from the scanner' }; } } const f = cbs[id]; delete cbs[id]; if (f) f(res || {}); };
+  window.addEventListener('message', (e) => {
+    const d = e.data || {};
+    if (e.source !== window.parent || d.source !== 'docufast-pc' || !d.id) return;
+    window.dfScanResult(d.id, d.res);
+  });
+  const IN_PC = /[?&]app=1\b/.test(location.search) && window.parent !== window;
+  const android = () => { try { return !!(window.DFNative && DFNative.scanFind); } catch { return false; } };
+  const scanner = {
+    kind: () => (android() ? 'android' : IN_PC ? 'pc' : null),
+    find() {
+      return new Promise((resolve) => {
+        const k = scanner.kind();
+        if (!k) return resolve({ ok: false, error: 'Scanning with a scanner needs the DF Shop phone app or the DocuFast PC app.' });
+        const id = cb(resolve);
+        if (k === 'android') DFNative.scanFind(id);
+        else window.parent.postMessage({ source: 'docufast-portal', type: 'scan-find', id }, '*');
+      });
+    },
+    scan(opts) {
+      return new Promise((resolve) => {
+        const k = scanner.kind(); const id = cb(resolve);
+        if (k === 'android') DFNative.scanPage(JSON.stringify(opts), id);
+        else window.parent.postMessage({ source: 'docufast-portal', type: 'scan-page', id, opts }, '*');
+      });
+    },
+  };
+  const b64ToBlob = (b64) => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'image/jpeg' }); };
+
+  // A camera photo -> a clean JPEG page (max 2200 px on the long side, brighter whites).
+  async function cleanPhoto(file, bw) {
+    const img = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
+    if (!img) throw new Error('Could not read the photo.');
+    const k = Math.min(1, 2200 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const x = c.getContext('2d');
+    x.filter = bw ? 'grayscale(1) contrast(1.45) brightness(1.12)' : 'contrast(1.2) brightness(1.08) saturate(1.05)';
+    x.drawImage(img, 0, 0, c.width, c.height);
+    return fitJpeg(c);
+  }
+  async function fitJpeg(c) {
+    for (const q of [0.85, 0.75, 0.62, 0.5]) {
+      const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', q));
+      if (b && b.size < 3.6 * 1024 * 1024) return b;
+    }
+    throw new Error('The page is too large.');
+  }
+
+  // ---------------------------------------------------------------- scan requests on the board
+  let reqs = [];
+  async function loadRequests() {
+    const host = $('scanReqs'); if (!host) return;
+    try {
+      const r = await fetch('/api/admin/scans', { headers: H() });
+      if (!r.ok) return;
+      reqs = (await r.json()).scans || [];
+    } catch { return; }
+    host.innerHTML = reqs.map((s) => {
+      if (s.status === 'counter') return `<div class="scr-card pay"><div class="scr-top"><b class="scr-code">${esc(s.code)}</b><span class="scr-tag">SCAN · PAY AT COUNTER</span></div>
+        <p>Collect <b>${rs(s.amount)}</b> for ${plural(s.pages, 'page')}. The file goes to the customer when you tap Got cash.</p>
+        <button class="btn primary" type="button" data-cash="${esc(s.code)}">Got cash · ${rs(s.amount)}</button></div>`;
+      const fresh = s.status === 'waiting';
+      return `<div class="scr-card"><div class="scr-top"><b class="scr-code">${esc(s.code)}</b>${fresh ? '<span class="scr-new">NEW</span>' : ''}<span class="scr-tag">SCAN REQUEST · CUSTOMER AT COUNTER</span></div>
+        <b class="scr-h">${fresh ? 'Scan papers for the customer' : plural(s.pages, 'page') + ' scanned' + (s.status === 'done' ? ' · customer finished' : '')}</b>
+        <p>${rs(s.price)} per page · they choose PDF or photos</p>
+        <button class="btn primary" type="button" data-open="${esc(s.code)}"><i class="ic" data-ic="scan"></i> ${fresh ? 'Start scanning' : 'Open'}</button></div>`;
+    }).join('');
+    icons(host);
+    host.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => openScan(b.dataset.open));
+    host.querySelectorAll('[data-cash]').forEach((b) => b.onclick = () => gotCash(b.dataset.cash, b));
+  }
+  async function gotCash(code, btn) {
+    if (!confirm(`Did the customer pay at the counter for scan ${code}?`)) return;
+    btn.disabled = true; const t = btn.textContent; btn.textContent = 'Sending the file…';
+    try {
+      const r = await fetch(`/api/admin/scans/${code}`, { method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'cash' }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not update.');
+      btn.textContent = '✓ Paid. File sent to the customer.';
+      setTimeout(loadRequests, 1500);
+      if (cur && cur.code === code) { cur = d; paint(); }
+    } catch (e) { alert(e.message); btn.disabled = false; btn.textContent = t; }
+  }
+
+  // ---------------------------------------------------------------- the scanning page
+  let cur = null, poll = null, src = 'camera', colour = true, found = null, scanning = false;
+  const pref = (() => { try { return localStorage.getItem('df_scan_src'); } catch { return null; } })();
+
+  async function openScan(code) {
+    $('ordHome').hidden = true; $('scanPage').hidden = false; $('spTitle').textContent = 'Scanning ' + code;
+    $('spBody').innerHTML = '<p class="hint">Opening…</p>';
+    window.scrollTo({ top: 0 });
+    try {
+      const r = await fetch(`/api/admin/scans/${code}`, { method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'join' }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'No scan with this code at your shop.');
+      cur = d;
+    } catch (e) { $('spBody').innerHTML = `<p class="cb-msg" style="color:#B3261E">${esc(e.message)}</p>`; return; }
+    if (scanner.kind()) {
+      src = pref === 'camera' ? 'camera' : 'scanner';
+      if (!found) scanner.find().then((f) => { found = f; if (!f.ok && src === 'scanner' && pref !== 'scanner') src = 'camera'; paint(); });
+    } else src = 'camera';
+    paint();
+    clearInterval(poll); poll = setInterval(reload, 3000);
+  }
+  function closeScan() { clearInterval(poll); poll = null; cur = null; $('scanPage').hidden = true; $('ordHome').hidden = false; loadRequests(); }
+  async function reload() {
+    if (!cur || scanning) return;
+    try {
+      const r = await fetch(`/api/admin/scans/${cur.code}`, { headers: H() });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (sig(d) !== sig(cur)) { keepSrc(d); cur = d; paint(); }
+    } catch { /* offline for a moment */ }
+  }
+  const imgs = {};
+  const sig = (d) => [d.status, d.count, d.pages.map((p) => p.id).join(',')].join('|');
+  const keepSrc = (d) => { for (const p of d.pages) { if (imgs[p.id]) p.src = imgs[p.id]; else imgs[p.id] = p.src; } };
+
+  function paint() {
+    if (!cur) return;
+    keepSrc(cur);
+    const open = ['waiting', 'scanning'].includes(cur.status);
+    const kind = scanner.kind();
+    const sName = found && found.ok ? (found.name || 'Scanner') + ' ready' : found ? (found.error || 'No scanner found') : 'Looking for a scanner…';
+    const head = cur.status === 'counter' ? `<div class="sp-note pay">The customer chose <b>pay at the counter</b>: collect ${rs(cur.amount)} and tap Got cash.<br><button class="btn primary" type="button" id="spCash">Got cash · ${rs(cur.amount)}</button></div>`
+      : cur.paid ? '<div class="sp-note ok">Paid. The customer has the file. Pages disappear from this screen now.</div>'
+      : cur.status === 'done' ? '<div class="sp-note">The customer tapped <b>All pages done</b>. To add pages, they start a new scan.</div>' : '';
+    $('spBody').innerHTML = `${head}
+    ${open ? `<div class="card sp-card"><div class="sp-lbl">SCAN WITH</div>
+      <div class="sp-src">
+        ${kind ? `<button type="button" class="sp-opt ${src === 'scanner' ? 'on' : ''}" data-src="scanner"><i class="ic" data-ic="printer"></i><b>Shop scanner</b><small class="${found && found.ok ? 'ok' : ''}">${found && found.ok ? '● ' : ''}${esc(sName)}</small></button>` : ''}
+        <button type="button" class="sp-opt ${src === 'camera' ? 'on' : ''}" data-src="camera"><i class="ic" data-ic="camera"></i><b>Phone camera</b><small>Clean, bright pages</small></button>
+      </div>
+      <div class="sp-chips"><button type="button" class="${colour ? 'on' : ''}" data-col="1">Colour</button><button type="button" class="${colour ? '' : 'on'}" data-col="0">Black &amp; white</button>${src === 'scanner' ? '<span>300 dpi</span>' : ''}</div>
+    </div>` : ''}
+    <div class="sp-head"><b>Sent to customer</b><span>${plural(cur.count, 'page')}</span></div>
+    <div class="sp-grid">${cur.pages.map((p) => `<div class="sp-page"><img src="${esc(p.src)}" alt="Page ${p.n}" loading="lazy"><i>${p.n}</i>${open ? `<button type="button" data-del="${esc(p.id)}" aria-label="Delete page ${p.n}"><i class="ic" data-ic="trash"></i></button>` : ''}</div>`).join('')}
+      ${scanning ? `<div class="sp-page sp-next"><i class="ic" data-ic="scan"></i><b>Scanning<br>page ${cur.count + 1}…</b></div>` : ''}</div>
+    <p class="hint">${open ? (src === 'scanner' ? 'Put the next page on the glass and tap Scan.' : 'Hold the phone over the page, fill the screen with it, and take the photo.') + ' The customer can delete a page and ask again. Pages disappear from this screen when the customer finishes.' : ''}</p>
+    <p class="cb-msg" id="spMsg"></p>
+    <div class="sp-bar"><button class="btn" type="button" id="spFinish">Finish</button>${open ? `<button class="btn primary" type="button" id="spScan" ${scanning ? 'disabled' : ''}><i class="ic" data-ic="${src === 'scanner' ? 'scan' : 'camera'}"></i> ${scanning ? 'Scanning…' : (src === 'scanner' ? 'Scan page ' : 'Photo of page ') + (cur.count + 1)}</button>` : ''}</div>
+    <input type="file" id="spCam" accept="image/*" capture="environment" hidden>`;
+    icons($('spBody'));
+    const body = $('spBody');
+    body.querySelectorAll('[data-src]').forEach((b) => b.onclick = () => { src = b.dataset.src; try { localStorage.setItem('df_scan_src', src); } catch { /* */ } if (src === 'scanner' && !(found && found.ok)) scanner.find().then((f) => { found = f; paint(); }); paint(); });
+    body.querySelectorAll('[data-col]').forEach((b) => b.onclick = () => { colour = b.dataset.col === '1'; paint(); });
+    body.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => delPage(b.dataset.del));
+    $('spFinish').onclick = closeScan;
+    if ($('spCash')) $('spCash').onclick = (e) => gotCash(cur.code, e.currentTarget);
+    if ($('spScan')) $('spScan').onclick = () => (src === 'scanner' ? scanPage() : $('spCam').click());
+    $('spCam').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; await sendPage(() => cleanPhoto(f, !colour)); };
+  }
+  const msg = (t, bad) => { const m = $('spMsg'); if (m) { m.style.color = bad ? '#B3261E' : '#2E6B4F'; m.textContent = t || ''; } };
+
+  async function scanPage() {
+    await sendPage(async () => {
+      const r = await scanner.scan({ color: colour, dpi: 300 });
+      if (!r || !r.ok || !r.jpeg) throw new Error(r && r.error ? r.error : 'The scanner did not send a page.');
+      return b64ToBlob(r.jpeg);
+    });
+  }
+  async function sendPage(make) {
+    if (scanning || !cur) return;
+    scanning = true; paint();
+    try {
+      const blob = await make();
+      const r = await fetch(`/api/admin/scans/${cur.code}/pages`, { method: 'POST', headers: { ...H(), 'Content-Type': 'image/jpeg' }, body: blob });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not send the page.');
+      cur = d.scan; scanning = false; paint(); msg('✓ Page ' + cur.count + ' sent to the customer.');
+    } catch (e) { scanning = false; paint(); msg(e.message, true); }
+  }
+  async function delPage(id) {
+    if (!confirm('Delete this page? The customer stops seeing it.')) return;
+    try {
+      const r = await fetch(`/api/admin/scans/${cur.code}/pages/${id}`, { method: 'DELETE', headers: H() });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not delete.');
+      cur = d; paint();
+    } catch (e) { msg(e.message, true); }
+  }
+  $('spBack') && ($('spBack').onclick = closeScan);
+
+  // ---------------------------------------------------------------- Settings: Test scanner
+  function testCard() {
+    if (!$('scanTestCard')) return;
+    const k = scanner.kind();
+    $('stWhere').textContent = k === 'android' ? 'This phone looks for a scanner on the shop Wi-Fi (most printers with a scanner: HP, Canon, Epson, Brother).'
+      : k === 'pc' ? 'This PC uses the scanners Windows knows (USB or network). Install the printer maker\'s scanner driver first.'
+      : 'Open DF Shop on your phone, or the DocuFast PC app, to use a scanner. On any device you can scan with the camera.';
+    $('stFind').hidden = !k;
+    const st = (t, bad) => { $('stMsg').style.color = bad ? '#B3261E' : '#2E6B4F'; $('stMsg').textContent = t; };
+    $('stFind').onclick = async () => {
+      st('Looking for a scanner…'); $('stScan').hidden = true; $('stImg').hidden = true;
+      found = await scanner.find();
+      if (found.ok) { st('Found: ' + (found.name || 'Scanner') + '. Put a page on the glass and tap Test scan.'); $('stScan').hidden = false; }
+      else st(found.error || 'No scanner found. Check it is on and on the same Wi-Fi (or connected to this PC).', true);
+    };
+    $('stScan').onclick = async () => {
+      st('Scanning… this takes 10 to 30 seconds.'); $('stScan').disabled = true;
+      const r = await scanner.scan({ color: true, dpi: 300 });
+      $('stScan').disabled = false;
+      if (!r.ok || !r.jpeg) { st(r.error || 'The scan did not work.', true); return; }
+      const u = URL.createObjectURL(b64ToBlob(r.jpeg)); $('stImg').src = u; $('stImg').hidden = false;
+      st('✓ Scanner works. This is the page it scanned (nothing was sent anywhere).');
+    };
+  }
+
+  window.dfOpenScan = openScan;
+  window.dfScanRequests = loadRequests;
+  testCard();
+})();

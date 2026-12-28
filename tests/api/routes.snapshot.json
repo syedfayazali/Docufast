@@ -29,6 +29,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/admin/jobs/ZZZZZZ/finished": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/admin/jobs/ZZZZZZ/paper-ready": {
   "GET": 405,
   "POST": 401,
@@ -106,6 +112,30 @@
   "POST": 405,
   "PATCH": 401,
   "DELETE": 405
+ },
+ "/api/admin/scans": {
+  "GET": 401,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/scans/ZZZZZZ": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/scans/ZZZZZZ/pages": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/admin/scans/ZZZZZZ/pages/nope-id": {
+  "GET": 405,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 401
  },
  "/api/admin/settings": {
   "GET": 401,
@@ -494,6 +524,54 @@
  "/api/rider-photo": {
   "GET": 404,
   "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/scans": {
+  "GET": 405,
+  "POST": 404,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/scans/ZZZZZZ": {
+  "GET": 404,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/scans/ZZZZZZ/checkout": {
+  "GET": 405,
+  "POST": 404,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/scans/ZZZZZZ/done": {
+  "GET": 405,
+  "POST": 404,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/scans/ZZZZZZ/file": {
+  "GET": 403,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/scans/ZZZZZZ/img/nope-id": {
+  "GET": 403,
+  "POST": 403,
+  "PATCH": 403,
+  "DELETE": 403
+ },
+ "/api/scans/ZZZZZZ/pages/nope-id": {
+  "GET": 405,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 404
+ },
+ "/api/scans/ZZZZZZ/paid": {
+  "GET": 405,
+  "POST": 404,
   "PATCH": 405,
   "DELETE": 405
  },

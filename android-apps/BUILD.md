@@ -43,6 +43,15 @@ To try on your own phone first: pick `riderDebug` / `shopDebug`, plug in the pho
 
 Works with printers that print over IPP (AirPrint / Mopria). Most Wi-Fi printers from 2015 on do.
 
+## Scanner test (DF Shop 1.5+)
+
+1. Phone and printer (with a scanner) on the same Wi-Fi.
+2. Set the scan price: Settings → Prices → **Scanning (per page)**.
+3. Settings → **Scanner** → **Find scanner**, put a page on the glass → **Test scan**. The scanned page shows on the screen (nothing is sent).
+4. Real use: the customer taps **Scan** on your print page and shows a code (S + 5 letters). Type it in **Customer at the counter?** or tap the scan request on Orders, then **Scan page**.
+
+Works with scanners that speak eSCL (AirScan / Mopria scan), found as `_uscan._tcp` on the Wi-Fi, or at the printer's address on port 80/8080. Engine tests: `sh test/run_scan_tests.sh`.
+
 ## Push alerts (Firebase, free)
 
 New orders and printing problems ring DF Shop; new delivery offers ring DF Rider, even with the app closed.
