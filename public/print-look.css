@@ -370,3 +370,5 @@ html.df-embed .embed-only{display:flex}
 .summary .row > span:last-child{white-space:nowrap}
 .idpdf-pick{margin:10px 0 12px}
 .idpdf-pick .primary{width:100%}
+.idpdf-pick .idpdf-q{margin:0 0 8px;font-size:14px;color:var(--ink,#0f1b30)}
+.idpdf-pick .idpdf-or{margin:10px 0 0;font-size:13px;color:#5b6780;text-align:center}
