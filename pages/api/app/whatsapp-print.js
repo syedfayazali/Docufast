@@ -21,6 +21,10 @@
 //   create (one file) also takes pageRange ('2-5', '1, 3, 7'): only those pages of a PDF are printed and billed.
 //          A page the file doesn't have -> 400 { error, code:'bad_pages', total }. The answer adds selected:'2-5', ofPages.
 //   create also takes tool ('passport'|'collage'|'idcard'|'ppcopy') and exactSize for sheets the bot made itself.
+//   create (one PDF) also takes layout { nup, range, fit, booklet } (print additions, WhatsApp form v4) in place of
+//          pageRange, and colorMode 'mixed' + colorPages ('1, 5'): colour on those pages, the rest B&W (two jobs,
+//          one payment; the answer then has codes like a several-file order). finishing may also have
+//          staple / cover / hard (+ hardColour, hardWords). The answer adds layoutWords ('4 pages on one side · pages 2-5').
 // Pages, price and payment are worked out exactly like a website order (createJobAndRespond):
 // the bot only names the choices, it never sets any money.
 import crypto from 'crypto';
@@ -43,6 +47,8 @@ import { getActiveService } from '@/lib/catalog/services';
 import { addOrderRating } from '@/lib/reviews/reviews';
 import { startScan, scansForRef } from '@/lib/scans/scans';
 import { getShopBySlug } from '@/lib/shops/shops';
+import { cleanFinishing } from '@/lib/pricing';
+import { jobLayoutWords } from '@/lib/orders/jobs';
 
 // Sheets the bot makes itself (passport photos, collage, ID card / passport copy): the same tool fee as the
 // website's tools when the owner has switched that fee on, and "print at true size" for the sized sheets.
@@ -81,9 +87,11 @@ async function createMany(req, b) {
       duplex: typeof f.duplex === 'boolean' ? f.duplex : !!b.duplex,
       paper: (f.paper !== undefined ? f.paper : b.paper) === 'glossy' ? 'glossy' : null,
       finishing: finishingOf(f.finishing !== undefined ? f.finishing : b.finishing),
+      ...(f.colorMode === 'mixed' ? { colorMode: 'mixed', colorPages: f.colorPages } : {}),
+      ...(f.layout && typeof f.layout === 'object' ? { layout: f.layout } : {}),
     })),
   });
-  if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
+  if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order', out?.code ? { code: out.code, total: out.total } : undefined);
   if (!out.razorpayEnabled) throw fail(503, 'Online payment is not available right now.');
   const codes = out.jobs.map((j) => j.code);
   await query(`UPDATE jobs SET source='whatsapp' WHERE code = ANY($1)`, [codes]);
@@ -116,6 +124,12 @@ async function handler(req, res) {
   }
 
   if (b.action === 'create' && Array.isArray(b.files)) return createMany(req, b);
+  // Colour on chosen pages: one file becomes a B&W part and a colour part, placed like a several-file order.
+  if (b.action === 'create' && b.colorMode === 'mixed' && !b.tool) {
+    const r = await createMany(req, { ...b, files: [{ blobUrl: b.blobUrl, filename: b.filename, colorMode: 'mixed', colorPages: String(b.colorPages || '').slice(0, 100), layout: b.layout, duplex: false }] });
+    const lw = (await Promise.all(r.codes.map((c) => getJob(c)))).map((j) => j && jobLayoutWords(j)).find((w) => /colour pages/.test(w || '')) || '';
+    return { ...r, files: 1, mixed: true, layoutWords: lw.replace(/^.*?(colour pages [^·]+).*$/, '$1').trim() || undefined };
+  }
   if (b.action === 'create') {
     const appRef = String(b.appRef || '');
     if (!/^[a-f0-9]{48}$/.test(appRef)) throw fail(400, 'Invalid reference');
@@ -127,7 +141,8 @@ async function handler(req, res) {
     // Only some pages of a PDF: a new private file with just those pages is printed and billed.
     let blobUrl = b.blobUrl, picked = null;
     const rangeText = typeof b.pageRange === 'string' ? b.pageRange.slice(0, 200) : '';
-    if (rangeText.trim() && /\.pdf$/i.test(String(b.filename || '')) && !b.tool) {
+    const layout = b.layout && typeof b.layout === 'object' && !b.tool ? b.layout : null;   // form v4: the print site does the pages
+    if (!layout && rangeText.trim() && /\.pdf$/i.test(String(b.filename || '')) && !b.tool) {
       const prep = await prepareOrderPdf(buffer);
       if (prep.error) throw fail(400, prep.error, { code: 'pdf_password' });
       const total = await countPdfPages(prep.buffer);
@@ -156,9 +171,9 @@ async function handler(req, res) {
       copies: b.copies, colorMode: b.colorMode, duplex: !!b.duplex, shopSlug: String(b.shopSlug || ''),
       serviceId: await toolService(b.tool), couponCode: null, accountCode: null, exactSize: b.exactSize === true, consent: true,
       paper: b.paper === 'glossy' ? 'glossy' : null,
-      finishing: finishingOf(b.finishing),
+      finishing: finishingOf(b.finishing), layout,
     });
-    if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order');
+    if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order', out?.code ? { code: out.code, total: out.total } : undefined);
     await query(`UPDATE jobs SET source='whatsapp' WHERE code=$1`, [out.code]);   // shown to the shop as a WhatsApp order
     if (!out.razorpayEnabled) throw fail(503, 'Online payment is not available right now.');
     const base = { code: out.code, amount: out.amount, deliveryFee: out.deliveryFee || 0, payUrl: getBaseUrl(req) + payPath(out.code), readyNote: out.readyNote || undefined };
@@ -169,7 +184,9 @@ async function handler(req, res) {
       else base.counterError = held.error || 'This shop takes online payment only.';
     }
     const job = await getJob(out.code);
-    return { ...base, pages: job?.pages || null, copies: job?.copies || null, ...(picked || {}) };
+    const lay = job?.layout || null;
+    if (lay?.selected && !picked) picked = { selected: lay.selected, ofPages: lay.ofPages };
+    return { ...base, pages: job?.pages || null, copies: job?.copies || null, ...(picked || {}), ...(lay ? { layoutWords: jobLayoutWords(job) } : {}) };
   }
 
   if (b.action === 'list') {
@@ -218,5 +235,5 @@ async function handler(req, res) {
 export default api({ POST: handler });
 
 function finishingOf(f) {
-  return f && typeof f === 'object' && (f.spiral || f.laminate) ? { spiral: !!f.spiral, laminate: !!f.laminate } : null;
+  return cleanFinishing(f);   // spiral, laminate, staple, cover, hard (+ cover colour and words); null when none
 }
