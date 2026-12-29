@@ -149,6 +149,14 @@ test('an e-mail that does not go says why, to the shop and the customer, and the
   assert.equal(again.status, 502); assert.match(again.body.error, /e-mail didn't go/);
 });
 
+test('the shop can open a paid scan by its order code too', async () => {
+  const [r] = await sql(`SELECT job_code FROM scans WHERE code=$1`, [S.code]);
+  const [j] = await sql(`SELECT collected_at FROM jobs WHERE code=$1`, [r.job_code]);
+  assert.ok(j.collected_at, 'a paid scan is already collected: DF Shop never asks for the money again');
+  const v = await staff().get(`/api/admin/scans/${r.job_code}`);
+  assert.equal(v.status, 200); assert.equal(v.body.code, S.code);
+});
+
 test('an e-mail cut off before it went (no answer recorded) shows as not sent after 2 minutes, so the shop can send again', async () => {
   const [keep] = await sql(`SELECT email_error, paid_at FROM scans WHERE code=$1`, [S.code]);
   await sql(`UPDATE scans SET email_error=NULL, paid_at=now() WHERE code=$1`, [S.code]);
