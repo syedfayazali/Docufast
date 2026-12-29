@@ -28,9 +28,11 @@ public final class Render {
     static final int A4_W_PT = 595, A4_H_PT = 842;
     static final String A4 = "iso_a4_210x297mm";
 
-    /** Draws every page of a PDF (or a photo) onto A4 at the printer's resolution and writes PWG raster. */
+    /** Draws every page of a PDF (or a photo) onto the order's paper (A4, Legal or A3) at the printer's resolution and writes PWG raster. */
     public static File toPwg(File src, String kind, IppPrinter.Plan plan, String sheetBack, boolean exactSize, File out) throws IOException {
-        int dpi = plan.dpi / Math.max(1, plan.scale), W = Math.round(A4_W_IN * dpi), H = Math.round(A4_H_IN * dpi);
+        // The order's paper: A4, or Legal / A3 for those orders (the PDF's pages are already that size).
+        int dpi = plan.dpi / Math.max(1, plan.scale), W = Math.round(plan.widthIn * dpi), H = Math.round(plan.heightIn * dpi);
+        String size = plan.media;
         boolean apple = "image/urf".equals(plan.format);
         Bitmap page = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         try (OutputStream o = new BufferedOutputStream(new FileOutputStream(out), 256 * 1024)) {
@@ -46,12 +48,12 @@ public final class Render {
                         }
                         PwgRaster.Page side = rows(page);
                         if (plan.duplex && i % 2 == 1) side = PwgRaster.backSide(side, apple ? plan.sheetBack : sheetBack);
-                        pwg.page(side, plan.duplex, n, A4);
+                        pwg.page(side, plan.duplex, n, size);
                     }
                 }
             } else {
                 drawPhoto(src, page, W, H);
-                new PwgRaster(o, plan.color, plan.dpi, apple, 1, plan.scale).page(rows(page), false, 1, A4);
+                new PwgRaster(o, plan.color, plan.dpi, apple, 1, plan.scale).page(rows(page), false, 1, size);
             }
         } finally { page.recycle(); }
         return out;

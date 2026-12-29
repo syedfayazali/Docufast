@@ -63,6 +63,8 @@ test('both sides by hand: fronts, then backs after staff turn the stack', async 
   await paidNow(codes);
   let pend = await pc().get('/api/agent/pending');
   assert.deepEqual(pend.body.jobs.map((j) => j.code), [front.code], 'only the fronts print first');
+  const tw = pend.body.turnWaiting.find((j) => j.code === back.code);
+  assert.ok(tw, 'the PC app lists the backs'); assert.equal(tw.frontPrinted, false); assert.equal(tw.frontCode, front.code);
   const early = await staff().post(`/api/admin/jobs/${back.code}/turned`, {});
   assert.equal(early.status, 409); assert.match(early.body.error, /not printed yet/);
   const board = await staff().get('/api/admin/jobs');
@@ -71,7 +73,8 @@ test('both sides by hand: fronts, then backs after staff turn the stack', async 
   assert.match(bj.layoutWords, /BACK sides of 2 copies/);
   assert.equal((await pc().post(`/api/agent/${front.code}/result`, { success: true })).status, 200);
   assert.equal((await staff().get('/api/admin/jobs')).body.jobs.find((j) => j.code === back.code).frontPrinted, true);
-  assert.equal((await staff().post(`/api/admin/jobs/${back.code}/turned`, {})).status, 200);
+  assert.equal((await pc().get('/api/agent/pending')).body.turnWaiting.find((j) => j.code === back.code).frontPrinted, true);
+  assert.equal((await pc().post(`/api/admin/jobs/${back.code}/turned`, {})).status, 200, 'the PC app can press Print back sides');
   pend = await pc().get('/api/agent/pending');
   assert.deepEqual(pend.body.jobs.map((j) => j.code), [back.code], 'the backs print after turning');
   // The back file: normal order (the shop's choice), backs of copy 1 then copy 2, a blank after page 4.
@@ -96,6 +99,8 @@ test('bond paper: priced per side and held until staff press Paper loaded', asyn
   const board = await staff().get('/api/admin/jobs');
   const j = board.body.jobs.find((x) => x.code === r.body.code);
   assert.equal(j.waitingForPaper, true); assert.equal(j.waitingPaper, 'bond'); assert.equal(j.paper, 'bond');
+  assert.equal(pend.body.paperWaiting.find((x) => x.code === r.body.code).paper, 'bond', 'the PC app lists it');
+  assert.ok(!pend.body.glossyWaiting.some((x) => x.code === r.body.code), 'not shown as glossy on older PC apps');
   assert.equal((await staff().post(`/api/admin/jobs/${r.body.code}/paper-ready`, {})).status, 200);
   pend = await pc().get('/api/agent/pending');
   const got = pend.body.jobs.find((x) => x.code === r.body.code);

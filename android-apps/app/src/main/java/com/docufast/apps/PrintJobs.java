@@ -26,7 +26,7 @@ final class PrintJobs {
         try {
             Net.download(job.getString("url"), src);
             return print(printer, src, job.optString("code", "DocuFast"), job.optInt("copies", 1),
-                    "color".equals(job.optString("colorMode")), job.optBoolean("duplex"), job.optBoolean("exactSize"), out);
+                    "color".equals(job.optString("colorMode")), job.optBoolean("duplex"), job.optBoolean("exactSize"), job.optString("paper", ""), out);
         } catch (OutOfMemoryError e) {
             return "This file is too large for the phone to print";
         } catch (Exception e) {
@@ -38,18 +38,20 @@ final class PrintJobs {
         File dir = c.getCacheDir(), src = new File(dir, "test.pdf"), out = new File(dir, "test.out");
         try {
             Render.testPage(shopName, printerName, src);
-            return print(printer, src, "DocuFast test page", 1, true, false, true, out);
+            return print(printer, src, "DocuFast test page", 1, true, false, true, "", out);
         } catch (Exception e) {
             return e.getMessage() == null ? "Printing failed" : e.getMessage();
         } finally { src.delete(); out.delete(); }
     }
 
-    private static String print(IppPrinter printer, File src, String name, int copies, boolean color, boolean duplex, boolean exact, File out) throws IOException, InterruptedException {
+    private static String print(IppPrinter printer, File src, String name, int copies, boolean color, boolean duplex, boolean exact, String paper, File out) throws IOException, InterruptedException {
         String kind = kind(src);
         IppPrinter.Caps caps = printer.caps();
         String st = caps.status();
         if (!st.equals("ready") && !st.equals("busy")) return st;                // out of paper, cover open... before we start
-        IppPrinter.Plan plan = IppPrinter.plan(caps, kind, copies, color, duplex);
+        if (("legal".equals(paper) || "a3".equals(paper)) && !caps.papers().contains(paper))
+            return "This printer does not take " + ("a3".equals(paper) ? "A3" : "Legal size") + " paper";
+        IppPrinter.Plan plan = IppPrinter.plan(caps, kind, copies, color, duplex, paper);
         File doc = src;
         if (plan.raster) doc = Render.toPwg(src, kind, plan, caps.sheetBack, exact, out);
         else if (kind.equals("image") && plan.format.equals("application/pdf")) doc = Render.photoToPdf(src, out);

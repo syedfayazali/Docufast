@@ -66,6 +66,13 @@ public class EngineTest {
         String l1 = last("/tmp/fp-pdf.json");
         check(l1.contains("\"ok\": true") && l1.contains("\"copies\": 3") && l1.contains("two-sided-long-edge") && l1.contains("monochrome"), "printer received PDF, 3 copies, two-sided, monochrome");
 
+        // 1b. Paper sizes (DocuFast 2026-12-29+): the printer lists Legal, not A3; a Legal order says so.
+        check(c1.papers().contains("legal") && !c1.papers().contains("a3"), "reads paper sizes: " + c1.papers());
+        check(l1.contains("iso_a4_210x297mm"), "A4 orders ask for A4 paper");
+        IppPrinter.Plan pll = IppPrinter.plan(c1, "pdf", 1, false, false, "legal");
+        check(pll.media.equals("na_legal_8.5x14in") && pll.heightIn == 14f, "plan: Legal paper");
+        check(p1.waitForJob(p1.print(pdf, pll, "LEGAL1"), 10000) == null && last("/tmp/fp-pdf.json").contains("na_legal_8.5x14in"), "printer received a Legal order on Legal paper");
+
         // 2. Raster-only printer: we draw pages; copies by us (printer allows 1)
         IppPrinter p2 = new IppPrinter("127.0.0.1", 18632, "ipp/print");
         IppPrinter.Caps c2 = p2.caps();

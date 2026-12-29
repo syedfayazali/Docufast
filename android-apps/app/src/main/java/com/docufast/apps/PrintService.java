@@ -70,10 +70,15 @@ public class PrintService extends Service {
 
     private void beat(IppPrinter printer, JSONObject auth) throws Exception {
         String state = "ready";
-        try { IppPrinter.Caps c = printer.caps(); printerName = c.name; String s = c.status(); state = s.equals("ready") || s.equals("busy") ? "ready" : "error"; }
+        org.json.JSONArray papers = null;
+        try {
+            IppPrinter.Caps c = printer.caps(); printerName = c.name; String s = c.status(); state = s.equals("ready") || s.equals("busy") ? "ready" : "error";
+            papers = new org.json.JSONArray(c.papers());   // Legal / A3, so the shop can offer those sizes
+        }
         catch (Exception e) { state = "offline"; }
         JSONObject b = new JSONObject().put("deviceId", Store.deviceId(this)).put("printerName", printerName)
                 .put("printerState", state).put("version", BuildConfig.VERSION_NAME);
+        if (papers != null) b.put("papers", papers);
         Net.Reply r = Net.call("POST", "/api/admin/phone-print/heartbeat", b, auth);
         if (r.code == 401 || r.code == 403) { signedOut(); return; }
         if (!r.ok()) return;
