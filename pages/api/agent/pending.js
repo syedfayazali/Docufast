@@ -133,6 +133,9 @@ async function handler(req, res) {
       colorMode: j.color_mode,
       duplex: j.duplex,
       exactSize: !!j.exact_size,
+      // Paper for this order (print additions): 'legal' | 'a3' set the paper size (PC app 2.4+);
+      // 'bond' is A4 thick paper the shop has loaded. null = normal A4.
+      paper: ['legal', 'a3', 'bond', 'glossy'].includes(j.paper) ? j.paper : null,
       kind: printKind(j),   // 'bw' | 'color' | 'photo': which of the shop's printers it goes to
       attempt: (j.print_attempts || 0) + 1,
     })),

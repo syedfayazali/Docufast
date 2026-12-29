@@ -29,7 +29,7 @@ async function handler(req, res) {
     // Open, on a break, busy (paused), closed or holiday: the page says so, and whether orders still go through.
     if (shop) { const t = shopStatus(shop); out.status = { state: t.state, label: t.label, takesOrders: t.takesOrders, printsNow: t.printsNow, holdUntil: t.holdUntil }; }
     // What this shop can print: the page greys out the rest (colour, double-sided, photo tools).
-    const ab = await shopAbilities(shop?.id); out.can = { color: ab.color, duplex: ab.duplex };
+    const ab = await shopAbilities(shop?.id); out.can = { color: ab.color, duplex: ab.duplex, hand: !!ab.hand, papers: ab.papers || [] };
     out.counter = shop && shop.counter_on ? { available: true, max: shop.counter_max } : { available: false };
   } catch {
     out.prices = normalizePrices(null);

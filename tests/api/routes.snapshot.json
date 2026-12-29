@@ -53,6 +53,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/admin/jobs/ZZZZZZ/turned": {
+  "GET": 405,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/admin/payouts": {
   "GET": 401,
   "POST": 401,
