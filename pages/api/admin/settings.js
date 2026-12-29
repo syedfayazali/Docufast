@@ -44,7 +44,10 @@ async function handler(req, res, auth) {
       return res.status(200).json({ ok: true });
     }
     if (prices) {
-      let clean; try { clean = validatePrices(prices); } catch (e) { return res.status(400).json({ error: e.message }); }
+      // Prices the screen didn't send keep their saved value (an older settings page doesn't know newer prices,
+      // like stapling, and must not wipe them). A price sent as empty clears it.
+      const cur = normalizePrices((await getShopSettings(id)).prices);
+      let clean; try { clean = validatePrices({ ...cur, ...prices }); } catch (e) { return res.status(400).json({ error: e.message }); }
       await setShopPrices(id, clean);
       return res.status(200).json({ ok: true, prices: clean });
     }

@@ -15,6 +15,9 @@ import { readBytes } from '@/lib/privateBlob';
 import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
 import { prepareOrderPdf } from '@/lib/pdfUnlock';
+import { prepareFile } from '@/lib/orders/printPrep';
+import { cleanFinishing } from '@/lib/pricing';
+import { finishExtraOf } from '@/pages/api/jobs/index';
 import { maskAadhaar } from '@/lib/mask';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
@@ -27,7 +30,7 @@ async function pagesOf(name, buffer) {
   const problem = fileProblem(ext, buffer);
   if (problem) return { error: problem };
   if (ext === 'pdf') { const prep = await prepareOrderPdf(buffer); if (prep.error) return { error: prep.error, code: 'pdf_password' }; buffer = prep.buffer; }
-  if (ext === 'pdf') { const n = await countPdfPages(buffer); return n ? { pages: n } : { error: 'We could not read the page count of this PDF. Please save it again as a normal PDF.' }; }
+  if (ext === 'pdf') { const n = await countPdfPages(buffer); return n ? { pages: n, buffer } : { error: 'We could not read the page count of this PDF. Please save it again as a normal PDF.' }; }
   if (IMAGES.includes(ext)) return { pages: 1 };
   if (ext === 'docx') { const n = countDocxPages(buffer); return n ? { pages: n } : { error: 'We could not read the page count of this Word file. Please save it as a PDF instead.' }; }
   return { error: 'This file type is not supported. Please upload a PDF, a Word (.docx) file or a photo.' };
@@ -60,7 +63,18 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
       try { buffer = await readBytes(it.blobUrl); } catch { return res.status(400).json({ error: `${filename} could not be verified. Please upload it again.` }); }
       const p = await pagesOf(filename, buffer);
       if (p.error) return res.status(400).json({ error: `${filename}: ${p.error}` });
-      prepared.push({ filename, blobUrl: it.blobUrl, pages: p.pages, copies: it.copies, colorMode: it.colorMode, duplex: !!it.duplex, paper: it.paper === 'glossy' ? 'glossy' : null, finishing: it.finishing && typeof it.finishing === 'object' ? { spiral: !!it.finishing.spiral, laminate: !!it.finishing.laminate } : null });
+      const fins = cleanFinishing(it.finishing);
+      const base = { filename, copies: it.copies, paper: it.paper === 'glossy' ? 'glossy' : null };
+      // Print additions (layout, colour on chosen pages): may turn one file into a B&W part and a colour part.
+      if ((it.layout && typeof it.layout === 'object') || it.colorMode === 'mixed') {
+        const prep = await prepareFile({ filename, blobUrl: it.blobUrl, buffer: p.buffer || buffer, pages: p.pages, colorMode: it.colorMode, duplex: !!it.duplex, layout: it.layout || {}, colorPages: it.colorPages });
+        if (prep.error) return res.status(400).json({ error: `${filename}: ${prep.error}`, code: prep.code, total: prep.total });
+        // Finishing (staple, binding, cover) goes on the last part, so the shop finishes the order once it is all printed.
+        prep.parts.forEach((pt, k) => prepared.push({ ...base, blobUrl: pt.blobUrl, pages: pt.pages, colorMode: pt.colorMode, duplex: pt.duplex, exactSize: pt.exactSize, layout: pt.layout, booklet: !!pt.layout?.booklet, finishing: k === prep.parts.length - 1 ? fins : null, fins: k === prep.parts.length - 1 ? fins : null }));
+        if (prepared.length > MAX_BATCH_FILES * 2) return res.status(400).json({ error: 'Too many files in one order.' });
+        continue;
+      }
+      prepared.push({ ...base, blobUrl: it.blobUrl, pages: p.pages, colorMode: it.colorMode, duplex: !!it.duplex, finishing: fins, fins });
     }
 
     const q = await quoteBatch({ shopSlug, items: prepared, couponCode });
@@ -84,9 +98,10 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
         couponCode: i === 0 && q.coupon ? q.coupon.code : null, discount: l.discount || null,
         consent: consent === true, deleteTokenHash: dt.hash, appRef,
         finishBooks: l.fin.books, finishSheets: l.fin.sheets, finishAmount: l.fin.amount,
+        exactSize: !!p.exactSize, layout: p.layout || null, finishExtra: finishExtraOf(l.fin, p.fins),
       };
     });
-    const summary = () => jobs.map(j => ({ code: j.code, filename: j.filename, pages: j.pages, copies: j.copies, colorMode: j.colorMode, duplex: j.duplex, amount: j.amount, spiralBooks: j.finishBooks || 0, laminateSheets: j.finishSheets || 0 }));
+    const summary = () => jobs.map(j => ({ code: j.code, filename: j.filename, pages: j.pages, copies: j.copies, colorMode: j.colorMode, duplex: j.duplex, amount: j.amount, spiralBooks: j.finishBooks || 0, laminateSheets: j.finishSheets || 0, layout: j.layout || undefined }));
 
     if (accountCode) {
       const pl = getPlan(q.shop?.plan);

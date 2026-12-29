@@ -209,6 +209,17 @@
       <div class="chip-row"><div class="file-chip" id="fileChip"></div></div>
       <div id="batchOpts" style="display:none;"></div>
 
+      <!-- Quick picks: several options in one tap (shown for PDFs, only the picks this shop can do) -->
+      <div class="opt-card qp-card" id="quickCard" style="display:none;">
+        <div class="group-label">Quick picks</div>
+        <div class="qpicks" id="quickPicks">
+          <button type="button" class="qp on" data-p="normal"><b>Normal</b><small>As you set below</small></button>
+          <button type="button" class="qp" data-p="notes"><b>Save paper</b><small id="qpNotesSub">2 pages on a side, both sides</small></button>
+          <button type="button" class="qp" data-p="apply"><b>Application set</b><small>B&amp;W, stapled</small></button>
+          <button type="button" class="qp" data-p="project"><b>Project</b><small>B&amp;W, spiral bound</small></button>
+        </div>
+      </div>
+
       <div class="opt-card" id="optCard">
       <div class="group-label">Colour</div>
       <div class="cards" data-group="color">
@@ -239,13 +250,59 @@
       </div>
       </div>
 
+      <div class="opt-tip" id="optTip" style="display:none;"></div>
+      <button type="button" class="more-btn" id="moreBtn" aria-expanded="false" aria-controls="moreDrawer" style="display:none;"><span id="moreTxt">More options</span><span id="moreArrow" aria-hidden="true">▾</span></button>
+      <div class="more-drawer" id="moreDrawer" hidden>
+        <div class="opt-card" id="nupGroup" style="display:none;">
+          <div class="group-label">Pages on one side</div>
+          <div class="cards nup-cards" data-group="nup">
+            <button type="button" class="ocard active" data-value="1"><b>1</b><span>normal</span></button>
+            <button type="button" class="ocard" data-value="2"><b>2</b><span>on 1</span></button>
+            <button type="button" class="ocard" data-value="4"><b>4</b><span>on 1</span></button>
+            <button type="button" class="ocard" data-value="6"><b>6</b><span>on 1</span></button>
+            <button type="button" class="ocard" data-value="9"><b>9</b><span>on 1</span></button>
+            <button type="button" class="ocard" data-value="16"><b>16</b><span>on 1</span></button>
+          </div>
+          <div class="nup-prev"><div class="nup-sheet" id="nupSheet" aria-hidden="true"></div><div class="nup-info" id="nupInfo"></div></div>
+        </div>
+        <div class="opt-card" id="rangeGroup" style="display:none;">
+          <div class="group-label">Pages to print</div>
+          <input type="text" id="rangeInput" class="opt-input" placeholder="All pages, or type 2-5, 9" maxlength="100" autocomplete="off" inputmode="text" aria-describedby="rangeNote">
+          <div class="note" id="rangeNote">Leave empty to print every page.</div>
+        </div>
+        <div class="opt-card" id="layoutGroup" style="display:none;">
+          <div class="group-label">Layout</div>
+          <div class="fin-cards">
+            <button type="button" class="fcard" id="mixedCard" data-lay="mixed" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><rect x="8" y="6" width="8" height="5" fill="currentColor" opacity=".35"/></svg></span><span class="ftxt"><b>Colour on some pages</b><small id="mixedSub">The rest prints black &amp; white</small></span><span class="ftog" aria-hidden="true"></span></button>
+            <div class="lay-extra" id="mixedExtra" style="display:none;"><input type="text" id="colorPagesInput" class="opt-input" placeholder="Colour pages, for example 1, 5" maxlength="100" autocomplete="off"><div class="note" id="mixedNote"></div></div>
+            <button type="button" class="fcard" id="bookletCard" data-lay="booklet" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/></svg></span><span class="ftxt"><b>Booklet</b><small>Folded A5, pages in order, stapled in the middle</small></span><span class="ftog" aria-hidden="true"></span></button>
+          </div>
+          <div class="group-label">Page fit</div>
+          <div class="cards" data-group="fit">
+            <button type="button" class="ocard active" data-value="auto"><b>Fit to A4</b><span>Wide pages turned</span></button>
+            <button type="button" class="ocard" data-value="actual"><b>Actual size</b><span>As the file is</span></button>
+          </div>
+          <div class="note" id="fitNote"></div>
+        </div>
       <div id="finishGroup" class="opt-card fin-card" style="display:none;">
         <div class="fin-head"><b>Finishing</b><span class="new-pill">NEW</span></div>
         <div class="fin-cards">
           <button type="button" class="fcard" data-fin="spiral" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="3" width="14" height="18" rx="2"/><path d="M3 6h5M3 10h5M3 14h5M3 18h5"/></svg></span><span class="ftxt"><b>Spiral binding</b><small data-fin-price></small></span><span class="ftog" aria-hidden="true"></span><span class="fextra" id="spiralExtra"></span></button>
           <button type="button" class="fcard" data-fin="laminate" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><rect x="3" y="1.5" width="18" height="21" rx="3" stroke-dasharray="2 2"/></svg></span><span class="ftxt"><b>Lamination</b><small data-fin-price></small></span><span class="ftog" aria-hidden="true"></span></button>
+          <button type="button" class="fcard" data-fin="staple" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7l4-2"/></svg></span><span class="ftxt"><b>Staple</b><small data-fin-price></small></span><span class="ftog" aria-hidden="true"></span></button>
+          <button type="button" class="fcard" data-fin="cover" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h12l4 4v12H4z"/><path d="M4 4v16"/><path d="M8 4v16"/></svg></span><span class="ftxt"><b>File cover</b><small data-fin-price></small></span><span class="ftog" aria-hidden="true"></span></button>
+          <button type="button" class="fcard" data-fin="hard" aria-pressed="false"><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18"/><path d="M11 9h6M11 13h4"/></svg></span><span class="ftxt"><b>Hard binding</b><small data-fin-price></small></span><span class="ftog" aria-hidden="true"></span></button>
+          <div class="lay-extra" id="hardExtra" style="display:none;">
+            <div class="group-label" style="margin:4px 0 6px;">Cover colour</div>
+            <div class="hard-sw" id="hardColours">
+              <button type="button" data-c="navy" style="background:#0B2A5B" aria-label="Navy blue" class="on"></button><button type="button" data-c="black" style="background:#111" aria-label="Black"></button><button type="button" data-c="maroon" style="background:#7a1f2b" aria-label="Maroon"></button><button type="button" data-c="green" style="background:#1f5a3a" aria-label="Green"></button><button type="button" data-c="brown" style="background:#6b4a2f" aria-label="Brown"></button>
+            </div>
+            <div class="group-label" style="margin:10px 0 6px;">Words on the cover (optional)</div>
+            <input type="text" id="hardWords" class="opt-input" maxlength="60" placeholder="Project Report 2027" autocomplete="off">
+          </div>
         </div>
         <div class="note" id="finishNote"></div>
+      </div>
       </div>
 
       <div class="nav-row embed-only">

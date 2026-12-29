@@ -191,12 +191,12 @@ function render(data) {
               step('done', '✓', 'Collected', job.collectedAt ? 'Handed over at ' + fmtTime(job.collectedAt) : 'Handed over at the shop'));
     note('ok', 'Collected. Thank you for printing with DocuFast.');
   } else if (stage === 'finishing') {
-    const what = [job.spiralBooks ? `spiral binding ${job.spiralBooks} book${job.spiralBooks > 1 ? 's' : ''}` : '', job.laminateSheets ? `laminating ${job.laminateSheets} sheet${job.laminateSheets > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
+    const what = [job.spiralBooks ? `spiral binding ${job.spiralBooks} book${job.spiralBooks > 1 ? 's' : ''}` : '', job.hardBooks ? `hard binding ${job.hardBooks} book${job.hardBooks > 1 ? 's' : ''}` : '', job.staples ? `stapling ${job.staples} set${job.staples > 1 ? 's' : ''}` : '', job.covers ? `putting it in ${job.covers > 1 ? job.covers + ' file covers' : 'a file cover'}` : '', job.booklets ? 'folding your booklet' : '', job.laminateSheets ? `laminating ${job.laminateSheets} sheet${job.laminateSheets > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
     tl.append(step('done', '✓', job.payAtCounter ? 'At the counter' : 'Paid', ''),
               step('done', '✓', 'Printed', job.printedAt ? 'at ' + fmtTime(job.printedAt) : ''),
-              step('now', '3', 'Binding and lamination', `The shop is ${what}.`),
+              step('now', '3', 'Finishing', `The shop is ${what}.`),
               step('', '4', 'Ready to collect', ''));
-    note('ok', 'Printed. We will tell you the moment it is bound and ready.');
+    note('ok', 'Printed. We will tell you the moment it is finished and ready.');
   } else if (stage === 'printed') {
     tl.append(step('done', '✓', job.payAtCounter ? 'At the counter' : 'Paid', ''),
               step('done', '✓', 'Printed', job.printedAt ? 'at ' + fmtTime(job.printedAt) : ''),

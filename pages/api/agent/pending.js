@@ -1,5 +1,5 @@
 import { isLegacyAgentKey } from '@/lib/auth';
-import { listRecentUnpaidRazorpayJobs, markPaid, findExpiredPrintedBlobs, clearJobBlob } from '@/lib/orders/jobs';
+import { listRecentUnpaidRazorpayJobs, markPaid, findExpiredPrintedBlobs, clearJobBlob, NEEDS_FINISH_SQL, jobFinishWords } from '@/lib/orders/jobs';
 import { checkAndBindMachine } from '@/lib/printing/printers';
 import { listPendingPrintJobs, assignPrinter, claimUnassignedJobs, listGlossyWaiting } from '@/lib/printing/queue';
 import { getShopByApiKey } from '@/lib/shops/shops';
@@ -144,11 +144,15 @@ export default api({ GET: handler });
 async function toFinishList(shopId) {
   try {
     const { rows } = await query(
-      `SELECT code, filename, pages, copies, COALESCE(finish_spiral_books,0) AS spiral, COALESCE(finish_laminate_sheets,0) AS laminate
-       FROM jobs WHERE shop_id=$1 AND status='printed' AND finished_at IS NULL
-         AND COALESCE(finish_spiral_books,0) + COALESCE(finish_laminate_sheets,0) > 0
+      `SELECT * FROM jobs WHERE shop_id=$1 AND status='printed' AND finished_at IS NULL
+         AND ${NEEDS_FINISH_SQL()}
          AND printed_at > now() - interval '3 days'
        ORDER BY printed_at LIMIT 20`, [shopId]);
-    return rows;
+    // The PC app shows the file name and spiral / laminate counts. Staple, file cover, hard binding and booklet
+    // are added to the file name's text so PC apps already in shops show them without an update.
+    return rows.map((j) => {
+      const extra = j.finish_extra ? jobFinishWords({ ...j, finish_spiral_books: 0, finish_laminate_sheets: 0 }) : '';
+      return { code: j.code, filename: extra ? `${j.filename} · ${extra}` : j.filename, pages: j.pages, copies: j.copies, spiral: j.finish_spiral_books || 0, laminate: j.finish_laminate_sheets || 0 };
+    });
   } catch { return []; }
 }

@@ -64,7 +64,7 @@ async function handler(req, res) {
   if (shopRow) { const t = shopStatus(shopRow); shopState = { state: t.state, label: t.label, pausedUntil: t.pausedUntil, known: t.known }; }
   // The shop binds or laminates: the board always shows its To finish column (empty or not).
   let finishing = false;
-  if (shopRow) { const p = normalizePrices(shopRow.prices); finishing = !!(p.spiral > 0 || p.laminate > 0); }
+  if (shopRow) { const p = normalizePrices(shopRow.prices); finishing = !!(p.spiral > 0 || p.laminate > 0 || p.staple > 0 || p.fileCover > 0 || p.hardBind > 0); }
   return res.status(200).json({ jobs, revenueToday: revenue, shopName, shopSlug, today, push, shopState, finishing });
 }
 

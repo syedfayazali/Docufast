@@ -1,6 +1,6 @@
 import { browserPush, jobChannel } from '@/lib/wake';
 import { rateLimit, rateLimitBlocked, clientIp } from '@/lib/core/rateLimit';
-import { getJob, publicView, getJobStatusExtras, getJobHistory, wakeShopForJob } from '@/lib/orders/jobs';
+import { getJob, publicView, getJobStatusExtras, getJobHistory, wakeShopForJob, needsFinish } from '@/lib/orders/jobs';
 import { api } from '@/lib/api';
 
 // While a customer watches a paid order that hasn't printed, re-send the shop's "new order"
@@ -24,7 +24,7 @@ async function handler(req, res) {
   let stage;
   if (job.status === 'pending_payment') stage = 'unpaid';
   else if (job.status === 'on_hold') stage = 'counter';
-  else if (job.status === 'printed') stage = job.collected_at ? 'collected' : (job.finish_spiral_books || job.finish_laminate_sheets) && !job.finished_at ? 'finishing' : 'printed';
+  else if (job.status === 'printed') stage = job.collected_at ? 'collected' : needsFinish(job) && !job.finished_at ? 'finishing' : 'printed';
   else if (job.status === 'expired') stage = 'expired';
   else if (job.status === 'refunded') stage = 'refunded';
   else if (job.status === 'paid' && job.print_error && (job.print_attempts || 0) >= 3) stage = 'problem';

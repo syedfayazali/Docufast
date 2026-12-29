@@ -11,6 +11,8 @@ import { readBytes } from '@/lib/privateBlob';
 import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
 import { prepareOrderPdf } from '@/lib/pdfUnlock';
+import { prepareFile } from '@/lib/orders/printPrep';
+import { cleanFinishing } from '@/lib/pricing';
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 import { maskAadhaar } from '@/lib/mask';
 import { checkCheckoutDelivery, insertCheckoutDelivery, markDeliveryPaidForJob } from '@/lib/delivery/deliveries';
@@ -44,7 +46,7 @@ async function handler(req, res) {
 
     const appRef = /^[A-Za-z0-9_-]{24,80}$/.test(String((req.body || {}).appRef || '')) ? String(req.body.appRef) : null;
     const testMode = (req.body || {}).testMode === true && isOwner(req);   // owner's test orders: no money
-    return createJobAndRespond({ res, testMode, appRef, delivery: (req.body || {}).delivery || null, signature: cleanSignature((req.body || {}).signature), filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true, paper, finishing: (req.body || {}).finishing });
+    return createJobAndRespond({ res, testMode, appRef, delivery: (req.body || {}).delivery || null, signature: cleanSignature((req.body || {}).signature), filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize: exactSize === true, consent: consent === true, paper, finishing: (req.body || {}).finishing, layout: (req.body || {}).layout });
 
   } catch (err) {
     console.error('Unhandled error in /api/jobs:', err.message, err.stack);
@@ -52,7 +54,9 @@ async function handler(req, res) {
   }
 }
 
-export async function createJobAndRespond({ res, testMode, appRef, delivery, signature, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent, paper, finishing }) {
+// layout (print additions): { nup, range, fit, booklet } for a PDF, see lib/printing/layout.js. Colour on chosen
+// pages makes two print jobs, so it goes through the multi-file order (pages/api/jobs/batch.js) instead.
+export async function createJobAndRespond({ res, testMode, appRef, delivery, signature, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent, paper, finishing, layout }) {
   paper = paper === 'glossy' ? 'glossy' : null;
   // Auto-detect page count from file bytes server-side — this is the
   // authoritative count used for billing, regardless of what the client sent.
@@ -87,12 +91,25 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
   }
 
   const copyCount = Math.min(500, Math.max(1, parseInt(copies, 10) || 1));
+  if (colorMode === 'mixed') return res.status(400).json({ error: 'Colour on chosen pages needs the latest print page. Please reload the page and try again.' });
   const mode = colorMode === 'color' ? 'color' : 'bw';
+
+  // Print additions: pages to print, pages on one side, turn and fit, booklet. The shop prints the new A4 file.
+  let layoutInfo = null;
+  if (layout && typeof layout === 'object') {
+    const prep = await prepareFile({ filename, blobUrl, buffer, pages: pageCount, colorMode: mode, duplex, layout });
+    if (prep.error) return res.status(400).json({ error: prep.error, code: prep.code, total: prep.total });
+    const part = prep.parts[0];
+    blobUrl = part.blobUrl; buffer = part.buffer; pageCount = part.pages; duplex = part.duplex;
+    if (part.exactSize) exactSize = true;
+    layoutInfo = part.layout;
+  }
+  const fins = cleanFinishing(finishing);
 
   const code = generateCode();
   // Shop, prices, service fee and coupon are all resolved on the server by one
   // shared function — the client only names them, it never sets any money.
-  const q = await quoteOrder({ shopSlug, serviceId, colorMode: mode, duplex, pages: pageCount, copies: copyCount, couponCode, paper, finishing: finishing && typeof finishing === 'object' ? { spiral: !!finishing.spiral, laminate: !!finishing.laminate } : null });
+  const q = await quoteOrder({ shopSlug, serviceId, colorMode: mode, duplex, pages: pageCount, copies: copyCount, couponCode, paper, finishing: fins, booklet: !!layoutInfo?.booklet });
   if (q.error) return res.status(400).json({ error: q.error });
   if (q.shop?.demo) return res.status(403).json({ error: DEMO_ORDER_ERROR });
   const shopId = q.shop ? q.shop.id : null;
@@ -116,6 +133,7 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
     couponCode: q.coupon ? q.coupon.code : null, discount: q.discount || null,
     consent: !!consent, deleteTokenHash: deleteToken.hash, exactSize: !!exactSize, appRef, signature, paper,
     finishBooks: q.finishing?.books || 0, finishSheets: q.finishing?.sheets || 0, finishAmount: q.finishing?.amount || 0,
+    layout: layoutInfo, finishExtra: finishExtraOf(q.finishing, fins),
   };
 
   // Business account: bill to the account instead of taking payment now.
@@ -168,6 +186,12 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
   await createJob({ ...baseJob, paymentProvider: 'mock' });
   if (dl.quote) await insertCheckoutDelivery({ orderRef: code, jobCode: code, shopId, d: dl.d, quote: dl.quote, razorpayOrderId: null });
   return res.status(201).json({ readyNote: q.readyNote || undefined, holdUntil: q.holdUntil || undefined, code, amount: amount + deliveryFee, printAmount: amount, deliveryFee, deleteToken: deleteToken.token, razorpayEnabled: false });
+}
+
+// Staple, file cover, hard binding and booklet for jobs.finish_extra (null when none).
+export function finishExtraOf(fin, want) {
+  if (!fin || !(fin.staples || fin.covers || fin.hard || fin.booklet)) return null;
+  return { staples: fin.staples || undefined, covers: fin.covers || undefined, hard: fin.hard || undefined, hardColour: fin.hard ? want?.hardColour : undefined, hardWords: fin.hard ? want?.hardWords || undefined : undefined, booklet: fin.booklet || undefined };
 }
 
 export default api({ POST: handler });

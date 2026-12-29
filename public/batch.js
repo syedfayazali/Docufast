@@ -1,6 +1,7 @@
 // Several files in one order. Picking two or more files switches the page into "batch" mode:
 // every file is uploaded and page-counted on its own, gets its own colour / sides / copies, and
 // the whole lot is paid once. The server prices everything again from the shop's own rates.
+import { readRange } from '/moreopts.js';
 const MAX_FILES = 10;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,8 +17,13 @@ export function initBatch(ctx) {
   const list = () => b.items;
   const ready = () => b.items.filter(i => i.status === 'ready');
   const busy = () => b.items.some(i => i.status === 'queued' || i.status === 'uploading');
-  const finOf = i => ctx.finishOf(i.pages, i.copies, i.duplex, i.paper || 'plain', i.finishing);
-  const lineTotal = i => ctx.perPage(i.colorMode, i.duplex, i.paper || 'plain') * i.pages * i.copies + finOf(i).amount;
+  // Print additions: a PDF can have its own "pages to print" and "pages on one side"; billed per printed side.
+  const isPdf = i => /\.pdf$/i.test(i.name || '');
+  const rangeOf = i => (isPdf(i) ? readRange(i.range || '', i.pages) : { pages: null });
+  const sidesOf = i => { if (!isPdf(i)) return i.pages; const r = rangeOf(i); const n = r.pages ? r.pages.length : i.pages; return Math.ceil(n / (i.nup || 1)); };
+  const finOf = i => ctx.finishOf(sidesOf(i), i.copies, i.duplex, i.paper || 'plain', i.finishing);
+  const lineTotal = i => ctx.perPage(i.colorMode, i.duplex, i.paper || 'plain') * sidesOf(i) * i.copies + finOf(i).amount;
+  const itemError = i => rangeOf(i).error || finOf(i).error || '';
   const subtotal = () => ready().reduce((a, i) => a + lineTotal(i), 0);
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -31,7 +37,7 @@ export function initBatch(ctx) {
     files = files.slice(0, Math.max(room, 0));
     for (const f of files) {
       b.items.push({ id: ++b.seq, file: f, name: f.name, status: 'queued', pct: 0, pages: 1, copies: 1,
-        finishing: { spiral: false, laminate: false }, colorMode: can.color ? ctx.state.colorMode : 'bw', duplex: can.duplex && ctx.state.duplex === 'double' && ctx.state.paper !== 'glossy', paper: glossyOn ? ctx.state.paper : 'plain', error: '' });
+        nup: 1, range: '', finishing: { spiral: false, laminate: false, staple: false, cover: false }, colorMode: can.color ? ctx.state.colorMode : 'bw', duplex: can.duplex && ctx.state.duplex === 'double' && ctx.state.paper !== 'glossy', paper: glossyOn ? ctx.state.paper : 'plain', error: '' });
     }
     document.body.classList.add('batch-mode');
     $('batchPanel').style.display = 'block';
@@ -149,10 +155,13 @@ export function initBatch(ctx) {
           <label>Colour<select data-k="colorMode"><option value="bw"${it.colorMode === 'bw' ? ' selected' : ''}>Black &amp; white</option><option value="color"${it.colorMode === 'color' ? ' selected' : ''}${can.color ? '' : ' disabled'}>Colour${can.color ? '' : ' (not at this shop)'}</option></select></label>
           <label>Sides<select data-k="duplex"><option value="0"${it.duplex ? '' : ' selected'}>Single-sided</option><option value="1"${it.duplex ? ' selected' : ''}${can.duplex && it.paper !== 'glossy' ? '' : ' disabled'}>Double-sided${can.duplex ? '' : ' (not at this shop)'}</option></select></label>${glossyOn ? `
           <label>Paper<select data-k="paper"><option value="plain"${it.paper === 'glossy' ? '' : ' selected'}>Normal</option><option value="glossy"${it.paper === 'glossy' ? ' selected' : ''}>Glossy photo</option></select></label>` : ''}
-          ${ctx.prices().spiral ? `<label class="b-fin"><input type="checkbox" data-k="spiral"${it.finishing?.spiral ? ' checked' : ''}> Spiral binding</label>` : ''}${ctx.prices().laminate ? `<label class="b-fin"><input type="checkbox" data-k="laminate"${it.finishing?.laminate ? ' checked' : ''}> Lamination</label>` : ''}
+          ${isPdf(it) ? `<label>Pages on a side<select data-k="nup">${[1, 2, 4, 6, 9, 16].map(n => `<option value="${n}"${(it.nup || 1) === n ? ' selected' : ''}>${n === 1 ? '1 (normal)' : n}</option>`).join('')}</select></label>
+          <label>Pages to print<input type="text" data-k="range" maxlength="100" placeholder="All pages" value="${esc(it.range || '')}" autocomplete="off"></label>` : ''}
+          ${ctx.prices().staple ? `<label class="b-fin"><input type="checkbox" data-k="staple"${it.finishing?.staple ? ' checked' : ''}> Staple</label>` : ''}${ctx.prices().fileCover ? `<label class="b-fin"><input type="checkbox" data-k="cover"${it.finishing?.cover ? ' checked' : ''}> File cover</label>` : ''}${ctx.prices().spiral ? `<label class="b-fin"><input type="checkbox" data-k="spiral"${it.finishing?.spiral ? ' checked' : ''}> Spiral binding</label>` : ''}${ctx.prices().laminate ? `<label class="b-fin"><input type="checkbox" data-k="laminate"${it.finishing?.laminate ? ' checked' : ''}> Lamination</label>` : ''}
           <label>Copies<span class="b-step"><button type="button" data-cp="-1">−</button><input type="number" min="1" max="500" value="${it.copies}" data-k="copies" inputmode="numeric"><button type="button" data-cp="1">+</button></span></label>
         </div>
         <div class="b-line" data-line>${ctx.rs(lineTotal(it))}</div>
+        <div class="note bad" data-err>${esc(itemError(it))}</div>
       </div>`).join('');
   }
   $('batchOpts').addEventListener('click', e => {
@@ -170,7 +179,13 @@ export function initBatch(ctx) {
     const it = b.items.find(i => String(i.id) === e.target.closest('.b-card').dataset.id);
     if (k === 'copies') it.copies = Math.min(500, Math.max(1, parseInt(e.target.value, 10) || 1));
     else if (k === 'duplex') it.duplex = e.target.value === '1';
-    else if (k === 'spiral' || k === 'laminate') it.finishing = { ...(it.finishing || {}), [k]: e.target.checked };
+    else if (k === 'nup') it.nup = Number(e.target.value) || 1;
+    else if (k === 'range') it.range = e.target.value;
+    else if (['spiral', 'laminate', 'staple', 'cover'].includes(k)) {
+      it.finishing = { ...(it.finishing || {}), [k]: e.target.checked };
+      // One binding only: staple or spiral.
+      if (e.target.checked && (k === 'staple' || k === 'spiral')) { it.finishing[k === 'staple' ? 'spiral' : 'staple'] = false; const o = e.target.closest('.b-card').querySelector(`[data-k="${k === 'staple' ? 'spiral' : 'staple'}"]`); if (o) o.checked = false; }
+    }
     else if (k === 'paper') { it.paper = e.target.value === 'glossy' ? 'glossy' : 'plain'; if (it.paper === 'glossy') it.duplex = false; renderOptions(); }
     else it.colorMode = e.target.value;
     refreshLine(it); ctx.updatePrice();
@@ -178,10 +193,14 @@ export function initBatch(ctx) {
   function refreshLine(it) {
     const el = document.querySelector(`#batchOpts [data-id="${it.id}"] [data-line]`);
     if (el) el.textContent = ctx.rs(lineTotal(it));
+    const er = document.querySelector(`#batchOpts [data-id="${it.id}"] [data-err]`);
+    if (er) er.textContent = itemError(it);
   }
 
   // ---- price + review ----
-  b.payload = () => ready().map(i => ({ filename: i.name, blobUrl: i.blobUrl, pages: i.pages, copies: i.copies, colorMode: i.colorMode, duplex: i.duplex, paper: i.paper === 'glossy' ? 'glossy' : undefined, finishing: i.finishing && (i.finishing.spiral || i.finishing.laminate) ? i.finishing : undefined }));
+  b.payload = () => ready().map(i => ({ filename: i.name, blobUrl: i.blobUrl, pages: i.pages, copies: i.copies, colorMode: i.colorMode, duplex: i.duplex, paper: i.paper === 'glossy' ? 'glossy' : undefined,
+    finishing: i.finishing && ['spiral', 'laminate', 'staple', 'cover'].some(k => i.finishing[k]) ? i.finishing : undefined,
+    layout: isPdf(i) ? { nup: i.nup || 1, range: (i.range || '').trim() || undefined } : undefined }));
   b.totals = function () {
     const discount = ctx.state.coupon ? ctx.state.coupon.discount : 0;
     return { subtotal: subtotal(), discount, total: subtotal() - discount, files: ready().length };
@@ -190,23 +209,25 @@ export function initBatch(ctx) {
     const t = b.totals();
     const dFee = ctx.delivery ? ctx.delivery.fee() : 0;
     $('amountLabel').textContent = '₹' + ((t.total + dFee) / 100).toFixed(2);
-    const pg = ready().reduce((a, i) => a + i.pages * i.copies, 0);
+    const pg = ready().reduce((a, i) => a + sidesOf(i) * i.copies, 0);
     $('priceSub').textContent = `${plural(t.files, 'file')} · ${plural(pg, 'sheet side')}` + (t.discount ? ` − ${ctx.rs(t.discount)} coupon` : '') + (dFee ? ` + ${ctx.rs(dFee)} delivery` : '');
     const sum = $('summary');
     if (sum) {
-      const lines = ready().map(i => [`${i.name.replace(/\.[a-z0-9]+$/i, '')} · ${i.pages} pg × ${i.copies}`, `${i.colorMode === 'color' ? 'Colour' : 'B/W'}, ${i.duplex ? 'both sides' : 'one side'}${i.paper === 'glossy' ? ', glossy' : ''}${finOf(i).books ? ` · spiral × ${finOf(i).books}` : ''}${finOf(i).sheets ? ` · laminate × ${finOf(i).sheets}` : ''}`, ctx.rs(lineTotal(i))]);
+      const lines = ready().map(i => [`${i.name.replace(/\.[a-z0-9]+$/i, '')} · ${sidesOf(i)} ${sidesOf(i) === i.pages ? 'pg' : 'sides'} × ${i.copies}`, `${i.colorMode === 'color' ? 'Colour' : 'B/W'}, ${i.duplex ? 'both sides' : 'one side'}${i.paper === 'glossy' ? ', glossy' : ''}${(i.nup || 1) > 1 ? `, ${i.nup} on a side` : ''}${i.range && i.range.trim() ? `, pages ${i.range.trim()}` : ''}${finOf(i).books ? ` · spiral × ${finOf(i).books}` : ''}${finOf(i).staples ? ` · staple × ${finOf(i).staples}` : ''}${finOf(i).covers ? ` · file cover × ${finOf(i).covers}` : ''}${finOf(i).sheets ? ` · laminate × ${finOf(i).sheets}` : ''}`, ctx.rs(lineTotal(i))]);
       if (t.discount) lines.push(['Coupon ' + ctx.state.coupon.code, '', '− ' + ctx.rs(t.discount)]);
       if (ctx.delivery && ctx.delivery.feeRows) lines.push(...ctx.delivery.feeRows());
       window.dfPaintSummary(sum, lines, '₹' + ((t.total + dFee) / 100).toFixed(2));
     }
     const dOk = !ctx.delivery || ctx.delivery.ready();
-    $('payBtn').disabled = !t.files || busy() || !dOk;
+    $('payBtn').disabled = !t.files || busy() || !dOk || ready().some(i => itemError(i));
     if (t.files && !dOk) $('payBtn').textContent = ctx.delivery.problem(); else if (!$('payBtn').textContent.includes('…')) $('payBtn').textContent = ctx.payLabel();
     if (window.dfSyncCounter) window.dfSyncCounter(t.total);
   };
 
   // ---- pay ----
-  b.pay = async function (mode) {
+  // items: the order's files as sent to the server; defaults to this list. The single-file page uses it for
+  // colour on some pages, which the server turns into a B&W part and a colour part (two jobs, one payment).
+  b.pay = async function (mode, items) {
     const payBtn = $('payBtn');
     const counterBtn = $('counterBtn');
     payBtn.disabled = true; if (counterBtn) counterBtn.disabled = true;
@@ -215,7 +236,7 @@ export function initBatch(ctx) {
     let data;
     try {
       const res = await window.dfHumanFetch('/api/jobs/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        items: b.payload(), shopSlug: ctx.shopSlug, consent: ctx.consentChk.checked,
+        items: items || b.payload(), shopSlug: ctx.shopSlug, consent: ctx.consentChk.checked,
         couponCode: ctx.state.coupon ? ctx.state.coupon.code : undefined,
         accountCode: ctx.state.account ? ctx.state.account.code : undefined,
         appRef: ctx.appRef,

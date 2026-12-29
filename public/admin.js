@@ -128,7 +128,7 @@ async function loadSettings() {
     const d = await res.json();
     showDemoBanner(d.demo);
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
-    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy)); setV('sSpiral', toR(d.prices.spiral)); setV('sLaminate', toR(d.prices.laminate)); setV('sSpiralMax', d.prices.spiralMaxSheets || ''); setV('sFinishMin', d.prices.finishMinutes ?? ''); setV('sScan', toR(d.prices.scan));
+    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy)); setV('sSpiral', toR(d.prices.spiral)); setV('sLaminate', toR(d.prices.laminate)); setV('sSpiralMax', d.prices.spiralMaxSheets || ''); setV('sFinishMin', d.prices.finishMinutes ?? ''); setV('sScan', toR(d.prices.scan)); setV('sStaple', toR(d.prices.staple)); setV('sFileCover', toR(d.prices.fileCover)); setV('sHardBind', toR(d.prices.hardBind)); setV('sHardHours', d.prices.hardMinutes != null ? String(Math.round(d.prices.hardMinutes / 60)) : '');
     $s('sRetention').value = d.retentionMinutes ?? ''; if ((d.retentionMinutes || 30) !== keepMinutes) { keepMinutes = d.retentionMinutes || 30; boardSig = ''; refresh(); }   // Reprint buttons follow the kept time
     if (d.counter) { $s('sCounterOn').checked = !!d.counter.on; $s('sCounterMax').value = toR(d.counter.max); $s('sCounterAuto').value = d.counter.auto ? toR(d.counter.auto) : '0'; }
     $s('sKey').dataset.k = d.agentKey || '';
@@ -152,18 +152,21 @@ if ($s('saveCaps')) $s('saveCaps').onclick = async () => {
   if (d) showAbilities(d.abilities);
 };
 $s('savePrices').onclick = () => {
-  const prices = { bw: toP('sBw'), color: toP('sColor'), duplexBw: toP('sDuplexBw'), duplexColor: toP('sDuplexColor'), glossy: toP('sGlossy'), spiral: toP('sSpiral'), laminate: toP('sLaminate'), scan: toP('sScan') };
+  const prices = { bw: toP('sBw'), color: toP('sColor'), duplexBw: toP('sDuplexBw'), duplexColor: toP('sDuplexColor'), glossy: toP('sGlossy'), spiral: toP('sSpiral'), laminate: toP('sLaminate'), scan: toP('sScan'), staple: toP('sStaple'), fileCover: toP('sFileCover'), hardBind: toP('sHardBind') };
   const bad = Object.entries(prices).find(([, v]) => Number.isNaN(v));
   const maxS = $s('sSpiralMax').value.trim(); const finM = $s('sFinishMin').value.trim();
   if ((maxS && !(+maxS >= 10 && +maxS <= 500)) || (finM && !(+finM >= 0 && +finM <= 600))) { saveNote($s('savePrices'), 'Sheets per book: 10 to 500. Extra time: 0 to 600 minutes.', false); return; }
   prices.spiralMaxSheets = maxS ? Math.round(+maxS) : 100; prices.finishMinutes = finM ? Math.round(+finM) : 15;
+  const hardH = $s('sHardHours').value.trim();
+  if (hardH && !(+hardH >= 0 && +hardH <= 168)) { saveNote($s('savePrices'), 'Time for hard binding: 0 to 168 hours.', false); return; }
+  prices.hardMinutes = hardH ? Math.round(+hardH * 60) : 1440;
   if (prices.bw === null || prices.color === null) { saveNote($s('savePrices'), 'Black & white and colour prices are required.', false); return; }
   if (bad) { saveNote($s('savePrices'), 'Type prices as numbers, for example 2 or 2.50.', false); return; }
   setCall({ prices }, $s('savePrices'), 'Prices saved. Customers see the new prices now.').then(d => {
     if (!d || !d.prices) return;
     // Show exactly what was stored (rounded to paise).
     $s('sBw').value = toR(d.prices.bw); $s('sColor').value = toR(d.prices.color);
-    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy)); setV('sSpiral', toR(d.prices.spiral)); setV('sLaminate', toR(d.prices.laminate)); setV('sSpiralMax', d.prices.spiralMaxSheets || ''); setV('sFinishMin', d.prices.finishMinutes ?? ''); setV('sScan', toR(d.prices.scan));
+    $s('sDuplexBw').value = toR(d.prices.duplexBw); $s('sDuplexColor').value = toR(d.prices.duplexColor); setV('sGlossy', toR(d.prices.glossy)); setV('sSpiral', toR(d.prices.spiral)); setV('sLaminate', toR(d.prices.laminate)); setV('sSpiralMax', d.prices.spiralMaxSheets || ''); setV('sFinishMin', d.prices.finishMinutes ?? ''); setV('sScan', toR(d.prices.scan)); setV('sStaple', toR(d.prices.staple)); setV('sFileCover', toR(d.prices.fileCover)); setV('sHardBind', toR(d.prices.hardBind)); setV('sHardHours', d.prices.hardMinutes != null ? String(Math.round(d.prices.hardMinutes / 60)) : '');
   });
 };
 $s('showKey').onclick = () => { const k = $s('sKey'); const hidden = !k.value; k.value = hidden ? (k.dataset.k || '') : ''; $s('showKey').textContent = hidden ? 'Hide' : 'Show'; };
@@ -717,6 +720,11 @@ function jobCard(job, kind) {
   }
   if (job.spiralBooks) tag('spiral', `SPIRAL × ${job.spiralBooks} BOOK${job.spiralBooks > 1 ? 'S' : ''}`, 'Spiral bind after printing (one book per copy)');
   if (job.laminateSheets) tag('lam', `LAMINATE ${job.laminateSheets} SHEET${job.laminateSheets > 1 ? 'S' : ''}`, 'Laminate every printed sheet');
+  if (job.staples) tag('spiral', `STAPLE × ${job.staples} SET${job.staples > 1 ? 'S' : ''}`, 'One staple in the top left corner of each copy');
+  if (job.covers) tag('spiral', `FILE COVER × ${job.covers}`, 'Put each copy in a file cover');
+  if (job.hardBooks) tag('spiral', `HARD BIND × ${job.hardBooks}${job.hardColour ? ' · ' + job.hardColour.toUpperCase() : ''}`, job.hardWords ? `Cover words: ${job.hardWords}` : 'Hard binding, one book per copy');
+  if (job.booklets) tag('spiral', `BOOKLET × ${job.booklets} · fold and staple`, 'Fold the printed sheets in half and staple in the middle');
+  if (job.layoutWords) tag('svc', job.layoutWords.toUpperCase(), 'Already arranged in the file. Print it as it is.');
   if (job.holdUntil && kind === 'queue') tag('cash', 'PRINTS AT ' + (window.dfTiming ? window.dfTiming.when(job.holdUntil).toUpperCase() : 'OPENING') + ' · came in while you were away', 'Prints by itself when the shop opens. Press Print now if you are here.');
   if (job.paper === 'glossy') tag('glossy', job.waitingForPaper ? 'GLOSSY PHOTO PAPER · load it, then press Print' : 'GLOSSY PHOTO PAPER');
   if (job.delivery) tag('cash', job.delivery === 'delivered' ? 'DELIVERED HOME' : job.delivery === 'picked_up' ? 'COLLECTED BY DOCUFAST EXECUTIVE' : 'HOME DELIVERY · keep aside for executive');
@@ -766,6 +774,10 @@ function jobCard(job, kind) {
     const items = [];
     for (let i = 1; i <= (job.spiralBooks || 0); i++) items.push(`Spiral bind book ${i} of ${job.spiralBooks}`);
     if (job.laminateSheets) items.push(`Laminate all ${job.laminateSheets} sheet${job.laminateSheets > 1 ? 's' : ''}`);
+    if (job.staples) items.push(`Staple ${job.staples} set${job.staples > 1 ? 's' : ''} (top left corner)`);
+    if (job.covers) items.push(`Put ${job.covers} cop${job.covers > 1 ? 'ies' : 'y'} in a file cover`);
+    for (let i = 1; i <= (job.hardBooks || 0); i++) items.push(`Hard bind book ${i} of ${job.hardBooks}${job.hardColour ? `, ${job.hardColour} cover` : ''}${job.hardWords ? `, words: ${job.hardWords}` : ''}`);
+    if (job.booklets) items.push(`Fold and staple ${job.booklets} booklet${job.booklets > 1 ? 's' : ''} in the middle`);
     const ul = document.createElement('ul'); ul.className = 'fin-list';
     const b = document.createElement('button'); b.className = 'retry-btn fin-btn';
     const upd = () => { const left = ul.querySelectorAll('input:not(:checked)').length; b.disabled = left > 0; b.textContent = left ? `Tick ${left} more to mark ready` : (job.delivery ? 'Done — ready for the executive' : 'Done — ready to collect'); };

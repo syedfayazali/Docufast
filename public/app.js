@@ -8,6 +8,7 @@ import { initTools } from '/tools.js';
 import { initBatch } from '/batch.js';
 import { initProtected, needsUnlock } from '/protected.js';
 import { initDelivery } from '/delivery.js';
+import { initMoreOptions } from '/moreopts.js';
 let delivery = null; // set up below, once the page is ready
 
 // New uploads go to the PRIVATE store once the server says it is enabled
@@ -26,12 +27,21 @@ function privateUploadsEnabled() { return loadConfig().then(c => !!c.privateUplo
 // Display prices (paise per page) come from the shop's price list; the server
 // recomputes the amount from the same list when the order is created.
 let prices = { bw: 200, color: 800, duplexBw: null, duplexColor: null };
-// Finishing (spiral binding per book, lamination per sheet) — the same rule as the server's calcFinishing.
-function finishOf(pages, copies, duplex, paper, fin) {
-  const out = { books: 0, sheets: 0, amount: 0 };
+// Finishing — the same rule as the server's calcFinishing (lib/pricing.js). `pages` = printed sides.
+// Spiral per book, lamination per sheet, staple / file cover / hard binding per copy (one binding only).
+function finishOf(pages, copies, duplex, paper, fin, booklet) {
+  const out = { books: 0, sheets: 0, staples: 0, covers: 0, hard: 0, booklet: booklet ? copies : 0, amount: 0, error: '' };
   if (!fin) return out;
   const perCopy = duplex && paper !== 'glossy' ? Math.ceil(pages / 2) : pages;
+  if ([fin.spiral, fin.staple, fin.hard].filter(Boolean).length > 1) out.error = 'Please choose one binding: staple, spiral or hard binding.';
   if (fin.spiral && prices.spiral && perCopy >= 2) { out.books = copies * Math.ceil(perCopy / (prices.spiralMaxSheets || 100)); out.amount += out.books * prices.spiral; }
+  if (fin.staple && prices.staple) {
+    if (perCopy < 2) out.error = out.error || 'A staple needs at least 2 sheets.';
+    else if (perCopy > 50) out.error = out.error || 'One staple holds up to 50 sheets. Please choose spiral or hard binding.';
+    else { out.staples = copies; out.amount += copies * prices.staple; }
+  }
+  if (fin.hard && prices.hardBind && perCopy >= 2) { out.hard = copies; out.amount += copies * prices.hardBind; }
+  if (fin.cover && prices.fileCover) { out.covers = copies; out.amount += copies * prices.fileCover; }
   if (fin.laminate && prices.laminate) { out.sheets = perCopy * copies; out.amount += out.sheets * prices.laminate; }
   return out;
 }
@@ -116,7 +126,7 @@ function payLabel() {
   const amt = (amountLabel && amountLabel.textContent || '').replace(/\.00$/, '');
   return 'Pay ' + (amt && amt !== '₹0' ? amt + ' ' : '') + (delivery && delivery.on() ? '& get it delivered' : '& print');
 }
-const state = { exact: false, account: null, file: null, blobUrl: null, pages: 1, copies: 1, colorMode: 'bw', duplex: 'single', paper: 'plain', service: null, coupon: null, finishing: { spiral: false, laminate: false } };
+const state = { exact: false, account: null, file: null, blobUrl: null, pages: 1, copies: 1, colorMode: 'bw', duplex: 'single', paper: 'plain', service: null, coupon: null, finishing: { spiral: false, laminate: false, staple: false, cover: false, hard: false, hardColour: 'navy', hardWords: '' } };
 
 const dropzone = document.getElementById('dropzone');
 const fileInput = document.getElementById('fileInput');
@@ -386,6 +396,7 @@ async function handleFile(file, { skipCompress = false, signature = null } = {})
 
   document.getElementById('fileChip').textContent = `${file.name.replace(/\.[a-z0-9]+$/i, '')} · ${state.pages} pg`;
   showFileRow(file.name, `${state.pages} page${state.pages > 1 ? 's' : ''} · ready`, true);
+  if (typeof mo !== 'undefined') mo.reset();   // a new file starts with normal options
   dfFillDone(next1);
   next1.disabled = false;
   next1.textContent = `Continue · ${state.pages} page${state.pages > 1 ? 's' : ''}`;
@@ -398,11 +409,13 @@ document.querySelectorAll('.cards').forEach(row => {
       if (card.classList.contains('nocap')) return;   // the shop can't print this
       row.querySelectorAll('.ocard').forEach(o => o.classList.remove('active'));
       card.classList.add('active');
-      if (row.dataset.group === 'color') state.colorMode = card.dataset.value;
-      if (row.dataset.group === 'duplex') state.duplex = card.dataset.value;
+      if (row.dataset.group === 'color') { state.colorMode = card.dataset.value; state.preset = ''; }
+      if (row.dataset.group === 'duplex') { state.duplex = card.dataset.value; state.preset = ''; if (state.duplex === 'single' && state.layout) state.layout.booklet = false; }
       if (row.dataset.group === 'paper') setPaper(card.dataset.value);
+      if (row.dataset.group === 'nup' || row.dataset.group === 'fit') return;   // run by moreopts.js
       renderPriceLabels();
       updatePrice();
+      if (typeof mo !== 'undefined') mo.refresh();
     });
   });
 });
@@ -420,32 +433,42 @@ document.getElementById('copiesPlus').addEventListener('click', () => setCopies(
 function updatePrice() {
   if (batch && batch.active) { batch.paintPrice(); return; }
   if (typeof renderFinishing === 'function' && document.getElementById('finishGroup')) renderFinishing();
-  const per = perPage(state.colorMode, state.duplex === 'double');
+  // Printed sides and their price after More options (pages to print, pages on one side, booklet, colour on some pages).
+  const c = typeof mo !== 'undefined' ? mo.calc() : { sides: state.pages, duplex: state.duplex === 'double', amount: perPage(state.colorMode, state.duplex === 'double') * state.pages * state.copies, error: '' };
+  const per = perPage(state.colorMode === 'mixed' ? 'bw' : state.colorMode, c.duplex);
   const fee = state.service ? state.service.fee : 0;
   const discount = state.coupon ? state.coupon.discount : 0;
-  const fin = finishOf(state.pages, state.copies, state.duplex === 'double', state.paper, state.finishing);
-  const printTotal = per * state.pages * state.copies + fin.amount + fee - discount;
+  const fin = finishOf(c.sides, state.copies, c.duplex, state.paper, state.finishing, c.booklet);
+  const printTotal = c.amount + fin.amount + fee - discount;
+  state.optionError = c.error || fin.error || '';
   const dFee = delivery ? delivery.fee() : 0;
   const total = printTotal + dFee;
   amountLabel.textContent = '₹' + (total / 100).toFixed(2);
-  document.getElementById('priceSub').textContent =
-    `${state.pages} page${state.pages > 1 ? 's' : ''} × ${state.copies} cop${state.copies > 1 ? 'ies' : 'y'} × ${rs(per)}` + (fin.amount ? ` + ${rs(fin.amount)} finishing` : '') + (fee ? ` + ${rs(fee)} service` : '') + (discount ? ` − ${rs(discount)} coupon` : '') + (dFee ? ` + ${rs(dFee)} delivery` : '');
+  document.getElementById('priceSub').textContent = state.optionError ? state.optionError :
+    (c.mixed ? `${c.mixed.colour} colour + ${c.mixed.bw} B&W page${c.mixed.bw === 1 ? '' : 's'} × ${state.copies}` : `${c.sides} ${c.sides === state.pages ? 'page' : 'printed side'}${c.sides > 1 ? 's' : ''} × ${state.copies} cop${state.copies > 1 ? 'ies' : 'y'} × ${rs(per)}`) + (fin.amount ? ` + ${rs(fin.amount)} finishing` : '') + (fee ? ` + ${rs(fee)} service` : '') + (discount ? ` − ${rs(discount)} coupon` : '') + (dFee ? ` + ${rs(dFee)} delivery` : '');
   const sum = document.getElementById('summary');
   if (sum) {
     const name = (state.file?.name || '—').replace(/\.[a-z0-9]+$/i, '');
-    const how = [state.colorMode === 'color' ? 'Colour' : 'B/W', state.duplex === 'double' ? 'both sides' : 'one side', state.paper === 'glossy' ? 'glossy photo paper' : ''].filter(Boolean).join(', ');
+    const lay = state.layout || {};
+    const how = [state.colorMode === 'color' ? 'Colour' : state.colorMode === 'mixed' ? `Colour on pages ${state.colorPages.trim()}, rest B/W` : 'B/W', c.duplex ? 'both sides' : 'one side', state.paper === 'glossy' ? 'glossy photo paper' : '',
+      lay.booklet ? 'booklet' : lay.nup > 1 ? `${lay.nup} pages on a side` : '', lay.range && lay.range.trim() ? `pages ${lay.range.trim()}` : ''].filter(Boolean).join(', ');
     const lines = [
-      [`${name} · ${state.pages} pg × ${state.copies}`, how + ' · ' + rs(per) + '/page', rs(per * state.pages * state.copies)],
+      [`${name} · ${c.sides} ${lay.nup > 1 || lay.booklet ? 'sides' : 'pg'} × ${state.copies}`, how + (c.mixed ? '' : ' · ' + rs(per) + '/page'), rs(c.amount)],
       ...(state.service ? [[state.service.name, 'Service fee', fee ? rs(fee) : 'Free']] : []),
       ...(fin.books ? [[`Spiral binding × ${fin.books} book${fin.books > 1 ? 's' : ''}`, name, rs(fin.books * prices.spiral)]] : []),
       ...(fin.sheets ? [[`Lamination × ${fin.sheets} sheet${fin.sheets > 1 ? 's' : ''}`, name, rs(fin.sheets * prices.laminate)]] : []),
+      ...(fin.staples ? [[`Staple × ${fin.staples}`, name, rs(fin.staples * prices.staple)]] : []),
+      ...(fin.covers ? [[`File cover × ${fin.covers}`, name, rs(fin.covers * prices.fileCover)]] : []),
+      ...(fin.hard ? [[`Hard binding × ${fin.hard}`, `${state.finishing.hardColour} cover${state.finishing.hardWords.trim() ? ', “' + state.finishing.hardWords.trim() + '”' : ''}`, rs(fin.hard * prices.hardBind)]] : []),
+      ...(fin.booklet ? [['Booklet: folded and stapled', name, 'Free']] : []),
       ...(discount ? [['Coupon ' + state.coupon.code, '', '− ' + rs(discount)]] : []),
       ...(delivery && delivery.feeRows ? delivery.feeRows() : []),
     ];
     paintSummary(sum, lines, '₹' + (total / 100).toFixed(2));
   }
   const dOk = !delivery || delivery.ready();
-  payBtn.disabled = !state.blobUrl || !dOk;
+  payBtn.disabled = !state.blobUrl || !dOk || !!state.optionError;
+  const n2 = document.getElementById('next2'); if (n2) n2.disabled = !!state.optionError;
   if (state.blobUrl && !dOk) payBtn.textContent = delivery.problem(); else if (!payBtn.textContent.includes('…')) payBtn.textContent = payLabel();
   syncCounter(printTotal);
 }
@@ -499,6 +522,12 @@ payBtn.addEventListener('click', () => startOrder('online'));
 async function startOrder(mode) {
   if (batch.active) return batch.pay(mode);
   if (!state.blobUrl) return;
+  if (state.optionError) { alert(state.optionError); return; }
+  // Colour on some pages becomes two print jobs (a B&W part and a colour part): placed as a multi-file order.
+  if (state.colorMode === 'mixed') {
+    return batch.pay(mode, [{ filename: state.file.name, blobUrl: state.blobUrl, pages: state.pages, copies: state.copies, colorMode: 'mixed', colorPages: state.colorPages, duplex: false,
+      layout: mo.payload(), finishing: finishingPayload() }]);
+  }
   payBtn.disabled = true; counterBtn.disabled = true;
   if (mode === 'counter') counterBtn.textContent = 'Placing order…'; else payBtn.textContent = 'Creating order…';
 
@@ -521,7 +550,8 @@ async function startOrder(mode) {
         accountCode: state.account ? state.account.code : undefined,
         exactSize: state.exact ? true : undefined,
         paper: state.paper === 'glossy' ? 'glossy' : undefined,
-        finishing: state.finishing.spiral || state.finishing.laminate ? state.finishing : undefined,
+        finishing: finishingPayload(),
+        layout: mo.payload() || undefined,
         appRef,
         delivery: delivery ? delivery.payload() : undefined,
         testMode: testMode || undefined,
@@ -734,6 +764,25 @@ const batch = initBatch({
   compress: compressImageIfNeeded, compressible: COMPRESSIBLE_TYPES, maxBytes: MAX_UPLOAD_BYTES,
   privateUploads: privateUploadsEnabled, rememberDeleteToken, rememberOrder, appRef, delivery,
 });
+// Quick picks, the tip and More options (public/moreopts.js).
+function setSides(v) {
+  state.duplex = v === 'double' && can.duplex && state.paper !== 'glossy' ? 'double' : 'single';
+  document.querySelectorAll('.cards[data-group="duplex"] .ocard').forEach(o => o.classList.toggle('active', o.dataset.value === state.duplex));
+}
+const mo = initMoreOptions({
+  state, rs, perPage, prices: () => prices, can: () => can,
+  setColour: (m) => { state.colorMode = m === 'color' && !can.color ? 'bw' : m; document.querySelectorAll('.cards[data-group="color"] .ocard').forEach(o => o.classList.toggle('active', o.dataset.value === state.colorMode)); },
+  setSides,
+  changed: () => { renderPriceLabels(); updatePrice(); },
+});
+loadConfig().then(() => mo.refresh());
+// The finishing the customer chose, for the server (null when none).
+function finishingPayload() {
+  const f = state.finishing;
+  if (!['spiral', 'laminate', 'staple', 'cover', 'hard'].some(k => f[k])) return undefined;
+  return { spiral: !!f.spiral, laminate: !!f.laminate, staple: !!f.staple, cover: !!f.cover, hard: !!f.hard, hardColour: f.hard ? f.hardColour : undefined, hardWords: f.hard && f.hardWords.trim() ? f.hardWords.trim() : undefined };
+}
+
 function pickFiles(files) {
   files = Array.from(files || []);
   if (!files.length) return;
@@ -793,7 +842,7 @@ async function applyCoupon() {
     const res = await fetch('/api/coupons/check', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, shopSlug, items: batch.active ? batch.payload() : undefined, serviceId: state.service ? state.service.id : undefined,
-        colorMode: state.colorMode, duplex: state.duplex === 'double', pages: state.pages, copies: state.copies, paper: state.paper === 'glossy' ? 'glossy' : undefined, finishing: state.finishing }),
+        colorMode: state.colorMode === 'mixed' ? 'bw' : state.colorMode, duplex: mo.calc().duplex, pages: mo.calc().sides, copies: state.copies, paper: state.paper === 'glossy' ? 'glossy' : undefined, finishing: finishingPayload() }),
     });
     const d = await res.json();
     if (d.valid) { state.coupon = { code: d.code, discount: d.discount }; setCouponMsg(`✓ ${d.code} applied — you save ${rs(d.discount)}`, 'ok'); }
@@ -830,38 +879,60 @@ couponInput.addEventListener('keydown', e => { if (e.key === 'Enter') applyCoupo
 })();
 
 
-// ---- Finishing: spiral binding and lamination (only what this shop offers) ----
+// ---- Finishing: spiral, lamination, staple, file cover, hard binding (only what this shop offers) ----
+const FIN_PRICE = { spiral: 'spiral', laminate: 'laminate', staple: 'staple', cover: 'fileCover', hard: 'hardBind' };
+const FIN_SUB = {
+  spiral: () => `${rs(prices.spiral || 0)} per book · clear front, hard back`,
+  laminate: () => `${rs(prices.laminate || 0)} per sheet · certificates, ID copies`,
+  staple: () => `${rs(prices.staple || 0)} per copy · top left corner`,
+  cover: () => `${rs(prices.fileCover || 0)} per copy · clear file cover`,
+  hard: () => `${rs(prices.hardBind || 0)} per book · ready in about ${Math.max(1, Math.round((prices.hardMinutes ?? 1440) / 60))} hours`,
+};
 function renderFinishing() {
   const g = document.getElementById('finishGroup'); if (!g) return;
-  const offer = { spiral: !!prices.spiral, laminate: !!prices.laminate };
-  g.style.display = offer.spiral || offer.laminate ? '' : 'none';
-  ['spiral', 'laminate'].forEach((k) => {
+  const offer = {}; Object.keys(FIN_PRICE).forEach((k) => { offer[k] = !!prices[FIN_PRICE[k]]; });
+  g.style.display = Object.values(offer).some(Boolean) ? '' : 'none';
+  const booklet = !!(state.layout && state.layout.booklet);
+  Object.keys(FIN_PRICE).forEach((k) => {
     const card = g.querySelector(`[data-fin="${k}"]`); if (!card) return;
     card.style.display = offer[k] ? '' : 'none';
     if (!offer[k]) state.finishing[k] = false;
+    const bind = k === 'spiral' || k === 'staple' || k === 'hard';
+    card.classList.toggle('nocap', booklet && bind);   // a booklet is stapled in the middle by the shop
     card.classList.toggle('active', !!state.finishing[k]);
     card.setAttribute('aria-pressed', state.finishing[k] ? 'true' : 'false');
     const pr = card.querySelector('[data-fin-price]');
-    if (pr) pr.textContent = k === 'spiral' ? `${rs(prices.spiral || 0)} per book · clear front, hard back` : `${rs(prices.laminate || 0)} per sheet · certificates, ID copies`;
+    if (pr) pr.textContent = booklet && bind ? 'Not with a booklet' : FIN_SUB[k]();
   });
+  const he = document.getElementById('hardExtra'); if (he) he.style.display = state.finishing.hard ? '' : 'none';
+  document.querySelectorAll('#hardColours button').forEach((b) => b.classList.toggle('on', b.dataset.c === state.finishing.hardColour));
+  const c = typeof mo !== 'undefined' ? mo.calc() : { sides: state.pages, duplex: state.duplex === 'double' };
+  const f0 = finishOf(c.sides, state.copies, c.duplex, state.paper, state.finishing, c.booklet);
   const ex = document.getElementById('spiralExtra');
-  if (ex) {
-    const f0 = finishOf(state.pages, state.copies, state.duplex === 'double', state.paper, state.finishing);
-    ex.textContent = state.finishing.spiral && f0.books ? `${f0.books} book${f0.books > 1 ? 's' : ''} (one per copy) · up to ${prices.spiralMaxSheets || 100} sheets each` : '';
-  }
+  if (ex) ex.textContent = state.finishing.spiral && f0.books ? `${f0.books} book${f0.books > 1 ? 's' : ''} (one per copy) · up to ${prices.spiralMaxSheets || 100} sheets each` : '';
   const n = document.getElementById('finishNote');
   if (n) {
-    const f = finishOf(state.pages, state.copies, state.duplex === 'double', state.paper, state.finishing);
-    const perCopy = state.duplex === 'double' && state.paper !== 'glossy' ? Math.ceil(state.pages / 2) : state.pages;
-    n.textContent = state.finishing.spiral && perCopy < 2 ? 'Spiral binding needs at least 2 sheets.'
-      : f.books || f.sheets ? (prices.finishMinutes ? `Adds about ${prices.finishMinutes} min. ` : '') + 'Done at the counter, so delivery orders may take a little longer.'
-      : 'Binding and lamination are done at the counter, so delivery orders may take a little longer.';
+    const perCopy = c.duplex && state.paper !== 'glossy' ? Math.ceil(c.sides / 2) : c.sides;
+    n.className = 'note' + (f0.error ? ' bad' : '');
+    n.textContent = f0.error ? f0.error
+      : (state.finishing.spiral || state.finishing.hard) && perCopy < 2 ? 'Binding needs at least 2 sheets.'
+      : f0.amount ? (prices.finishMinutes ? `Adds about ${prices.finishMinutes} min. ` : '') + 'Done at the counter, so delivery orders may take a little longer.'
+      : 'Finishing is done at the counter, so delivery orders may take a little longer.';
   }
 }
 document.querySelectorAll('#finishGroup [data-fin]').forEach((card) => card.addEventListener('click', () => {
+  if (card.classList.contains('nocap')) return;
   const k = card.dataset.fin; state.finishing[k] = !state.finishing[k];
-  renderFinishing(); updatePrice();
+  // One binding only: choosing staple, spiral or hard binding turns the other two off.
+  if (state.finishing[k] && ['spiral', 'staple', 'hard'].includes(k)) ['spiral', 'staple', 'hard'].filter(x => x !== k).forEach(x => { state.finishing[x] = false; });
+  state.preset = '';
+  renderFinishing(); updatePrice(); if (typeof mo !== 'undefined') mo.refresh();
 }));
+document.getElementById('hardColours').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-c]'); if (!b) return;
+  state.finishing.hardColour = b.dataset.c; renderFinishing(); updatePrice();
+});
+document.getElementById('hardWords').addEventListener('input', (e) => { state.finishing.hardWords = e.target.value.slice(0, 60); updatePrice(); });
 
 // "Your order": one line per item (title, small detail, amount), then the total.
 function paintSummary(box, lines, totalText) {

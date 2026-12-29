@@ -3,7 +3,7 @@
 // "ready" once every file of their order is printed and finished.
 import { authStaff } from '@/lib/staff';
 import { query } from '@/lib/core/db';
-import { logStatus } from '@/lib/orders/jobs';
+import { logStatus, NEEDS_FINISH_SQL } from '@/lib/orders/jobs';
 import { customerPrinted } from '@/lib/notify/customer';
 import { api } from '@/lib/api';
 
@@ -14,10 +14,10 @@ async function handler(req, res) {
   const { rows } = await query(
     `UPDATE jobs SET finished_at=now()
      WHERE code=$1 AND shop_id=$2 AND status='printed' AND finished_at IS NULL
-       AND COALESCE(finish_spiral_books,0) + COALESCE(finish_laminate_sheets,0) > 0
+       AND ${NEEDS_FINISH_SQL()}
      RETURNING code`, [code, auth.shop.id]);
-  if (!rows.length) return res.status(409).json({ error: 'This order is not waiting for binding or lamination.' });
-  await logStatus(code, 'finished', 'shop', 'binding / lamination done');
+  if (!rows.length) return res.status(409).json({ error: 'This order is not waiting for finishing.' });
+  await logStatus(code, 'finished', 'shop', 'finishing done');
   await customerPrinted(code);
   return res.status(200).json({ ok: true });
 }
