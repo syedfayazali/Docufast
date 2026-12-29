@@ -149,6 +149,15 @@ test('an e-mail that does not go says why, to the shop and the customer, and the
   assert.equal(again.status, 502); assert.match(again.body.error, /e-mail didn't go/);
 });
 
+test('an e-mail cut off before it went (no answer recorded) shows as not sent after 2 minutes, so the shop can send again', async () => {
+  const [keep] = await sql(`SELECT email_error, paid_at FROM scans WHERE code=$1`, [S.code]);
+  await sql(`UPDATE scans SET email_error=NULL, paid_at=now() WHERE code=$1`, [S.code]);
+  assert.equal((await staff().get(`/api/admin/scans/${S.code}`)).body.email.error, null, 'just paid: still sending');
+  await sql(`UPDATE scans SET paid_at=now() - interval '3 minutes' WHERE code=$1`, [S.code]);
+  assert.equal((await staff().get(`/api/admin/scans/${S.code}`)).body.email.error, 'it did not go out. Tap Send e-mail again.');
+  await sql(`UPDATE scans SET email_error=$2, paid_at=$3 WHERE code=$1`, [S.code, keep.email_error, keep.paid_at]);
+});
+
 test('customer downloads the PDF and each page as JPG; WhatsApp key works, a wrong one does not', async () => {
   const v = await cust.get(`/api/scans/${S.code}`, tok());
   assert.ok(v.body.paid);
