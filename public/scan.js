@@ -102,6 +102,8 @@ async function refresh() {
   // Keep each page's first image link (valid an hour) so the phone doesn't download it again every poll.
   for (const p of scan.pages) { if (srcs[p.id]) p.src = srcs[p.id]; else srcs[p.id] = p.src; }
   const before = view;
+  if (scan.paid && seenUnpaid === st.code) paidHere = st.code; // paid while this page was open (e.g. at the counter)
+  if (!scan.paid) seenUnpaid = st.code;
   if (scan.paid) { view = 'done'; if (!mailPending()) stopPoll(); }
   else if (scan.status === 'counter') view = 'counter';
   // Finished (the shop tapped Finish, or this phone tapped All pages done): on to "how do you want it",
@@ -201,7 +203,12 @@ function doneHtml() {
   else if (to && (scan.emailError || mailWaitOver())) rows.push(`<div class="sc-opt"><span class="sc-ico bad">${ICON.mail}</span><div class="sc-ot"><b>The e-mail to ${esc(to)} did not go</b><span>${esc(scan.emailError ? 'Sorry, ' + scan.emailError : 'It is taking too long.')} Download your file below, or ask the shop to send the e-mail again.</span></div></div>`);
   else if (to) rows.push(`<div class="sc-opt"><span class="sc-ico">${ICON.mail}</span><div class="sc-ot"><b>E-mail to ${esc(to)}</b><span>Sending… it can take a minute</span></div></div>`);
   if (scan.whatsapp) rows.push(`<div class="sc-opt"><span class="sc-ico">${ICON.wa}</span><div class="sc-ot"><b>WhatsApp</b><span>Tap Send in WhatsApp; the file comes back to you</span></div><a class="ghost sc-mini" href="${esc(scan.whatsapp)}" target="_blank" rel="noopener">Open</a></div>`);
-  if (inApp()) rows.push(`<div class="sc-opt" id="scDocRow"><span class="sc-ico">${ICON.folder}</span><div class="sc-ot"><b>My Documents</b><span id="scDocMsg">${send.myDocs ? 'Saving…' : 'Not saved'}</span></div>${send.myDocs ? '' : '<button type="button" class="ghost sc-mini" data-act="savedoc">Save</button>'}</div>`);
+  if (inApp()) {
+    const code = st?.code;
+    const saving = !savedToDocs(code) && send.myDocs && paidHere === code && !delivered(code);
+    const msg = savedToDocs(code) ? 'Saved' : saving ? 'Saving…' : 'Not saved';
+    rows.push(`<div class="sc-opt" id="scDocRow"><span class="sc-ico">${ICON.folder}</span><div class="sc-ot"><b>My Documents</b><span id="scDocMsg">${msg}</span></div>${saving || savedToDocs(code) ? '' : '<button type="button" class="ghost sc-mini" data-act="savedoc">Save</button>'}</div>`);
+  }
   const dl = scan.format === 'jpg'
     ? (f.jpg || []).map((u, i) => `<a class="ghost sc-dl" href="${esc(u)}" download>${ICON.down} Page ${i + 1} (JPG)</a>`).join('')
     : `<a class="ghost sc-dl" href="${esc(f.pdf)}" download>${ICON.down} Download ${name}.pdf</a>`;
@@ -271,7 +278,7 @@ async function pay(d) {
       prefill: { email: send.useEmail ? send.email : '' },
       handler: async (resp) => {
         try { window.DFNative && window.DFNative.closePayWindow && window.DFNative.closePayWindow(); } catch { /* not in the app */ }
-        try { scan = await call('POST', `/api/scans/${st.code}/paid`, resp); view = 'done'; render(); }
+        try { paidHere = st.code; scan = await call('POST', `/api/scans/${st.code}/paid`, resp); view = 'done'; render(); }
         catch (e) { err('Payment received but not confirmed yet: ' + e.message + '. It will show here in a minute.'); startPoll(); }
         resolve();
       },
@@ -283,9 +290,18 @@ async function pay(d) {
 }
 
 // After paying: download if asked, save to My Documents in the app.
-let doneOnce = '';
+// Only once per scan, and only right after it was paid on this page. Opening a paid scan later
+// (from Orders or a notification) just shows it, with its own Download buttons.
+let paidHere = '', seenUnpaid = '';
+const inList = (key, code) => { try { return JSON.parse(localStorage.getItem(key) || '[]').includes(code); } catch { return false; } };
+const addToList = (key, code) => { try { const l = JSON.parse(localStorage.getItem(key) || '[]').filter((c) => c !== code); l.push(code); localStorage.setItem(key, JSON.stringify(l.slice(-50))); } catch { /* private mode */ } };
+const delivered = (code) => inList('df_scan_delivered', code);   // the automatic download/save already ran
+const savedToDocs = (code) => inList('df_scan_saved', code);      // it is in My Documents
+function markDelivered(code) { addToList('df_scan_delivered', code); }
 function afterDone() {
-  if (doneOnce === st?.code) return; doneOnce = st?.code;
+  const code = st?.code;
+  if (!code || paidHere !== code || delivered(code)) return;
+  markDelivered(code);
   if (send.download && scan.files) {
     const urls = scan.format === 'jpg' ? scan.files.jpg : [scan.files.pdf];
     urls.slice(0, 10).forEach((u, i) => setTimeout(() => { const a = document.createElement('a'); a.href = u; a.download = ''; document.body.append(a); a.click(); a.remove(); }, i * 400));
@@ -293,13 +309,14 @@ function afterDone() {
   if (inApp() && send.myDocs) saveToDocs();
 }
 function saveToDocs() {
-  if (!scan?.files?.pdf || !window.dfTellApp) return;
+  if (!scan?.files?.pdf || !window.dfTellApp || savedToDocs(st?.code)) return;
   window.dfTellApp({ type: 'saveScan', url: new URL(scan.files.pdf, location.origin).href, name: scan.fileName || 'Scan' });
   const m = $('scDocMsg'); if (m) m.textContent = 'Saving…';
 }
 window.addEventListener('message', (e) => {
   const d = e.data || {};
   if (d.source !== 'docufast-app' || d.type !== 'scanSaved' || e.source !== window.parent) return;
+  if (d.ok && st?.code) addToList('df_scan_saved', st.code);
   const m = $('scDocMsg'); if (m) m.textContent = d.ok ? 'Saved' : 'Could not save. Try again from Downloads.';
 });
 // "Print it too": the PDF goes into the normal print flow as a file.
