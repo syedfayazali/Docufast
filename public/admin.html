@@ -423,6 +423,16 @@ body.tour-on{overflow:hidden}
           </div>
           <label class="fld" style="max-width:340px;">Glossy photo paper (per page)<input id="sGlossy" inputmode="decimal" class="sin" placeholder="not offered"></label>
           <p class="hint" style="margin-top:-4px;">Leave empty if you don't keep glossy paper. When set, customers can choose it. If you have no photo printer set up in the PC app, glossy orders wait until you load glossy paper and press Print.</p>
+          <h4 style="margin:16px 0 6px;font-size:15px;">Other paper (per side) <span class="badge" style="background:#FFF4DC;color:#9A5B00;">New</span></h4>
+          <div class="grid2">
+            <label class="fld">Bond paper, B&amp;W<input id="sBond" inputmode="decimal" class="sin" placeholder="not offered"></label>
+            <label class="fld">Bond paper, colour<input id="sBondColor" inputmode="decimal" class="sin" placeholder="not offered"></label>
+            <label class="fld">Legal size, B&amp;W<input id="sLegalBw" inputmode="decimal" class="sin" placeholder="not offered"></label>
+            <label class="fld">Legal size, colour<input id="sLegalColor" inputmode="decimal" class="sin" placeholder="not offered"></label>
+            <label class="fld">A3 size, B&amp;W<input id="sA3Bw" inputmode="decimal" class="sin" placeholder="not offered"></label>
+            <label class="fld">A3 size, colour<input id="sA3Color" inputmode="decimal" class="sin" placeholder="not offered"></label>
+          </div>
+          <p class="hint" style="margin-top:-4px;">Leave a price empty if you don't offer it. These orders wait until you load the paper and tap <b>Paper loaded</b> on the order. Legal and A3 show to customers only once your printer reports that it takes that size (PC app 2.4 or DF Shop 1.7 and later).</p>
           <h4 style="margin:16px 0 6px;font-size:15px;">Finishing <span class="badge" style="background:#FFF4DC;color:#9A5B00;">New</span></h4>
           <div class="grid2">
             <label class="fld">Spiral binding (per book)<input id="sSpiral" inputmode="decimal" class="sin" placeholder="not offered"></label>
@@ -503,7 +513,14 @@ body.tour-on{overflow:hidden}
           <div class="set-h"><i class="ic" data-ic="check"></i><div><b>What your printer can do</b><small>Customers are only offered what you can print. The DocuFast PC app checks your printer by itself; change it here if it is wrong.</small></div></div>
           <div class="grid2">
             <label class="fld">Colour printing<select id="sCapColor" class="sin"><option value="auto">Auto</option><option value="yes">Yes, I can print colour</option><option value="no">No, black &amp; white only</option></select><small class="cap-note" id="sCapColorNote"></small></label>
-            <label class="fld">Double-sided printing<select id="sCapDuplex" class="sin"><option value="auto">Auto</option><option value="yes">Yes, both sides</option><option value="no">No, one side only</option></select><small class="cap-note" id="sCapDuplexNote"></small></label>
+            <label class="fld">Double-sided printing<select id="sCapDuplex" class="sin"><option value="auto">Auto</option><option value="yes">Yes, both sides</option><option value="no">No, one side only</option><option value="hand">By hand: we turn the sheets</option></select><small class="cap-note" id="sCapDuplexNote"></small></label>
+          </div>
+          <div id="sHandBox" style="display:none;">
+            <div class="grid2">
+              <label class="fld">Back sides print<select id="sHandOrder" class="sin"><option value="reverse">Last sheet first (most printers)</option><option value="normal">First sheet first</option></select></label>
+              <label class="fld" style="display:flex;gap:8px;align-items:center;margin-top:22px;"><input type="checkbox" id="sHandTurn"> Turn the back sides upside down</label>
+            </div>
+            <p class="hint" style="margin-top:-4px;">Your printer prints the front sides first. Take the sheets out as they are, put them back in the tray to print on the blank side, and tap <b>Print back sides</b> on the order. If the backs came out in the wrong order or upside down, change these two and reprint.</p>
           </div>
           <button class="btn" id="saveCaps" type="button">Save</button>
         </div>

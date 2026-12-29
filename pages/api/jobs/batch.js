@@ -16,7 +16,9 @@ import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
 import { prepareOrderPdf } from '@/lib/pdfUnlock';
 import { prepareFile } from '@/lib/orders/printPrep';
-import { cleanFinishing } from '@/lib/pricing';
+import { cleanFinishing, cleanPaper, normalizePrices } from '@/lib/pricing';
+import { resolveShop } from '@/lib/shops/shops';
+import { shopAbilities } from '@/lib/shops/abilities';
 import { finishExtraOf } from '@/pages/api/jobs/index';
 import { maskAadhaar } from '@/lib/mask';
 import { settings } from '@/lib/settings';
@@ -54,6 +56,11 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
     if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'Add at least one file.' });
     if (items.length > MAX_BATCH_FILES) return res.status(400).json({ error: `You can send up to ${MAX_BATCH_FILES} files in one order.` });
 
+    // Both sides by hand: a shop whose printer prints one side, where staff turn the sheets for the backs.
+    const shop0 = await resolveShop(shopSlug).catch(() => null);
+    const ab0 = shop0 ? await shopAbilities(shop0.id).catch(() => null) : null;
+    const handShop = !!ab0?.hand;
+    const pr0 = normalizePrices(shop0?.prices);
     // Verify every file and read its real page count before any money is asked for.
     const prepared = [];
     for (const it of items) {
@@ -64,18 +71,24 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
       const p = await pagesOf(filename, buffer);
       if (p.error) return res.status(400).json({ error: `${filename}: ${p.error}` });
       const fins = cleanFinishing(it.finishing);
-      const base = { filename, copies: it.copies, paper: it.paper === 'glossy' ? 'glossy' : null };
-      // Print additions (layout, colour on chosen pages): may turn one file into a B&W part and a colour part.
-      if ((it.layout && typeof it.layout === 'object') || it.colorMode === 'mixed') {
-        const prep = await prepareFile({ filename, blobUrl: it.blobUrl, buffer: p.buffer || buffer, pages: p.pages, colorMode: it.colorMode, duplex: !!it.duplex, layout: it.layout || {}, colorPages: it.colorPages });
+      const paper = cleanPaper(it.paper);
+      const base = { filename, copies: it.copies, paper };
+      const hand = handShop && !!it.duplex && paper !== 'glossy' ? { order: pr0.handOrder, turn: pr0.handTurn, copies: it.copies } : null;
+      // Print additions (layout, colour on chosen pages, Legal/A3 paper, both sides by hand): may turn one
+      // file into a B&W part and a colour part, or a front-sides part and a back-sides part.
+      if ((it.layout && typeof it.layout === 'object') || it.colorMode === 'mixed' || hand || paper === 'legal' || paper === 'a3') {
+        const prep = await prepareFile({ filename, blobUrl: it.blobUrl, buffer: p.buffer || buffer, pages: p.pages, colorMode: it.colorMode, duplex: !!it.duplex, layout: it.layout || {}, colorPages: it.colorPages, paper, hand });
         if (prep.error) return res.status(400).json({ error: `${filename}: ${prep.error}`, code: prep.code, total: prep.total });
         // Finishing (staple, binding, cover) goes on the last part, so the shop finishes the order once it is all printed.
-        prep.parts.forEach((pt, k) => prepared.push({ ...base, blobUrl: pt.blobUrl, pages: pt.pages, colorMode: pt.colorMode, duplex: pt.duplex, exactSize: pt.exactSize, layout: pt.layout, booklet: !!pt.layout?.booklet, finishing: k === prep.parts.length - 1 ? fins : null, fins: k === prep.parts.length - 1 ? fins : null }));
+        const first = prepared.length;
+        prep.parts.forEach((pt, k) => prepared.push({ ...base, blobUrl: pt.blobUrl, pages: pt.pages, colorMode: pt.colorMode, duplex: pt.duplex, exactSize: pt.exactSize, layout: pt.layout, booklet: !!pt.layout?.booklet, finishing: k === prep.parts.length - 1 ? fins : null, fins: k === prep.parts.length - 1 ? fins : null,
+          ...(pt.handRole ? { copies: 1, billPages: pt.billPages, billDuplex: true, finPages: pt.finPages, finCopies: pt.finCopies, handRole: pt.handRole, handFront: pt.handRole === 'back' ? first : undefined } : {}) }));
         if (prepared.length > MAX_BATCH_FILES * 2) return res.status(400).json({ error: 'Too many files in one order.' });
         continue;
       }
       prepared.push({ ...base, blobUrl: it.blobUrl, pages: p.pages, colorMode: it.colorMode, duplex: !!it.duplex, finishing: fins, fins });
     }
+    if (prepared.length > MAX_BATCH_FILES * 2) return res.status(400).json({ error: 'Too many files in one order.' });
 
     const q = await quoteBatch({ shopSlug, items: prepared, couponCode });
     if (q.error) return res.status(400).json({ error: q.error });
@@ -99,8 +112,11 @@ export async function createBatchAndRespond({ res, items, shopSlug, couponCode, 
         consent: consent === true, deleteTokenHash: dt.hash, appRef,
         finishBooks: l.fin.books, finishSheets: l.fin.sheets, finishAmount: l.fin.amount,
         exactSize: !!p.exactSize, layout: p.layout || null, finishExtra: finishExtraOf(l.fin, p.fins),
+        handFront: p.handFront,
       };
     });
+    // Both sides by hand: the back-sides job knows its front-sides job, and waits for it.
+    for (const j of jobs) { if (j.handFront !== undefined) j.handOf = jobs[j.handFront].code; delete j.handFront; }
     const summary = () => jobs.map(j => ({ code: j.code, filename: j.filename, pages: j.pages, copies: j.copies, colorMode: j.colorMode, duplex: j.duplex, amount: j.amount, spiralBooks: j.finishBooks || 0, laminateSheets: j.finishSheets || 0, layout: j.layout || undefined }));
 
     if (accountCode) {

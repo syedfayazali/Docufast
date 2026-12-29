@@ -131,6 +131,7 @@ export function initMoreOptions(ctx) {
 
   // Paints everything from the state. Called on every change.
   function refresh() {
+    if (ctx.paintPaper) ctx.paintPaper();   // bond / Legal / A3 (app.js): first, so More options knows it shows
     const pdf = isPdf(), can = ctx.can(), pr = ctx.prices();
     const c = calc();
     // Quick picks: PDFs only, and only the picks this shop can do.
@@ -146,7 +147,8 @@ export function initMoreOptions(ctx) {
     $('rangeGroup').style.display = pdf ? '' : 'none';
     $('layoutGroup').style.display = pdf ? '' : 'none';
     const finShown = ['spiral', 'laminate', 'staple', 'cover', 'hard'].some((k) => pr[k === 'cover' ? 'fileCover' : k === 'hard' ? 'hardBind' : k]);
-    $('moreBtn').style.display = pdf || finShown ? '' : 'none';
+    const paperShown = $('paperMore') && $('paperMore').style.display !== 'none';
+    $('moreBtn').style.display = pdf || finShown || paperShown ? '' : 'none';
     document.querySelectorAll('.cards[data-group="nup"] .ocard').forEach((o) => {
       o.classList.toggle('active', +o.dataset.value === state.layout.nup);
       const off = state.colorMode === 'mixed' || state.layout.booklet;
@@ -177,12 +179,14 @@ export function initMoreOptions(ctx) {
     $('mixedNote').className = 'note' + (mixedOn && c.error ? ' bad' : '');
     $('mixedNote').textContent = mixedOn ? (c.error || `${c.mixed.colour} colour page${c.mixed.colour === 1 ? '' : 's'}, ${c.mixed.bw} black & white. Prints on one side, and the shop puts the pages in order.`) : '';
     // booklet: needs both-sides printing at this shop
-    $('bookletCard').classList.toggle('nocap', !can.duplex);
-    $('bookletCard').querySelector('small').textContent = can.duplex ? 'Folded A5, pages in order, stapled in the middle' : 'Not at this shop: it prints one side only';
+    const bookletOk = can.duplex && !can.hand;   // a booklet needs a printer that prints both sides itself
+    $('bookletCard').classList.toggle('nocap', !bookletOk);
+    $('bookletCard').querySelector('small').textContent = bookletOk ? 'Folded A5, pages in order, stapled in the middle' : can.hand ? 'Not at this shop: it turns the sheets by hand' : 'Not at this shop: it prints one side only';
+    if (!bookletOk && state.layout.booklet) state.layout.booklet = false;
     $('bookletCard').classList.toggle('active', state.layout.booklet);
     $('bookletCard').setAttribute('aria-pressed', String(state.layout.booklet));
     // "More options · 2 chosen"
-    const chosen = [state.layout.nup > 1, !!state.layout.range.trim(), mixedOn, state.layout.booklet, state.layout.fit === 'actual',
+    const chosen = [state.layout.nup > 1, !!state.layout.range.trim(), mixedOn, state.layout.booklet, state.layout.fit === 'actual', ['bond', 'legal', 'a3'].includes(state.paper),
       ...['spiral', 'laminate', 'staple', 'cover', 'hard'].map((k) => !!state.finishing[k])].filter(Boolean).length;
     $('moreTxt').textContent = chosen ? `More options · ${chosen} chosen` : 'More options';
     paintTip(c);

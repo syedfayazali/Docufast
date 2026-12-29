@@ -45,8 +45,17 @@ function finishOf(pages, copies, duplex, paper, fin, booklet) {
   if (fin.laminate && prices.laminate) { out.sheets = perCopy * copies; out.amount += out.sheets * prices.laminate; }
   return out;
 }
+// Bond, Legal and A3 (print additions build 2): [B&W price key, colour price key], per printed side.
+const PAPER_KEYS = { bond: ['bond', 'bondColor'], legal: ['legalBw', 'legalColor'], a3: ['a3Bw', 'a3Color'] };
+const PAPER_LABEL = { bond: 'bond paper', legal: 'Legal size paper', a3: 'A3 paper' };
+function paperOffered(p) {
+  const k = PAPER_KEYS[p]; if (!k) return false;
+  if (!prices[k[0]] && !prices[k[1]]) return false;
+  return p === 'bond' || (can.papers || []).includes(p);   // Legal / A3 need a printer that takes the size
+}
 function perPage(mode, duplex, paper = state.paper) {
   if (paper === 'glossy' && prices.glossy) return prices.glossy;   // glossy photo paper: its own price
+  if (PAPER_KEYS[paper]) { const v = prices[PAPER_KEYS[paper][mode === 'color' ? 1 : 0]]; if (v) return v; }
   const single = mode === 'color' ? prices.color : prices.bw;
   const dbl = mode === 'color' ? prices.duplexColor : prices.duplexBw;
   return duplex && dbl ? dbl : single;
@@ -215,7 +224,7 @@ loadConfig().then(cfg => {
 
 // Glossy photo paper is one-sided: choosing it switches to single-sided and greys out double-sided.
 function setPaper(p) {
-  state.paper = p === 'glossy' && prices.glossy ? 'glossy' : 'plain';
+  state.paper = p === 'glossy' && prices.glossy ? 'glossy' : paperOffered(p) ? p : 'plain';
   document.querySelectorAll('.cards[data-group="paper"] .ocard').forEach(o => o.classList.toggle('active', o.dataset.value === state.paper));
   const dbl = document.querySelector('.cards[data-group="duplex"] .ocard[data-value="double"]');
   const glossy = state.paper === 'glossy';
@@ -223,6 +232,32 @@ function setPaper(p) {
   if (dbl && !dbl.classList.contains('nocap')) { dbl.classList.toggle('glossyoff', glossy); dbl.disabled = glossy; }
   if (glossy && state.duplex === 'double') { state.duplex = 'single'; document.querySelectorAll('.cards[data-group="duplex"] .ocard').forEach(o => o.classList.toggle('active', o.dataset.value === 'single')); }
   renderPriceLabels(); updatePrice();
+  if (typeof mo !== 'undefined') mo.refresh();
+}
+// Bond, Legal, A3 under More options: only what this shop offers (Legal and A3 for PDFs only).
+function paintPaperMore() {
+  const box = document.getElementById('paperMore'); if (!box) return;
+  const pdf = /\.pdf$/i.test(state.file?.name || '');
+  let shown = 0;
+  for (const p of ['bond', 'legal', 'a3']) {
+    const card = box.querySelector(`.ocard[data-value="${p}"]`);
+    const ok = paperOffered(p) && (p === 'bond' || pdf);
+    card.style.display = ok ? '' : 'none'; if (ok) shown++;
+    const k = PAPER_KEYS[p], bw = prices[k[0]], col = prices[k[1]];
+    const sp = card.querySelector('span');
+    if (sp) sp.textContent = bw && col ? `${rs(bw)} · colour ${rs(col)}` : bw ? `${rs(bw)}/side · B&W` : col ? `${rs(col)}/side · colour` : '';
+  }
+  if (!shown && PAPER_KEYS[state.paper]) setPaper('plain');
+  box.style.display = shown ? '' : 'none';
+  const k = PAPER_KEYS[state.paper];
+  let note = '';
+  if (k) {
+    const mode = state.colorMode === 'color' ? 1 : 0;
+    note = !prices[k[mode]] ? `This shop prints ${PAPER_LABEL[state.paper]} in ${mode ? 'black & white' : 'colour'} only.` : `Prints when the shop loads ${PAPER_LABEL[state.paper]}.`;
+    if (state.paper !== 'bond') note += ` Your pages are fitted to ${state.paper === 'a3' ? 'A3' : 'Legal'} size.`;
+  }
+  document.getElementById('paperMoreNote').textContent = note;
+  state.paperError = k && !prices[k[state.colorMode === 'color' ? 1 : 0]] ? `This shop prints ${PAPER_LABEL[state.paper]} in ${state.colorMode === 'color' ? 'black & white' : 'colour'} only. Please change the colour or the paper.` : '';
 }
 
 // ---- What this shop can print ----
@@ -241,7 +276,7 @@ function lockCard(group, value, note) {
 }
 function applyAbilities(c) {
   if (!c) return;
-  can = { color: c.color !== false, duplex: c.duplex !== false };
+  can = { color: c.color !== false, duplex: c.duplex !== false, hand: c.hand === true, papers: Array.isArray(c.papers) ? c.papers : [] };
   if (!can.color) {
     lockCard('color', 'color', 'This shop prints black & white only.');
     if (state.colorMode === 'color') setColourMode('bw');
@@ -265,7 +300,8 @@ function renderPriceLabels() {
   if (prices.glossy && document.getElementById('priceGlossy')) document.getElementById('priceGlossy').textContent = rs(prices.glossy) + '/page · for photos';
   const dbl = perPage(state.colorMode, true, 'plain');
   const single = perPage(state.colorMode, false, 'plain');
-  if (can.duplex) document.getElementById('priceDouble').textContent = dbl === single ? 'Both sides · saves paper' : rs(dbl) + '/page · saves paper';
+  if (can.duplex) document.getElementById('priceDouble').textContent = can.hand ? (dbl === single ? 'Both sides · shop turns the sheets' : rs(dbl) + '/page · shop turns the sheets') : dbl === single ? 'Both sides · saves paper' : rs(dbl) + '/page · saves paper';
+  paintPaperMore();
 }
 
 // --- File pick ---
@@ -440,7 +476,7 @@ function updatePrice() {
   const discount = state.coupon ? state.coupon.discount : 0;
   const fin = finishOf(c.sides, state.copies, c.duplex, state.paper, state.finishing, c.booklet);
   const printTotal = c.amount + fin.amount + fee - discount;
-  state.optionError = c.error || fin.error || '';
+  state.optionError = c.error || fin.error || state.paperError || '';
   const dFee = delivery ? delivery.fee() : 0;
   const total = printTotal + dFee;
   amountLabel.textContent = '₹' + (total / 100).toFixed(2);
@@ -450,7 +486,7 @@ function updatePrice() {
   if (sum) {
     const name = (state.file?.name || '—').replace(/\.[a-z0-9]+$/i, '');
     const lay = state.layout || {};
-    const how = [state.colorMode === 'color' ? 'Colour' : state.colorMode === 'mixed' ? `Colour on pages ${state.colorPages.trim()}, rest B/W` : 'B/W', c.duplex ? 'both sides' : 'one side', state.paper === 'glossy' ? 'glossy photo paper' : '',
+    const how = [state.colorMode === 'color' ? 'Colour' : state.colorMode === 'mixed' ? `Colour on pages ${state.colorPages.trim()}, rest B/W` : 'B/W', c.duplex ? (can.hand ? 'both sides (shop turns the sheets)' : 'both sides') : 'one side', state.paper === 'glossy' ? 'glossy photo paper' : PAPER_LABEL[state.paper] || '',
       lay.booklet ? 'booklet' : lay.nup > 1 ? `${lay.nup} pages on a side` : '', lay.range && lay.range.trim() ? `pages ${lay.range.trim()}` : ''].filter(Boolean).join(', ');
     const lines = [
       [`${name} · ${c.sides} ${lay.nup > 1 || lay.booklet ? 'sides' : 'pg'} × ${state.copies}`, how + (c.mixed ? '' : ' · ' + rs(per) + '/page'), rs(c.amount)],
@@ -526,7 +562,12 @@ async function startOrder(mode) {
   // Colour on some pages becomes two print jobs (a B&W part and a colour part): placed as a multi-file order.
   if (state.colorMode === 'mixed') {
     return batch.pay(mode, [{ filename: state.file.name, blobUrl: state.blobUrl, pages: state.pages, copies: state.copies, colorMode: 'mixed', colorPages: state.colorPages, duplex: false,
-      layout: mo.payload(), finishing: finishingPayload() }]);
+      layout: mo.payload(), finishing: finishingPayload(), paper: state.paper !== 'plain' ? state.paper : undefined }]);
+  }
+  // Both sides at a shop that turns the sheets by hand: the front sides and the back sides are two print jobs.
+  if (can.hand && mo.calc().duplex) {
+    return batch.pay(mode, [{ filename: state.file.name, blobUrl: state.blobUrl, pages: state.pages, copies: state.copies, colorMode: state.colorMode, duplex: true,
+      layout: mo.payload(), finishing: finishingPayload(), paper: state.paper !== 'plain' && state.paper !== 'glossy' ? state.paper : undefined }]);
   }
   payBtn.disabled = true; counterBtn.disabled = true;
   if (mode === 'counter') counterBtn.textContent = 'Placing order…'; else payBtn.textContent = 'Creating order…';
@@ -549,7 +590,7 @@ async function startOrder(mode) {
         consent: consentChk.checked,
         accountCode: state.account ? state.account.code : undefined,
         exactSize: state.exact ? true : undefined,
-        paper: state.paper === 'glossy' ? 'glossy' : undefined,
+        paper: state.paper !== 'plain' ? state.paper : undefined,
         finishing: finishingPayload(),
         layout: mo.payload() || undefined,
         appRef,
@@ -773,6 +814,7 @@ const mo = initMoreOptions({
   state, rs, perPage, prices: () => prices, can: () => can,
   setColour: (m) => { state.colorMode = m === 'color' && !can.color ? 'bw' : m; document.querySelectorAll('.cards[data-group="color"] .ocard').forEach(o => o.classList.toggle('active', o.dataset.value === state.colorMode)); },
   setSides,
+  paintPaper: () => paintPaperMore(),
   changed: () => { renderPriceLabels(); updatePrice(); },
 });
 loadConfig().then(() => mo.refresh());
@@ -842,7 +884,7 @@ async function applyCoupon() {
     const res = await fetch('/api/coupons/check', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, shopSlug, items: batch.active ? batch.payload() : undefined, serviceId: state.service ? state.service.id : undefined,
-        colorMode: state.colorMode === 'mixed' ? 'bw' : state.colorMode, duplex: mo.calc().duplex, pages: mo.calc().sides, copies: state.copies, paper: state.paper === 'glossy' ? 'glossy' : undefined, finishing: finishingPayload() }),
+        colorMode: state.colorMode === 'mixed' ? 'bw' : state.colorMode, duplex: mo.calc().duplex, pages: mo.calc().sides, copies: state.copies, paper: state.paper !== 'plain' ? state.paper : undefined, finishing: finishingPayload() }),
     });
     const d = await res.json();
     if (d.valid) { state.coupon = { code: d.code, discount: d.discount }; setCouponMsg(`✓ ${d.code} applied — you save ${rs(d.discount)}`, 'ok'); }

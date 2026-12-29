@@ -12,7 +12,7 @@ import { getPlan } from '@/lib/plans';
 import { countPdfPages, countDocxPages, fileProblem } from '@/lib/pagecount';
 import { prepareOrderPdf } from '@/lib/pdfUnlock';
 import { prepareFile } from '@/lib/orders/printPrep';
-import { cleanFinishing } from '@/lib/pricing';
+import { cleanFinishing, cleanPaper } from '@/lib/pricing';
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 import { maskAadhaar } from '@/lib/mask';
 import { checkCheckoutDelivery, insertCheckoutDelivery, markDeliveryPaidForJob } from '@/lib/delivery/deliveries';
@@ -57,7 +57,7 @@ async function handler(req, res) {
 // layout (print additions): { nup, range, fit, booklet } for a PDF, see lib/printing/layout.js. Colour on chosen
 // pages makes two print jobs, so it goes through the multi-file order (pages/api/jobs/batch.js) instead.
 export async function createJobAndRespond({ res, testMode, appRef, delivery, signature, filename, blobUrl, buffer, pages, copies, colorMode, duplex, shopSlug, serviceId, couponCode, accountCode, exactSize, consent, paper, finishing, layout }) {
-  paper = paper === 'glossy' ? 'glossy' : null;
+  paper = cleanPaper(paper);
   // Auto-detect page count from file bytes server-side — this is the
   // authoritative count used for billing, regardless of what the client sent.
   const claimed = Math.min(100000, Math.max(1, parseInt(pages, 10) || 1));
@@ -96,8 +96,8 @@ export async function createJobAndRespond({ res, testMode, appRef, delivery, sig
 
   // Print additions: pages to print, pages on one side, turn and fit, booklet. The shop prints the new A4 file.
   let layoutInfo = null;
-  if (layout && typeof layout === 'object') {
-    const prep = await prepareFile({ filename, blobUrl, buffer, pages: pageCount, colorMode: mode, duplex, layout });
+  if ((layout && typeof layout === 'object') || paper === 'legal' || paper === 'a3') {
+    const prep = await prepareFile({ filename, blobUrl, buffer, pages: pageCount, colorMode: mode, duplex, layout: layout || {}, paper });
     if (prep.error) return res.status(400).json({ error: prep.error, code: prep.code, total: prep.total });
     const part = prep.parts[0];
     blobUrl = part.blobUrl; buffer = part.buffer; pageCount = part.pages; duplex = part.duplex;

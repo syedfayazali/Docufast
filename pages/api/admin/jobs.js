@@ -6,7 +6,7 @@ import { shopStatus } from '@/lib/shops/timing';
 import { browserPush, shopChannel, ownerChannel } from '@/lib/wake';
 import { deliveryFlags } from '@/lib/delivery/deliveries';
 import { api } from '@/lib/api';
-import { listGlossyWaiting } from '@/lib/printing/queue';
+import { listPaperWaiting, listTurnWaiting } from '@/lib/printing/queue';
 import { normalizePrices } from '@/lib/pricing';
 
 async function handler(req, res) {
@@ -46,15 +46,16 @@ async function handler(req, res) {
       rows = await listJobsBetween(shopId, from, to);
     }
     const orders = rows.map(publicView);
-    try { const w = new Set((await listGlossyWaiting(shopId)).map(j => j.code)); orders.forEach(j => { if (w.has(j.code)) j.waitingForPaper = true; }); } catch { /* optional */ }
+    try { await markWaiting(shopId, orders); } catch { /* optional */ }
     return res.status(200).json({ orders });
   }
 
   const jobs = (await listRecentJobs({ shopId, limit: 100 })).map(publicView);
   // Orders going out with a DocuFast delivery executive (the board shows a badge so staff keep them aside).
   try { const f = await deliveryFlags(jobs.map(j => j.code)); jobs.forEach(j => { if (f[j.code]) j.delivery = f[j.code]; }); } catch { /* board works without it */ }
-  // Glossy-paper orders held until the shop loads glossy paper (the board shows a Print button).
-  try { const w = new Set((await listGlossyWaiting(shopId)).map(j => j.code)); jobs.forEach(j => { if (w.has(j.code)) j.waitingForPaper = true; }); } catch { /* optional */ }
+  // Orders held until the shop loads glossy, bond, Legal or A3 paper, and back sides waiting for the
+  // printed fronts to be turned (the board shows a button for each).
+  try { await markWaiting(shopId, jobs); } catch { /* optional */ }
   const revenue = jobs.filter(j => j.status === 'printed').reduce((s, j) => s + j.amount, 0);
 
   const today = shopId ? await getShopToday(shopId).catch(() => null) : null;
@@ -66,6 +67,16 @@ async function handler(req, res) {
   let finishing = false;
   if (shopRow) { const p = normalizePrices(shopRow.prices); finishing = !!(p.spiral > 0 || p.laminate > 0 || p.staple > 0 || p.fileCover > 0 || p.hardBind > 0); }
   return res.status(200).json({ jobs, revenueToday: revenue, shopName, shopSlug, today, push, shopState, finishing });
+}
+
+async function markWaiting(shopId, list) {
+  if (!shopId) return;
+  const paper = new Map((await listPaperWaiting(shopId)).map(j => [j.code, j.paper]));
+  const turn = new Map((await listTurnWaiting(shopId)).map(j => [j.code, j]));
+  list.forEach(j => {
+    if (paper.has(j.code)) { j.waitingForPaper = true; j.waitingPaper = paper.get(j.code); }
+    if (turn.has(j.code)) { j.waitingForTurn = true; j.frontPrinted = !!turn.get(j.code).front_printed; }
+  });
 }
 
 export default api({ GET: handler });
