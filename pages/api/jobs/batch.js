@@ -1,5 +1,6 @@
 // Several files, one payment. Each file still becomes its own print job with its own code (so it
 // prints, tracks and refunds on its own), but they share one Razorpay order and one total.
+import { passOk } from '@/lib/core/human';
 import { DEMO_ORDER_ERROR } from '@/lib/demo';
 import { lookupAccount } from '@/lib/accounts/accounts';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
@@ -33,6 +34,7 @@ async function pagesOf(name, buffer) {
 }
 
 async function handler(req, res) {
+  if (!passOk(req.headers['x-human'])) return res.status(403).json({ error: 'Please complete the quick security check and try again.', botCheck: true });
   if (!(await rateLimit('jobs:' + clientIp(req), 20, 600))) return res.status(429).json({ error: 'Too many orders from this connection. Please wait a few minutes.' });
   const b = req.body || {};
   return createBatchAndRespond({

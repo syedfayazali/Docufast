@@ -504,7 +504,7 @@ async function startOrder(mode) {
 
   let createData;
   try {
-    const res = await fetch('/api/jobs', {
+    const res = await window.dfHumanFetch('/api/jobs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

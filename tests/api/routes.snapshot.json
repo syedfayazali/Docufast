@@ -293,6 +293,12 @@
   "PATCH": 405,
   "DELETE": 405
  },
+ "/api/human": {
+  "GET": 200,
+  "POST": 200,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/jobs": {
   "GET": 405,
   "POST": 400,

@@ -4,8 +4,10 @@ import { api, fail } from '@/lib/api';
 import { getShopBySlug } from '@/lib/shops/shops';
 import { startScan } from '@/lib/scans/scans';
 import { rateLimit, clientIp } from '@/lib/core/rateLimit';
+import { requireHuman } from '@/lib/core/human';
 
 async function start(req) {
+  requireHuman(req);
   if (!(await rateLimit('scan:' + clientIp(req), 12, 600))) throw fail(429, 'Too many scans from this connection. Please wait a few minutes.');
   const b = req.body || {};
   const shop = await getShopBySlug(String(b.shop || '').slice(0, 80));

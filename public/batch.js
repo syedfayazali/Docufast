@@ -214,7 +214,7 @@ export function initBatch(ctx) {
     const reset = () => (window.dfResetPay ? window.dfResetPay() : (payBtn.disabled = false, payBtn.textContent = ctx.payLabel()));
     let data;
     try {
-      const res = await fetch('/api/jobs/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      const res = await window.dfHumanFetch('/api/jobs/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         items: b.payload(), shopSlug: ctx.shopSlug, consent: ctx.consentChk.checked,
         couponCode: ctx.state.coupon ? ctx.state.coupon.code : undefined,
         accountCode: ctx.state.account ? ctx.state.account.code : undefined,

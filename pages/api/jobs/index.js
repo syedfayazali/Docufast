@@ -16,9 +16,11 @@ import { maskAadhaar } from '@/lib/mask';
 import { checkCheckoutDelivery, insertCheckoutDelivery, markDeliveryPaidForJob } from '@/lib/delivery/deliveries';
 import { settings } from '@/lib/settings';
 import { api } from '@/lib/api';
+import { passOk } from '@/lib/core/human';
 
 async function handler(req, res) {
 
+  if (!passOk(req.headers['x-human'])) return res.status(403).json({ error: 'Please complete the quick security check and try again.', botCheck: true });
   try {
     // Each order reads the uploaded file and opens a payment order, so cap how fast one address can create them.
     if (!(await rateLimit('jobs:' + clientIp(req), 20, 600))) {

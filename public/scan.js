@@ -76,7 +76,7 @@ async function begin() {
   busy = true; const b = $('scanStart'); const t0 = b.textContent; b.textContent = 'Starting…'; b.disabled = true;
   try {
     let appRef = ''; try { appRef = sessionStorage.getItem('df_app_ref') || ''; } catch { /* private mode */ }
-    const r = await fetch('/api/scans', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shop, consent: true, ...(appRef ? { appRef } : {}) }) });
+    const r = await window.dfHumanFetch('/api/scans', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shop, consent: true, ...(appRef ? { appRef } : {}) }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Could not start the scan.');
     st = { code: d.code, token: d.token }; save();
