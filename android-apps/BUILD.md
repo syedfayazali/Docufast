@@ -80,3 +80,10 @@ Google Auth Platform → Clients). Registered so far (Dec 2026):
 - DF Shop app (test key):  in.docufast.partner, same SHA-1 (app/debug.keystore)
 Before the Play Store release, add one more Android client per app with the SHA-1 from
 Play Console → App integrity → App signing key certificate. Fingerprints are not secrets.
+
+## Sound check (DF Shop 1.6+)
+
+With DF Shop open and sound on, send a test order: you should hear the order sound once (from the page).
+Close the app (swipe it away) and send another: the phone rings with the order sound.
+Settings → Notifications in Android lists each sound (New orders, Counter, Needs attention, Problems, Offers, Printed, Stopped); tap one to hear it.
+A customer asking for a scan rings like a counter order.

@@ -1,0 +1,8 @@
+<en-GB>
+What's new in DF Shop 1.6
+• One sound per new order while the app is open (no more double ring)
+• Louder "needs attention" sound
+• Your phone rings when a customer asks for a scan, even with the app closed
+• Smoother scrolling and fewer blank screens after switching apps
+• Opens faster
+</en-GB>

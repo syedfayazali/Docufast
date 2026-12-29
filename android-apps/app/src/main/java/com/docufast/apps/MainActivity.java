@@ -35,6 +35,7 @@ import java.io.File;
 /** The app's one screen: the DocuFast customer site, rider page or shop portal, full-screen, plus the native bridge. */
 public class MainActivity extends Activity {
     static volatile boolean visible;
+    static volatile boolean pageSounds;   // the open page rings for new orders itself (Bridge.setPageSounds)
     static final String EXTRA_RELOAD = "reload";   // signed out by the app lock: start from the sign-in page
     static final int NAVY = Color.rgb(0x0B, 0x25, 0x59);
     private static final int REQ_FILE = 1, REQ_LOCATION = 2, REQ_NOTIFY = 3;
@@ -90,6 +91,10 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);       // order sounds
+        // Smoother: draw the page ahead while it scrolls, and keep its process important while on screen
+        // (Android then stops it less often, which caused blank screens and reloads).
+        s.setOffscreenPreRaster(true);
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
         s.setGeolocationEnabled(true);
         s.setAllowFileAccess(false);
         s.setSupportMultipleWindows(true);                  // payment windows (bank / card checks)
@@ -106,7 +111,7 @@ public class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return local(r.getUrl()); }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) showOffline(); }
-            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { pageLoading = true; remember(url); }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { pageLoading = true; pageSounds = false; remember(url); }   // a new page says again whether it rings
             @Override public void onPageFinished(WebView v, String url) { pageLoading = false; remember(url); }
             @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { remember(url); }
             // Android stopped the page's process (low memory while in the background, or a crash).
@@ -547,7 +552,7 @@ public class MainActivity extends Activity {
         if (customer()) SupaAuth.resumed(this);
         Updates.check(this);
     }
-    @Override protected void onPause() { visible = false; pausedAt = System.currentTimeMillis(); CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
+    @Override protected void onPause() { visible = false; pageSounds = false; pausedAt = System.currentTimeMillis(); CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
     // Only the page's address: the whole page history could be too big for Android to keep, and
     // restoring it could leave an empty screen.
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if (lastUrl != null) out.putString(STATE_URL, lastUrl); }

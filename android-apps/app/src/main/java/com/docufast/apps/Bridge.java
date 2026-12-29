@@ -29,6 +29,10 @@ final class Bridge {
     /** "Continue with Google" with Android's own account sheet -> {type:'google', credential|error|cancelled}. */
     @JavascriptInterface public void googleSignIn() { GoogleAuth.start(a); }
     @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
+    /** DF Shop 1.6: the open page can play its own alert sounds (sound on, audio running). While it can,
+     *  a push for a new order, counter order or print problem is not shown again by the phone, so the
+     *  shop doesn't hear two sounds at once. */
+    @JavascriptInterface public void setPageSounds(boolean on) { MainActivity.pageSounds = on; }
 
     // ---- DocuFast (customer) app ----
     private static boolean customer() { return MainActivity.customer(); }

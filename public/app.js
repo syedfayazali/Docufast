@@ -564,7 +564,8 @@ async function startOrder(mode) {
 }
 
 // --- Razorpay Standard Checkout modal ---
-function openRazorpayModal({ code, amount, razorpayOrderId, razorpayKeyId }) {
+async function openRazorpayModal({ code, amount, razorpayOrderId, razorpayKeyId }) {
+  if (window.dfRazorpay && !(await window.dfRazorpay())) { alert('The payment window could not load. Check your internet and try again.'); resetPayButtons(); return; }
   const options = {
     key: razorpayKeyId,
     amount: amount,           // in paise

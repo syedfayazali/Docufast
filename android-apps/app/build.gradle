@@ -25,8 +25,8 @@ android {
         customer {
             dimension "app"
             applicationId "in.docufast.help"         // the DocuFast app on Play; can never change
-            versionCode 9                            // 2.4: never opens to an empty screen from recent apps (2.3: asks before closing on Back, feedback)
-            versionName "2.4"
+            versionCode 10                           // 2.5: smoother, keeps its screen when Android is short of memory (2.4: never opens to an empty screen)
+            versionName "2.5"
             buildConfigField "String", "WEB", "\"${CUSTOMER_SITE}\""
             buildConfigField "String", "START_URL", "\"${CUSTOMER_SITE}/home\""
             buildConfigField "String", "AUTH_SCHEME", '"dfhelp"'
@@ -46,8 +46,8 @@ android {
         shop {
             dimension "app"
             applicationId "in.docufast.partner"      // can never change after publishing
-            versionCode 6                            // 1.5: scan customers' papers with the printer's scanner (eSCL)
-            versionName "1.5"
+            versionCode 7                            // 1.6: one sound per order when open, louder attention sound, smoother (1.5: scanner)
+            versionName "1.6"
             buildConfigField "String", "START_URL", "\"${SITE}/admin\""
             buildConfigField "String", "AUTH_SCHEME", '"dfshop"'
             manifestPlaceholders = [authScheme: "dfshop"]

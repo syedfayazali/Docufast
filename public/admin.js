@@ -497,7 +497,7 @@ async function buyExtra(id) {
   const res = await fetch('/api/admin/plan', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ extra: id }) });
   const d = await res.json().catch(() => ({}));
   if (!res.ok) { msg.textContent = d.error || 'Could not start payment.'; return; }
-  if (!window.Razorpay) { msg.textContent = 'Payment window could not load. Check your internet and try again.'; return; }
+  if (!(await window.dfRazorpay())) { msg.textContent = 'Payment window could not load. Check your internet and try again.'; return; }
   new window.Razorpay({
     key: d.razorpayKeyId, name: 'DocuFast India', description: d.description, amount: d.amount, currency: 'INR', order_id: d.razorpayOrderId,
     handler: async response => {
@@ -524,7 +524,7 @@ async function payPlan(term, mode) {
   const res = await fetch('/api/admin/plan', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: document.getElementById('planPick').value, term, mode: mode || 'auto' }) });
   const d = await res.json().catch(() => ({}));
   if (!res.ok) { msg.textContent = d.error || 'Could not start payment.'; return; }
-  if (!window.Razorpay) { msg.textContent = 'Payment window could not load. Check your internet and try again.'; return; }
+  if (!(await window.dfRazorpay())) { msg.textContent = 'Payment window could not load. Check your internet and try again.'; return; }
   new window.Razorpay({
     key: d.razorpayKeyId, name: 'DocuFast India', description: d.description,
     ...(d.autopay ? { subscription_id: d.razorpaySubscriptionId } : { amount: d.amount, currency: 'INR', order_id: d.razorpayOrderId }),
@@ -631,7 +631,14 @@ function paintSoundBtn() {
   window.dfIcons && window.dfIcons(soundBtn);
   const a = document.getElementById('sSound'); if (a) a.checked = soundOn;
 }
-function setSound(on) { soundOn = on; ls.set('df_sound', on ? 'on' : 'off'); paintSoundBtn(); if (on) alertSound('new'); }
+function setSound(on) { soundOn = on; ls.set('df_sound', on ? 'on' : 'off'); paintSoundBtn(); if (on) alertSound('new'); tellAppAboutSound(); }
+// DF Shop app 1.6+: while this page can ring by itself, the phone doesn't ring a second time for the same order.
+function tellAppAboutSound() {
+  try { if (window.DFNative && DFNative.setPageSounds) DFNative.setPageSounds(!!(soundOn && window.DFSound && window.DFSound.ready && window.DFSound.ready())); } catch {}
+}
+setInterval(tellAppAboutSound, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tellAppAboutSound, 500); });
+setTimeout(tellAppAboutSound, 1500);
 paintSoundBtn();
 soundBtn.addEventListener('click', () => setSound(!soundOn));
 

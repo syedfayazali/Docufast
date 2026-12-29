@@ -1,0 +1,6 @@
+<en-GB>
+What's new in DocuFast 2.5
+• Opens faster: your account is ready straight away
+• Smoother scrolling and fewer reloads after switching apps
+• Payment window no longer slows down the print page
+</en-GB>

@@ -60,6 +60,21 @@
     });
   }
   window.dfIcons = paint;
+  // The payment window's script loads in the background (async), so pages open without waiting for it.
+  // Before opening a payment, wait for it (up to 15 s), adding it again if it failed to load.
+  window.dfRazorpay = function () {
+    if (window.Razorpay) return Promise.resolve(true);
+    return new Promise(function (ok) {
+      var src = 'https://checkout.razorpay.com/v1/checkout.js';
+      var s = document.querySelector('script[src="' + src + '"]');
+      if (!s || s.dataset.failed) { s = document.createElement('script'); s.src = src; s.async = true; document.head.appendChild(s); }
+      var done = false, finish = function () { if (!done) { done = true; ok(!!window.Razorpay); } };
+      s.addEventListener('load', finish); s.addEventListener('error', function () { s.dataset.failed = '1'; finish(); });
+      setTimeout(finish, 15000);
+      var t = setInterval(function () { if (window.Razorpay) { clearInterval(t); finish(); } }, 200);
+      setTimeout(function () { clearInterval(t); }, 15500);
+    });
+  };
   // "9:00 AM", "9:00 AM tomorrow", "9:00 AM Friday" (India time): when an order made while the shop
   // was closed or paused will print.
   window.dfHoldAt = function (iso) {

@@ -35,6 +35,10 @@
   document.addEventListener('pointerdown', () => {
     try { ac(); Object.values(FILE).forEach(n => load(n).catch(() => {})); } catch (e) { /* no audio */ }
   }, { once: true });
+  // Inside the DocuFast apps sound needs no tap: get ready at once, so the first order already rings.
+  if (/DocuFastApp\//.test(navigator.userAgent)) {
+    try { ac(); ['new', 'hold', 'fail'].forEach(e => load(FILE[e]).catch(() => {})); } catch (e) { /* no audio */ }
+  }
 
   async function play(event, setName) {
     try {
@@ -58,6 +62,8 @@
   }
   window.DFSound = {
     play, ring,
+    // true when sounds can play right now (audio running), so the app can leave ringing to the page
+    ready() { return !!(ctx && ctx.state === 'running'); },
     sets: Object.entries(SETS).map(([id, s]) => ({ id, label: s.label, desc: s.desc })),
     get set() { return current; },
     setSet(id) { if (SETS[id]) { current = id; try { localStorage.setItem('df_sound_set', id); } catch (e) { /* ignore */ } } },

@@ -261,7 +261,8 @@ async function checkout(mode, btn) {
   } catch (e) { err(e.message); }
   finally { if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = t0; } }
 }
-function pay(d) {
+async function pay(d) {
+  if (window.dfRazorpay) await window.dfRazorpay();
   return new Promise((resolve) => {
     if (!window.Razorpay) { err('Payment could not load. Check your internet and try again.'); return resolve(); }
     const rzp = new window.Razorpay({
