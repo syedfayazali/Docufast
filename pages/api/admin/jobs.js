@@ -7,6 +7,7 @@ import { browserPush, shopChannel, ownerChannel } from '@/lib/wake';
 import { deliveryFlags } from '@/lib/delivery/deliveries';
 import { api } from '@/lib/api';
 import { listGlossyWaiting } from '@/lib/printing/queue';
+import { normalizePrices } from '@/lib/pricing';
 
 async function handler(req, res) {
 
@@ -61,7 +62,10 @@ async function handler(req, res) {
   // Open / paused / closed: the board shows a banner with Resume when new orders are paused.
   let shopState = null;
   if (shopRow) { const t = shopStatus(shopRow); shopState = { state: t.state, label: t.label, pausedUntil: t.pausedUntil, known: t.known }; }
-  return res.status(200).json({ jobs, revenueToday: revenue, shopName, shopSlug, today, push, shopState });
+  // The shop binds or laminates: the board always shows its To finish column (empty or not).
+  let finishing = false;
+  if (shopRow) { const p = normalizePrices(shopRow.prices); finishing = !!(p.spiral > 0 || p.laminate > 0); }
+  return res.status(200).json({ jobs, revenueToday: revenue, shopName, shopSlug, today, push, shopState, finishing });
 }
 
 export default api({ GET: handler });

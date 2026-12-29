@@ -612,6 +612,7 @@ async function refresh() {
       document.getElementById('shopLinkCard').style.display = 'block';
     }
 
+    shopFinishing = !!data.finishing;
     renderBoard(data.jobs);
     if (window.dfScanRequests) window.dfScanRequests();
   } catch (err) {
@@ -798,8 +799,9 @@ function jobCard(job, kind) {
 }
 
 let boardSig = '';
+let shopFinishing = false;   // the shop has a spiral or lamination price (from /api/admin/jobs)
 function renderBoard(jobs) {
-  const sig = JSON.stringify(jobs.map(j => [j.code, j.status, j.printError || '', j.printedAt || '', j.attempts || 0, j.delivery || '', j.collectedAt || '', j.waitingForPaper ? 1 : 0, j.toFinish ? 1 : 0]));
+  const sig = (shopFinishing ? 'F' : '') + JSON.stringify(jobs.map(j => [j.code, j.status, j.printError || '', j.printedAt || '', j.attempts || 0, j.delivery || '', j.collectedAt || '', j.waitingForPaper ? 1 : 0, j.toFinish ? 1 : 0]));
   if (sig === boardSig) return;   // nothing changed: don't rebuild or flash the cards
   boardSig = sig;
   const cols = {
@@ -810,8 +812,8 @@ function renderBoard(jobs) {
     printed: jobs.filter(j => j.status === 'printed' && !j.toFinish).slice(0, 12),
   };
   const ids = { queue: ['colQueue', 'cntQueue'], finish: ['colFinish', 'cntFinish'], failed: ['colFailed', 'cntFailed'], printed: ['colPrinted', 'cntPrinted'] };
-  // The To finish column appears only when the shop has binding / lamination orders.
-  const showFin = cols.finish.length > 0;
+  // The To finish column shows whenever the shop offers binding / lamination (or has such an order).
+  const showFin = shopFinishing || cols.finish.length > 0;
   document.getElementById('colFinishWrap').hidden = !showFin;
   document.getElementById('segFinishBtn').hidden = !showFin;
   document.getElementById('board').classList.toggle('has-finish', showFin);

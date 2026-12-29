@@ -15,6 +15,7 @@ import { dispatchDue } from '@/lib/notify/campaigns';
 import { waitUntil } from '@vercel/functions';
 import { takePcRequest } from '@/lib/scans/scans';
 import { shopStatus } from '@/lib/shops/timing';
+import { query } from '@/lib/core/db';
 
 // Per-shop throttle for the Razorpay reconcile below (best effort — resets
 // on cold start, which only means one extra check).
@@ -118,6 +119,8 @@ async function handler(req, res) {
     printerRouting,
     // Paid glossy-paper orders waiting until the shop loads glossy paper (the PC shows them with a Print button).
     glossyWaiting: shopId ? (await listGlossyWaiting(shopId).catch(() => [])).map(j => ({ code: j.code, filename: j.filename, pages: j.pages, copies: j.copies })) : [],
+    // Printed orders waiting for binding / lamination (PC app 2.3.5+ shows them on Home with Ready).
+    toFinish: shopId ? await toFinishList(shopId) : [],
     jobs: jobs.map(j => ({
       code: j.code,
       filename: j.filename,
@@ -137,3 +140,15 @@ async function handler(req, res) {
 }
 
 export default api({ GET: handler });
+
+async function toFinishList(shopId) {
+  try {
+    const { rows } = await query(
+      `SELECT code, filename, pages, copies, COALESCE(finish_spiral_books,0) AS spiral, COALESCE(finish_laminate_sheets,0) AS laminate
+       FROM jobs WHERE shop_id=$1 AND status='printed' AND finished_at IS NULL
+         AND COALESCE(finish_spiral_books,0) + COALESCE(finish_laminate_sheets,0) > 0
+         AND printed_at > now() - interval '3 days'
+       ORDER BY printed_at LIMIT 20`, [shopId]);
+    return rows;
+  } catch { return []; }
+}
