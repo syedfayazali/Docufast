@@ -145,12 +145,10 @@ export async function passportSheet(file, rotate, count) {
 // table is cropped to just the card. Output is one A4 image at 300 dpi.
 const MM = 300 / 25.4;
 export const SHEET_PRESETS = {
-  idcard:   { name: 'ID card copy', w: 85.6, h: 54, layout: 'side',  labels: ['Front', 'Back'],
+  // One tile for both ways: photos of the card, or the card PDF the customer downloaded (e-Aadhaar, e-PAN,
+  // voter ID). The PDF's first page is drawn on the phone (pdf.js) and placed in both frames.
+  idcard:   { name: 'ID card copy', w: 85.6, h: 54, layout: 'side',  labels: ['Front', 'Back'], fromPdf: true,
               hint: 'Works for Aadhaar, PAN, Voter ID and driving licence. Front and back are printed side by side at real card size on one A4 sheet.', file: 'id-card-copy.jpg' },
-  // The card from a downloaded card PDF (e-Aadhaar, e-PAN, voter ID): the PDF's first page is drawn on the phone
-  // (pdf.js), placed in both frames, and the customer only checks the fit.
-  idpdf:    { name: 'ID card from PDF', w: 85.6, h: 54, layout: 'side',  labels: ['Front', 'Back'], fromPdf: true,
-              hint: 'Choose the card PDF you downloaded, like e-Aadhaar or e-PAN. We place the front and back at real card size on one A4 sheet. Check each frame and drag or zoom if needed.', file: 'id-card-from-pdf.jpg' },
   passport: { name: 'Passport copy', w: 125, h: 88, layout: 'stack', labels: ['Photo page', 'Address page'],
               hint: 'Both passport pages are printed at real size, one above the other, on one A4 sheet.', file: 'passport-copy.jpg' },
 };
@@ -553,6 +551,7 @@ export function initTools(opts) {
     if (P.fromPdf) {
       // One PDF fills both frames; each frame can still be changed on its own.
       const box = el('div', 'idpdf-pick');
+      box.appendChild(el('p', 'idpdf-q', 'Have the PDF you downloaded, like e-Aadhaar or e-PAN? Choose it and we place the front and back for you.'));
       const btn = el('button', 'primary pick', 'Choose the card PDF'); btn.type = 'button'; btn.id = 'idPdfPick';
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf'; inp.style.display = 'none';
       btn.addEventListener('click', () => inp.click());
@@ -566,7 +565,7 @@ export function initTools(opts) {
           opts.onBusy(null); $('next1').style.display = 'none';
         } catch (err) { opts.onBusy(null); $('next1').style.display = 'none'; opts.onError(err.message); }
       });
-      box.append(btn, inp); list.appendChild(box);
+      box.append(btn, inp, el('p', 'idpdf-or', 'Or add a photo of each side below.')); list.appendChild(box);
     }
     fitters.forEach(f => list.appendChild(f.el));
     refresh();
