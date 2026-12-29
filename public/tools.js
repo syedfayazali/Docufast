@@ -147,9 +147,49 @@ const MM = 300 / 25.4;
 export const SHEET_PRESETS = {
   idcard:   { name: 'ID card copy', w: 85.6, h: 54, layout: 'side',  labels: ['Front', 'Back'],
               hint: 'Works for Aadhaar, PAN, Voter ID and driving licence. Front and back are printed side by side at real card size on one A4 sheet.', file: 'id-card-copy.jpg' },
+  // The card from a downloaded card PDF (e-Aadhaar, e-PAN, voter ID): the PDF's first page is drawn on the phone
+  // (pdf.js), placed in both frames, and the customer only checks the fit.
+  idpdf:    { name: 'ID card from PDF', w: 85.6, h: 54, layout: 'side',  labels: ['Front', 'Back'], fromPdf: true,
+              hint: 'Choose the card PDF you downloaded, like e-Aadhaar or e-PAN. We place the front and back at real card size on one A4 sheet. Check each frame and drag or zoom if needed.', file: 'id-card-from-pdf.jpg' },
   passport: { name: 'Passport copy', w: 125, h: 88, layout: 'stack', labels: ['Photo page', 'Address page'],
               hint: 'Both passport pages are printed at real size, one above the other, on one A4 sheet.', file: 'passport-copy.jpg' },
 };
+
+// ---- Card PDFs (ID card from PDF) ----
+// Draws page 1 of a PDF onto a canvas at about 300 dpi with pdf.js (loaded only when needed). A PDF with an
+// open password (e-Aadhaar) asks for it on the phone; it never leaves the phone.
+export async function pdfPageCanvas(file, password) {
+  const pdfjs = await import('/vendor/pdfjs/pdf.min.js');
+  pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+  let doc;
+  try {
+    doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), password, isEvalSupported: false }).promise;
+  } catch (e) {
+    if (e && e.name === 'PasswordException') {
+      const ask = e.code === 2 ? 'That password did not open it. Type the PDF password again:' : 'This PDF has a password. For e-Aadhaar it is the first 4 letters of the name in capitals and the birth year, like RAVI1998.';
+      const pw = window.dfPrompt ? await window.dfPrompt(ask, '', { ok: 'Open' }) : window.prompt(ask);
+      if (!pw) throw new Error('The PDF needs its password to open.');
+      return pdfPageCanvas(file, String(pw).trim());
+    }
+    throw new Error('This PDF could not be opened. Please choose the card PDF again.');
+  }
+  const page = await doc.getPage(1);
+  const vp1 = page.getViewport({ scale: 1 });
+  const scale = Math.min(2480 / vp1.width, 3508 / vp1.height, 4);
+  const vp = page.getViewport({ scale });
+  const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  doc.destroy();
+  return c;
+}
+// Where the card sits on a downloaded card page, as a first guess the customer can adjust. An A4 page
+// (e-Aadhaar): the front and back are side by side in the lower part. A card-sized page: the whole page.
+export function cardGuess(canvas, side) {
+  const r = canvas.width / canvas.height;
+  if (r > 1.3) return { zoom: 1, cx: 0.5, cy: 0.5 };                         // the page is already a card
+  return { zoom: 2.35, cx: side === 0 ? 0.265 : 0.735, cy: 0.83 };            // A4 page, cards near the bottom
+}
 
 // Draws one document into a frame (x,y,w,h in px), honouring the customer's pan/zoom.
 function drawInFrame(ctx, src, st, x, y, w, h) {
@@ -217,7 +257,7 @@ function buildFitter(preset, label, onChange) {
   const pick = el('button', 'tbtn wide pick', 'Add'); pick.type = 'button';
   const rot = el('button', 'tbtn', '⟳'); rot.type = 'button'; rot.title = 'Rotate'; rot.disabled = true;
   ctl.append(pick, rot); head.appendChild(ctl);
-  const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; input.style.display = 'none';
+  const input = document.createElement('input'); input.type = 'file'; input.accept = preset.fromPdf ? 'application/pdf,.pdf,image/*' : 'image/*'; input.style.display = 'none';
   const box = el('div', 'fit-box');
   box.style.aspectRatio = `${preset.w} / ${preset.h}`;
   const cv = document.createElement('canvas');
@@ -241,9 +281,16 @@ function buildFitter(preset, label, onChange) {
     onChange();
   }
   async function load() {
-    st.canvas = await toCanvas(st.file, st.rotate, false, 2200);
+    st.canvas = isPdf(st.file) ? await pdfPageCanvas(st.file) : await toCanvas(st.file, st.rotate, false, 2200);
     const mz = minZoomFor(st.canvas, PW, PH);
     zoom.min = String(Math.max(0.2, mz)); st.zoom = 1; st.cx = 0.5; st.cy = 0.5; zoom.value = '1';
+    paint();
+  }
+  // ID card from PDF: the drawn PDF page, with the first guess of where this side of the card is.
+  function setCanvas(canvas, view) {
+    st.file = null; st.rotate = 0; st.canvas = canvas;
+    zoom.min = String(Math.max(0.2, minZoomFor(canvas, PW, PH)));
+    st.zoom = view.zoom; st.cx = view.cx; st.cy = view.cy; zoom.value = String(view.zoom);
     paint();
   }
   pick.addEventListener('click', () => input.click());
@@ -278,7 +325,7 @@ function buildFitter(preset, label, onChange) {
   box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
   box.addEventListener('wheel', e => { if (!st.canvas) return; e.preventDefault(); st.zoom = Math.min(4, Math.max(parseFloat(zoom.min), st.zoom * (e.deltaY < 0 ? 1.06 : 0.94))); zoom.value = String(st.zoom); paint(); }, { passive: false });
   paint();
-  return { el: wrap, st, ready: () => !!st.canvas, pickBtn: pick };
+  return { el: wrap, st, ready: () => !!st.canvas, pickBtn: pick, setCanvas };
 }
 
 // ---- UI ------------------------------------------------------------------
@@ -503,6 +550,24 @@ export function initTools(opts) {
       $('sheetMake').textContent = missing ? (missing === 2 ? 'Add both sides first' : 'Add the other side') : 'Make my print sheet';
     };
     fitters = P.labels.map(l => buildFitter(P, l, refresh));
+    if (P.fromPdf) {
+      // One PDF fills both frames; each frame can still be changed on its own.
+      const box = el('div', 'idpdf-pick');
+      const btn = el('button', 'primary pick', 'Choose the card PDF'); btn.type = 'button'; btn.id = 'idPdfPick';
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf'; inp.style.display = 'none';
+      btn.addEventListener('click', () => inp.click());
+      inp.addEventListener('change', async (e) => {
+        const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+        try {
+          opts.onBusy('Opening the PDF…');
+          const cv = await pdfPageCanvas(f);
+          fitters.forEach((ft, i) => ft.setCanvas(cv, cardGuess(cv, i)));
+          btn.textContent = 'Choose a different PDF';
+          opts.onBusy(null); $('next1').style.display = 'none';
+        } catch (err) { opts.onBusy(null); $('next1').style.display = 'none'; opts.onError(err.message); }
+      });
+      box.append(btn, inp); list.appendChild(box);
+    }
     fitters.forEach(f => list.appendChild(f.el));
     refresh();
   }

@@ -368,3 +368,5 @@ html.df-embed .embed-only{display:flex}
 .fcard.nocap{opacity:.45;cursor:not-allowed}
 @media (max-width:380px){.nup-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .summary .row > span:last-child{white-space:nowrap}
+.idpdf-pick{margin:10px 0 12px}
+.idpdf-pick .primary{width:100%}
