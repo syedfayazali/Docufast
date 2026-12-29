@@ -40,6 +40,13 @@ public final class IppPrinter {
         public String urfSheetBack = "normal";   // printer-state: 3 idle, 4 printing, 5 stopped
         public String sheetBack = "normal";
         public final List<String> reasons = new ArrayList<>();
+        public final List<String> media = new ArrayList<>();   // media-supported, e.g. iso_a4_210x297mm, na_legal_8.5x14in
+        /** Paper sizes besides A4 this printer takes, as DocuFast names them ("legal", "a3"). */
+        public List<String> papers() {
+            List<String> out = new ArrayList<>();
+            for (String m : media) { if (m.startsWith("na_legal_") && !out.contains("legal")) out.add("legal"); if (m.startsWith("iso_a3_") && !out.contains("a3")) out.add("a3"); }
+            return out;
+        }
         public boolean pdf() { return formats.contains("application/pdf"); }
         public boolean jpeg() { return formats.contains("image/jpeg"); }
         public boolean pwg() { return formats.contains("image/pwg-raster"); }
@@ -64,7 +71,7 @@ public final class IppPrinter {
                 .strs(Ipp.KEYWORD, "requested-attributes", "printer-make-and-model", "printer-info", "printer-name",
                         "document-format-supported", "pwg-raster-document-type-supported", "pwg-raster-document-resolution-supported",
                         "pwg-raster-document-sheet-back", "urf-supported", "sides-supported", "print-color-mode-supported", "color-supported",
-                        "copies-supported", "printer-state", "printer-state-reasons");
+                        "copies-supported", "printer-state", "printer-state-reasons", "media-supported");
         Ipp.Response r = send(rq.bytes(), null);
         if (!r.ok()) throw new IOException("Printer refused the request (status 0x" + Integer.toHexString(r.status) + ")");
         Caps c = new Caps();
@@ -103,6 +110,7 @@ public final class IppPrinter {
         c.copiesMax = r.rangeMax("copies-supported", 1);
         c.state = r.integer("printer-state", 3);
         for (Object o : r.all("printer-state-reasons")) c.reasons.add(String.valueOf(o));
+        for (Object o : r.all("media-supported")) c.media.add(String.valueOf(o).toLowerCase());
         return c;
     }
 
@@ -116,10 +124,17 @@ public final class IppPrinter {
         public int dpi;                // resolution the printer gets
         public int scale = 1;          // we draw at dpi/scale and enlarge while sending
         public String sheetBack = "normal";
+        public String media = "iso_a4_210x297mm";   // the order's paper (Legal and A3 orders, DocuFast 2026-12-29+)
+        public float widthIn = 8.2677f, heightIn = 11.6929f;
     }
-    /** kind: "pdf" or "jpeg" or "image" (other picture types). */
+    /** kind: "pdf" or "jpeg" or "image" (other picture types). paper: the order's paper ("legal", "a3" or A4). */
     public static Plan plan(Caps c, String kind, int copies, boolean wantColor, boolean wantDuplex) throws IOException {
+        return plan(c, kind, copies, wantColor, wantDuplex, null);
+    }
+    public static Plan plan(Caps c, String kind, int copies, boolean wantColor, boolean wantDuplex, String paper) throws IOException {
         Plan p = new Plan();
+        if ("legal".equals(paper)) { p.media = "na_legal_8.5x14in"; p.widthIn = 8.5f; p.heightIn = 14f; }
+        else if ("a3".equals(paper)) { p.media = "iso_a3_297x420mm"; p.widthIn = 11.6929f; p.heightIn = 16.5354f; }
         if ("pdf".equals(kind) && c.pdf()) p.format = "application/pdf";
         else if ("jpeg".equals(kind) && c.jpeg()) p.format = "image/jpeg";
         else if (c.pwg() && (c.pwgGray || c.pwgColor)) { p.format = "image/pwg-raster"; p.raster = true; }
@@ -150,7 +165,7 @@ public final class IppPrinter {
                 .str(Ipp.KEYWORD, "sides", p.duplex ? "two-sided-long-edge" : "one-sided")
                 .str(Ipp.KEYWORD, "print-color-mode", p.color ? "color" : "monochrome");
         if (p.copiesByPrinter > 1) rq.integer("copies", p.copiesByPrinter);
-        if (!p.raster) rq.str(Ipp.KEYWORD, "media", "iso_a4_210x297mm");
+        if (!p.raster) rq.str(Ipp.KEYWORD, "media", p.media);
         Ipp.Response r = send(rq.bytes(), document);
         if (!r.ok()) {
             String why = problem(stringList(r.all("printer-state-reasons")));

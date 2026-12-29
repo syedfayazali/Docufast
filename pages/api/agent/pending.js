@@ -1,7 +1,7 @@
 import { isLegacyAgentKey } from '@/lib/auth';
 import { listRecentUnpaidRazorpayJobs, markPaid, findExpiredPrintedBlobs, clearJobBlob, NEEDS_FINISH_SQL, jobFinishWords } from '@/lib/orders/jobs';
 import { checkAndBindMachine } from '@/lib/printing/printers';
-import { listPendingPrintJobs, assignPrinter, claimUnassignedJobs, listGlossyWaiting } from '@/lib/printing/queue';
+import { listPendingPrintJobs, assignPrinter, claimUnassignedJobs, listGlossyWaiting, listPaperWaiting, listTurnWaiting } from '@/lib/printing/queue';
 import { getShopByApiKey } from '@/lib/shops/shops';
 import { getPlan, canRoutePrinters } from '@/lib/plans';
 import { printKind } from '@/lib/printing/kind';
@@ -119,6 +119,9 @@ async function handler(req, res) {
     printerRouting,
     // Paid glossy-paper orders waiting until the shop loads glossy paper (the PC shows them with a Print button).
     glossyWaiting: shopId ? (await listGlossyWaiting(shopId).catch(() => [])).map(j => ({ code: j.code, filename: j.filename, pages: j.pages, copies: j.copies })) : [],
+    // Print additions build 2 (PC app 2.4+): orders waiting for bond / Legal / A3 paper (Paper loaded), and
+    // back sides waiting for staff to turn the printed fronts (Print back sides).
+    ...(shopId ? await waitingLists(shopId) : {}),
     // Printed orders waiting for binding / lamination (PC app 2.3.5+ shows them on Home with Ready).
     toFinish: shopId ? await toFinishList(shopId) : [],
     jobs: jobs.map(j => ({
@@ -143,6 +146,19 @@ async function handler(req, res) {
 }
 
 export default api({ GET: handler });
+
+async function waitingLists(shopId) {
+  try {
+    const paper = (await listPaperWaiting(shopId)).filter((j) => j.paper !== 'glossy');
+    const turn = await listTurnWaiting(shopId);
+    const codes = [...paper.map((j) => j.code), ...turn.map((j) => j.code)];
+    const names = codes.length ? Object.fromEntries((await query(`SELECT code, filename, pages FROM jobs WHERE code = ANY($1)`, [codes])).rows.map((r) => [r.code, r])) : {};
+    return {
+      paperWaiting: paper.map((j) => ({ code: j.code, filename: names[j.code]?.filename || '', pages: names[j.code]?.pages || 0, paper: j.paper })),
+      turnWaiting: turn.map((j) => ({ code: j.code, filename: names[j.code]?.filename || '', frontCode: j.hand_of, frontPrinted: !!j.front_printed })),
+    };
+  } catch { return {}; }
+}
 
 async function toFinishList(shopId) {
   try {

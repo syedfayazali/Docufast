@@ -46,8 +46,8 @@ android {
         shop {
             dimension "app"
             applicationId "in.docufast.partner"      // can never change after publishing
-            versionCode 7                            // 1.6: one sound per order when open, louder attention sound, smoother (1.5: scanner)
-            versionName "1.6"
+            versionCode 8                            // 1.7: Legal and A3 paper for those orders, tells the shop which sizes its printer takes (1.6: one sound per order)
+            versionName "1.7"
             buildConfigField "String", "START_URL", "\"${SITE}/admin\""
             buildConfigField "String", "AUTH_SCHEME", '"dfshop"'
             manifestPlaceholders = [authScheme: "dfshop"]

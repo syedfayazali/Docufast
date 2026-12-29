@@ -1,0 +1,7 @@
+<en-GB>
+What's new in DF Shop 1.7
+• Legal and A3 orders print on that paper size
+• DF Shop tells DocuFast which paper sizes your Wi-Fi printer takes, so customers can choose Legal or A3
+• Both sides on a one-side printer: tap Print back sides after turning the sheets
+• Bond, Legal and A3 orders wait until you tap Paper loaded
+</en-GB>
