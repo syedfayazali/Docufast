@@ -225,7 +225,8 @@ html.df-embed .embed-only{display:flex}
 #batchList .b-row:last-child{border-bottom:0}
 #batchList .b-name{font-family:inherit}
 #batchList .b-x{width:32px;height:32px}
-#next1:disabled{position:static;box-shadow:none}
+/* not while uploading: the progress fill needs the button as its frame, or it spreads over the page */
+#next1:disabled:not(.filling){position:static;box-shadow:none}
 
 /* ================= Scan at the shop (customer) ================= */
 .scan-flow{background:transparent;border:0;box-shadow:none;padding:0;margin-top:14px}
