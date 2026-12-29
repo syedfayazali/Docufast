@@ -47,7 +47,9 @@ import { getActiveService } from '@/lib/catalog/services';
 import { addOrderRating } from '@/lib/reviews/reviews';
 import { startScan, scansForRef } from '@/lib/scans/scans';
 import { getShopBySlug } from '@/lib/shops/shops';
-import { cleanFinishing } from '@/lib/pricing';
+import { cleanFinishing, cleanPaper } from '@/lib/pricing';
+import { resolveShop } from '@/lib/shops/shops';
+import { shopAbilities } from '@/lib/shops/abilities';
 import { jobLayoutWords } from '@/lib/orders/jobs';
 
 // Sheets the bot makes itself (passport photos, collage, ID card / passport copy): the same tool fee as the
@@ -85,7 +87,7 @@ async function createMany(req, b) {
       copies: f.copies != null ? f.copies : b.copies,
       colorMode: f.colorMode === 'color' || f.colorMode === 'bw' ? f.colorMode : b.colorMode,
       duplex: typeof f.duplex === 'boolean' ? f.duplex : !!b.duplex,
-      paper: (f.paper !== undefined ? f.paper : b.paper) === 'glossy' ? 'glossy' : null,
+      paper: cleanPaper(f.paper !== undefined ? f.paper : b.paper),
       finishing: finishingOf(f.finishing !== undefined ? f.finishing : b.finishing),
       ...(f.colorMode === 'mixed' ? { colorMode: 'mixed', colorPages: f.colorPages } : {}),
       ...(f.layout && typeof f.layout === 'object' ? { layout: f.layout } : {}),
@@ -159,6 +161,17 @@ async function handler(req, res) {
       }
     }
 
+    // Both sides at a shop that turns the sheets by hand: the fronts and the backs are two print jobs,
+    // placed like a several-file order (the bot doesn't need to know how the shop prints both sides).
+    if (b.duplex && /\.pdf$/i.test(String(b.filename || '')) && !b.tool) {
+      const shop = await resolveShop(String(b.shopSlug || '')).catch(() => null);
+      if (shop && (await shopAbilities(shop.id).catch(() => ({}))).hand) {
+        const r = await createMany(req, { ...b, files: [{ blobUrl, filename: b.filename, colorMode: b.colorMode === 'color' ? 'color' : 'bw', duplex: true, layout: layout || undefined, paper: b.paper }] });
+        const jobs = (await Promise.all(r.codes.map((c) => getJob(c)))).filter(Boolean);
+        return { ...r, files: 1, hand: true, pages: jobs.reduce((t, j) => t + (j.layout?.handPart === 'front' ? (j.layout.handSides || 0) : 0), 0) || null, ...(picked || {}),
+          layoutWords: [jobs[0]?.layout?.nup > 1 ? `${jobs[0].layout.nup} pages on one side` : '', 'both sides, the shop turns the sheets'].filter(Boolean).join(' · ') };
+      }
+    }
     // Answer through a stand-in "res" so the website's own order code runs unchanged.
     let status = 200, out = null;
     const cap = { status(c) { status = c; return cap; }, json(o) { out = o; return cap; } };
@@ -170,7 +183,7 @@ async function handler(req, res) {
       filename: maskAadhaar(cleanName(b.filename)), blobUrl, buffer, pages: 1,
       copies: b.copies, colorMode: b.colorMode, duplex: !!b.duplex, shopSlug: String(b.shopSlug || ''),
       serviceId: await toolService(b.tool), couponCode: null, accountCode: null, exactSize: b.exactSize === true, consent: true,
-      paper: b.paper === 'glossy' ? 'glossy' : null,
+      paper: cleanPaper(b.paper),
       finishing: finishingOf(b.finishing), layout,
     });
     if (status >= 400 || !out) throw fail(status >= 400 ? status : 502, out?.error || 'Could not place the order', out?.code ? { code: out.code, total: out.total } : undefined);
