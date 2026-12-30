@@ -41,7 +41,7 @@ if [ ! -f "$KEY" ]; then
   printf 'Host github.com\n  IdentityFile %s\n  IdentitiesOnly yes\n' "$KEY" >> $HOME/.ssh/config
   ssh-keyscan github.com >> $HOME/.ssh/known_hosts 2>/dev/null
 fi
-if ! ssh -o BatchMode=yes -T git@github.com 2>&1 | grep -q 'successfully authenticated'; then
+if ! { ssh -o BatchMode=yes -T git@github.com 2>&1 || true; } | grep -q 'successfully authenticated'; then
   echo; echo ">>> Copy this PUBLIC key and send it to Claude (it is safe to share):"; echo
   cat "$KEY.pub"; echo
   echo ">>> Then run this script again."; exit 0
