@@ -11,28 +11,30 @@ import com.google.android.play.core.review.ReviewManagerFactory;
 /**
  * DocuFast 2.6: "Rate DocuFast" and "Share DocuFast".
  * Rating uses Google Play's in-app review card (the customer rates without leaving the app).
- * Google decides whether the card shows; when it can't (limit reached, not installed from Play),
- * askedByTap = true opens the Play listing instead, so a tap on "Rate DocuFast" always does something.
+ * Google decides whether the card shows; the page hears whether it did and picks the fallback.
  */
 final class Review {
     private Review() {}
 
-    static void rate(Activity a, boolean askedByTap) {
+    /** Shows Google's rating card if Google allows it now, then tells the page {type:'review', shown}.
+     *  The page decides what to do when it didn't show (feedback before launch, the Play page after). */
+    static void rate(MainActivity a, boolean askedByTap) {
         try {
             ReviewManager m = ReviewManagerFactory.create(a.getApplicationContext());
             m.requestReviewFlow().addOnCompleteListener(t -> {
-                if (t.isSuccessful()) {
-                    ReviewInfo info = t.getResult();
-                    long start = System.currentTimeMillis();
-                    m.launchReviewFlow(a, info).addOnCompleteListener(done -> {
-                        // The card returns at once when Google chose not to show it.
-                        if (askedByTap && System.currentTimeMillis() - start < 800) openListing(a);
-                    });
-                } else if (askedByTap) openListing(a);
+                if (!t.isSuccessful()) { answer(a, false); return; }
+                ReviewInfo info = t.getResult();
+                long start = System.currentTimeMillis();
+                // The flow returns at once when Google chose not to show the card.
+                m.launchReviewFlow(a, info).addOnCompleteListener(done -> answer(a, System.currentTimeMillis() - start >= 800));
             });
         } catch (Exception e) {
-            if (askedByTap) openListing(a);
+            answer(a, false);
         }
+    }
+
+    private static void answer(MainActivity a, boolean shown) {
+        a.sendToPage("{\"type\":\"review\",\"shown\":" + shown + "}");
     }
 
     static void openListing(Activity a) {

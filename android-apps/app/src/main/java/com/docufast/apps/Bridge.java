@@ -37,9 +37,11 @@ final class Bridge {
     // ---- DocuFast (customer) app ----
     private static boolean customer() { return MainActivity.customer(); }
 
-    /** 2.6: Google Play's rating card. tapped = true when the customer pressed "Rate DocuFast"
-     *  (then the Play listing opens if Google doesn't show the card); false for the quiet ask after an order. */
+    /** 2.6: Google Play's rating card -> {type:'review', shown}. tapped = true when the customer pressed
+     *  "Rate DocuFast"; false for the quiet ask after an order. */
     @JavascriptInterface public void requestReview(boolean tapped) { if (customer()) a.runOnUiThread(() -> Review.rate(a, tapped)); }
+    /** 2.6: the app's Google Play page (the page calls it only once the app is public on Play). */
+    @JavascriptInterface public void openStore() { a.runOnUiThread(() -> Review.openListing(a)); }
     /** 2.6: Android's share sheet with this text (the WebView has no navigator.share). */
     @JavascriptInterface public void shareText(String text) { if (text != null && text.length() <= 2000) a.runOnUiThread(() -> Review.share(a, text)); }
 
