@@ -29,8 +29,12 @@ fi
 
 echo "== 4/7 Open ports 80 and 443 in the server's own firewall"
 for p in 80 443; do
-  sudo iptables -C INPUT -p tcp --dport $p -m state --state NEW -j ACCEPT 2>/dev/null \
-    || sudo iptables -I INPUT 6 -p tcp --dport $p -m state --state NEW -j ACCEPT
+  while sudo iptables -C INPUT -p tcp --dport $p -m state --state NEW -j ACCEPT 2>/dev/null; do
+    sudo iptables -D INPUT -p tcp --dport $p -m state --state NEW -j ACCEPT
+  done
+  # Oracle's image ends INPUT with a REJECT rule: put ours just before it
+  pos=$(sudo iptables -L INPUT --line-numbers -n | awk '$2=="REJECT"{print $1; exit}')
+  sudo iptables -I INPUT ${pos:-1} -p tcp --dport $p -m state --state NEW -j ACCEPT
 done
 sudo netfilter-persistent save
 
