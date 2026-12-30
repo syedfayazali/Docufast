@@ -1,5 +1,6 @@
 import { pushToCustomer, CH } from '@/lib/notify/push';
 import { isVercelProject } from '@/lib/core/vercelOidc';
+import { verifyAppJwt } from '@/lib/identity/appJwt';
 import { api, fail } from '@/lib/api';
 
 // POST { ref, title, body, url, tag }  -> { sent }
@@ -11,7 +12,8 @@ const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().
 export default api({
   POST: async (req) => {
     const auth = String(req.headers.authorization || '');
-    if (!(await isVercelProject(auth.startsWith('Bearer ') ? auth.slice(7) : '', process.env.CUSTOMER_PROJECT_NAME || 'docufast-app'))) throw fail(401, 'Not allowed');
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    if (!(await isVercelProject(token, process.env.CUSTOMER_PROJECT_NAME || 'docufast-app')) && !(await verifyAppJwt(token))) throw fail(401, 'Not allowed');
     const b = req.body || {};
     const ref = String(b.ref || '');
     if (!/^[a-f0-9]{32,80}$/.test(ref) || !b.title) throw fail(400, 'Invalid request');
