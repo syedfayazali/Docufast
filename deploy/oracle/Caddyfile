@@ -1,0 +1,8 @@
+# Test name now; on switch-over day add print.docufastindia.com and software.docufastindia.com to this line.
+__TEST_HOST__ {
+	encode zstd gzip
+	request_body {
+		max_size 100MB
+	}
+	reverse_proxy 127.0.0.1:3000
+}

@@ -1,0 +1,8 @@
+[Unit]
+Description=DocuFast nightly cleanup (03:00 UTC, same as Vercel)
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+Persistent=true
+Unit=docufast-cron@cleanup.service
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=DocuFast cron job %i
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/docufast/print.env
+ExecStart=/bin/sh -c 'curl -fsS -m 300 -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/cron/%i'

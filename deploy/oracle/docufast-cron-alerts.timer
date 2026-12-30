@@ -1,0 +1,8 @@
+[Unit]
+Description=DocuFast daily alerts (04:30 UTC, same as Vercel)
+[Timer]
+OnCalendar=*-*-* 04:30:00 UTC
+Persistent=true
+Unit=docufast-cron@alerts.service
+[Install]
+WantedBy=timers.target
