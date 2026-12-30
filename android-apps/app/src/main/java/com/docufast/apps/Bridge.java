@@ -37,6 +37,12 @@ final class Bridge {
     // ---- DocuFast (customer) app ----
     private static boolean customer() { return MainActivity.customer(); }
 
+    /** 2.6: Google Play's rating card. tapped = true when the customer pressed "Rate DocuFast"
+     *  (then the Play listing opens if Google doesn't show the card); false for the quiet ask after an order. */
+    @JavascriptInterface public void requestReview(boolean tapped) { if (customer()) a.runOnUiThread(() -> Review.rate(a, tapped)); }
+    /** 2.6: Android's share sheet with this text (the WebView has no navigator.share). */
+    @JavascriptInterface public void shareText(String text) { if (text != null && text.length() <= 2000) a.runOnUiThread(() -> Review.share(a, text)); }
+
     /** A one-time code for the Google sign-in address (the page puts it in Supabase's return address). */
     @JavascriptInterface public String newAuthState() { return customer() ? SupaAuth.newState(a) : ""; }
     /** Opens Supabase's Google sign-in address in Chrome -> later {type:'auth', ...}. */

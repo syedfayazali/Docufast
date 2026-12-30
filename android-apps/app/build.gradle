@@ -25,8 +25,8 @@ android {
         customer {
             dimension "app"
             applicationId "in.docufast.help"         // the DocuFast app on Play; can never change
-            versionCode 10                           // 2.5: smoother, keeps its screen when Android is short of memory (2.4: never opens to an empty screen)
-            versionName "2.5"
+            versionCode 11                           // 2.6: Rate DocuFast (Play in-app review) and Share DocuFast (2.5: smoother, keeps its screen when Android is short of memory)
+            versionName "2.6"
             buildConfigField "String", "WEB", "\"${CUSTOMER_SITE}\""
             buildConfigField "String", "START_URL", "\"${CUSTOMER_SITE}/home\""
             buildConfigField "String", "AUTH_SCHEME", '"dfhelp"'
@@ -89,4 +89,6 @@ dependencies {
     implementation 'androidx.core:core:1.13.1'
     // "Update available" in all three apps (Google Play in-app updates)
     implementation 'com.google.android.play:app-update:2.1.0'
+    // DocuFast 2.6: "Rate DocuFast" with Google Play's in-app review card
+    implementation 'com.google.android.play:review:2.0.2'
 }

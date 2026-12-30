@@ -1,0 +1,6 @@
+<en-GB>
+What's new in DocuFast 2.6
+• Rate DocuFast: give us stars right inside the app (Profile)
+• Share DocuFast: send the app to friends on WhatsApp in one tap
+• Smarter search: "passports", "pancard" or a small typo still finds your service
+</en-GB>
