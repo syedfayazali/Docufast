@@ -64,6 +64,12 @@ if grep -q 'PASTE_HERE' "$ENV_FILE"; then
   echo ">>> These are still PASTE_HERE in $ENV_FILE:"; grep -n 'PASTE_HERE' "$ENV_FILE" | cut -d= -f1
   echo ">>> Building anyway; those parts stay off until filled."
 fi
+# The server's own signing key (lib/identity/printKey.js): made once, readable by root and ubuntu only.
+KEYF=/etc/docufast/print-signing-key.pem
+if [ ! -f "$KEYF" ]; then
+  sudo openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$KEYF" 2>/dev/null
+  sudo chown root:ubuntu "$KEYF" && sudo chmod 640 "$KEYF"
+fi
 npm ci --no-audit --no-fund
 set -a; . "$ENV_FILE"; set +a
 npm run build

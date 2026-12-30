@@ -43,6 +43,9 @@ module.exports = {
       // On the software subdomain the home page is the software landing page.
       beforeFiles: [
         { source: '/', has: [{ type: 'host', value: 'software.docufastindia.com' }], destination: '/software.html' },
+        // The print server's public signing key (lib/identity/printKey.js), for Google and the DocuFast app.
+        { source: '/.well-known/openid-configuration', destination: '/api/oidc/config' },
+        { source: '/.well-known/df-jwks.json', destination: '/api/oidc/jwks' },
       ],
       afterFiles: [
       { source: '/', destination: '/index.html' },
