@@ -339,6 +339,10 @@ window.addEventListener('df-app-files', e => {
   if (consentChk.checked) return pickFiles(e.detail);
   sharedFiles = e.detail;
   consentBox.classList.add('need');
+  // Show which files came in, so the empty "choose files" box doesn't look like nothing arrived.
+  const dzB = dropzone.querySelector('.dz-empty b'), dzS = dropzone.querySelector('.dz-empty small');
+  if (dzB) dzB.textContent = sharedFiles.length > 1 ? `${sharedFiles.length} files ready to print` : `${sharedFiles[0].name || 'Your file'} is ready`;
+  if (dzS) dzS.textContent = 'Tick the box below to add ' + (sharedFiles.length > 1 ? 'them' : 'it');
   setStatus(`${sharedFiles.length} file${sharedFiles.length > 1 ? 's' : ''} from your phone ${sharedFiles.length > 1 ? 'are' : 'is'} ready. Tick the box above to add ${sharedFiles.length > 1 ? 'them' : 'it'}.`, 'ok');
   consentBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
