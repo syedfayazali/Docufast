@@ -31,7 +31,8 @@ import crypto from 'crypto';
 import { generateClientTokenFromReadWriteToken } from 'blob2/client';
 import { api, fail } from '@/lib/api';
 import { requireCustomerApp } from '@/lib/identity/callerApp';
-import { privateEnabled, privateToken, readBytes, isBlobUrl, putPrivate } from '@/lib/privateBlob';
+import { privateEnabled, privateToken, readBytes, isStoredUrl, storedPath, putPrivate } from '@/lib/privateBlob';
+import { r2Enabled, presignPut } from '@/lib/r2';
 import { parsePageRange, pagesLabel, pickPdfPages } from '@/lib/pageRange';
 import { prepareOrderPdf } from '@/lib/pdfUnlock';
 import { countPdfPages } from '@/lib/pagecount';
@@ -72,7 +73,7 @@ async function createMany(req, b) {
   const files = b.files.slice(0, 11);
   if (files.length < 1 || files.length > 10) throw fail(400, 'Send 1 to 10 files in one order.');
   for (const f of files) {
-    if (!f || !isBlobUrl(f.blobUrl) || !new URL(f.blobUrl).pathname.startsWith('/wa/')) throw fail(400, 'Invalid file');
+    if (!f || !isStoredUrl(f.blobUrl) || !storedPath(f.blobUrl).startsWith('wa/')) throw fail(400, 'Invalid file');
   }
   const dl = b.delivery && typeof b.delivery === 'object' && b.payMode !== 'counter'
     ? { name: String(b.delivery.name || ''), phone: String(b.delivery.phone || ''), address: String(b.delivery.address || ''), lat: Number(b.delivery.lat), lng: Number(b.delivery.lng) }
@@ -118,6 +119,8 @@ async function handler(req, res) {
     if (!privateEnabled()) throw fail(503, 'Secure storage is not configured');
     const name = cleanName(b.filename).replace(/[^\w.\-]+/g, '_');
     const pathname = `wa/${crypto.randomUUID()}-${name}`;
+    // R2: a signed upload link (the customer app PUTs the file there). Vercel Blob: a client token.
+    if (r2Enabled()) return { pathname, ...(await presignPut(pathname, {})) };
     const token = await generateClientTokenFromReadWriteToken({
       token: privateToken(), pathname, maximumSizeInBytes: MAX_WA_BYTES, allowedContentTypes: TYPES,
       validUntil: Date.now() + 15 * 60_000, addRandomSuffix: false, allowOverwrite: false,
@@ -135,7 +138,7 @@ async function handler(req, res) {
   if (b.action === 'create') {
     const appRef = String(b.appRef || '');
     if (!/^[a-f0-9]{48}$/.test(appRef)) throw fail(400, 'Invalid reference');
-    if (!isBlobUrl(b.blobUrl) || !new URL(b.blobUrl).pathname.startsWith('/wa/')) throw fail(400, 'Invalid file');
+    if (!isStoredUrl(b.blobUrl) || !storedPath(b.blobUrl).startsWith('wa/')) throw fail(400, 'Invalid file');
     let buffer;
     try { buffer = await readBytes(b.blobUrl); } catch { throw fail(400, 'Uploaded file could not be verified'); }
     if (!buffer || buffer.length > MAX_WA_BYTES) throw fail(400, 'File too large');

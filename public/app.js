@@ -23,6 +23,31 @@ function loadConfig() {
   return configP;
 }
 function privateUploadsEnabled() { return loadConfig().then(c => !!c.privateUploads); }
+// One file to the private store. R2: a signed link from /api/upload-url, then a direct PUT (with progress).
+// Otherwise Vercel Blob, as before. onPct(0-100). Returns the stored file's URL.
+async function uploadFile(file, onPct) {
+  const c = await loadConfig();
+  if (c.storage === 'r2') {
+    const r = await fetch('/api/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.name, type: file.type || 'application/octet-stream', size: file.size }) });
+    const s = await r.json().catch(() => ({}));
+    if (!r.ok || !s.putUrl) throw new Error(s.error || 'Upload could not start');
+    await new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open('PUT', s.putUrl);
+      for (const [k, v] of Object.entries(s.headers || {})) x.setRequestHeader(k, v);
+      x.upload.onprogress = (e) => { if (e.lengthComputable && onPct) onPct(e.loaded / e.total * 100); };
+      x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new Error('Upload failed (' + x.status + ')')));
+      x.onerror = () => reject(new Error('Network problem while uploading'));
+      x.send(file);
+    });
+    return s.url;
+  }
+  const { upload } = await import('https://esm.sh/@vercel/blob@2.8.2/client');
+  const blob = await upload(file.name, file, { access: 'private', handleUploadUrl: '/api/blob-upload-token?private=1',
+    onUploadProgress: ({ percentage }) => onPct && onPct(percentage) });
+  return blob.url;
+}
 
 // Display prices (paise per page) come from the shop's price list; the server
 // recomputes the amount from the same list when the order is created.
@@ -381,13 +406,7 @@ async function handleFile(file, { skipCompress = false, signature = null } = {})
   try {
     const onUploadProgress = ({ percentage }) => { next1.textContent = `Uploading… ${Math.round(percentage)}%`; dfFill(next1, 6 + percentage * 0.74); };
     if (!(await privateUploadsEnabled())) throw new Error('Secure upload is not available right now. Please try again shortly.');
-    const { upload: uploadPrivate } = await import('https://esm.sh/@vercel/blob@2.8.2/client');
-    const blob = await uploadPrivate(file.name, file, {
-      access: 'private',
-      handleUploadUrl: '/api/blob-upload-token?private=1',
-      onUploadProgress,
-    });
-    state.blobUrl = blob.url;
+    state.blobUrl = await uploadFile(file, (percentage) => onUploadProgress({ percentage }));
   } catch (err) {
     setStatus('Upload failed: ' + err.message + ' — please try again.', 'err');
     dfFill(next1, null);
@@ -807,7 +826,7 @@ delivery = initDelivery({ shopSlug, loadConfig, onChange: () => updatePrice(), r
 const batch = initBatch({
   state, shopSlug, consentChk, needConsent, setStatus, updatePrice, rs, perPage, payLabel, finishOf, prices: () => prices,
   compress: compressImageIfNeeded, compressible: COMPRESSIBLE_TYPES, maxBytes: MAX_UPLOAD_BYTES,
-  privateUploads: privateUploadsEnabled, rememberDeleteToken, rememberOrder, appRef, delivery,
+  privateUploads: privateUploadsEnabled, uploadFile, rememberDeleteToken, rememberOrder, appRef, delivery,
 });
 // Quick picks, the tip and More options (public/moreopts.js).
 function setSides(v) {

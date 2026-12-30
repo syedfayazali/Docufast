@@ -1,4 +1,4 @@
-import { privateEnabled } from '@/lib/privateBlob';
+import { privateEnabled, storageKind } from '@/lib/privateBlob';
 import { isOwner } from '@/lib/auth';
 import { shopLogoUrl } from '@/lib/shops/profile';
 import { resolveShop, getShopPublicStatus } from '@/lib/shops/shops';
@@ -14,7 +14,7 @@ import { shopStatus } from '@/lib/shops/timing';
 async function handler(req, res) {
   const proto = req.headers['x-forwarded-proto'] || 'https';
   const host = req.headers['x-forwarded-host'] || req.headers.host;
-  const out = { baseUrl: settings.baseUrl() || (/vercel\.app$/.test(host || '') ? 'https://print.docufastindia.com' : `${proto}://${host}`), privateUploads: privateEnabled() };
+  const out = { baseUrl: settings.baseUrl() || (/vercel\.app$/.test(host || '') ? 'https://print.docufastindia.com' : `${proto}://${host}`), privateUploads: privateEnabled(), storage: storageKind() };
   try {
     const shop = await resolveShop(typeof req.query.shop === 'string' ? req.query.shop : null);
     out.prices = normalizePrices(shop?.prices);

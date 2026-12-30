@@ -72,13 +72,9 @@ export function initBatch(ctx) {
     if (ctx.compressible.includes(file.type)) file = await ctx.compress(file);
     if (file.size > ctx.maxBytes) throw new Error(`Too large (${(file.size / 1048576).toFixed(1)}MB, max ${ctx.maxBytes / 1048576}MB)`);
     if (!(await ctx.privateUploads())) throw new Error('Secure upload is not available right now.');
-    const { upload } = await import('https://esm.sh/@vercel/blob@2.8.2/client');
-    const blob = await upload(file.name, file, {
-      access: 'private', handleUploadUrl: '/api/blob-upload-token?private=1',
-      onUploadProgress: ({ percentage }) => { it.pct = Math.round(percentage); renderRow(it); fillBtn(); },
-    });
-    it.blobUrl = blob.url; it.name = file.name;
-    const res = await fetch('/api/detect-pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: file.name, blobUrl: blob.url }) });
+    const url = await ctx.uploadFile(file, (percentage) => { it.pct = Math.round(percentage); renderRow(it); fillBtn(); });
+    it.blobUrl = url; it.name = file.name;
+    const res = await fetch('/api/detect-pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: file.name, blobUrl: url }) });
     const d = await res.json().catch(() => ({}));
     if (d.problem) throw new Error(d.problem);
     it.pages = d.pages > 0 ? d.pages : 1;
