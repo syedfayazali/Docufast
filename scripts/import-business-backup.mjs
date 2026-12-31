@@ -54,7 +54,21 @@ try {
     address: txt(c.address), city: txt(c.city), state: txt(c.state), gst_number: txt(c.gst_number), status: txt(c.status) || 'active',
     notes: txt(c.notes), created_date: ts(c.created_date),
   }));
-  out.customers = await upsert('biz_customers', Object.keys(customers[0] || { legacy_id: 0 }), customers);
+  // The old CRM has duplicates. Same phone AND same name = one person: keep the oldest, point the others' bills at it.
+  // Same phone, different name (family members often share a phone): keep both, mark for review.
+  const key = (c) => (c.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const custAlias = new Map(); const keepCust = []; out.customers_merged = 0; out.customers_flagged = 0;
+  const byPhone = new Map();
+  for (const c of [...customers].sort((a, b) => a.created_date.localeCompare(b.created_date))) {
+    const same = c.phone && (byPhone.get(c.phone) || []).find((k) => key(k) === key(c));
+    if (same) { custAlias.set(c.legacy_id, same.legacy_id); same.notes = [same.notes, c.notes].filter(Boolean).join(' · ') || null; out.customers_merged++; continue; }
+    const others = c.phone ? byPhone.get(c.phone) || [] : [];
+    if (others.length) { c.review_note = `Same phone as ${others.map((o) => o.name).join(', ')}`; for (const o of others) o.review_note = o.review_note || `Same phone as ${c.name}`; out.customers_flagged += 1 + others.length; }
+    if (c.phone) byPhone.set(c.phone, [...others, c]);
+    keepCust.push(c);
+  }
+  for (const c of keepCust) c.review_note = c.review_note || null;
+  out.customers = await upsert('biz_customers', Object.keys(keepCust[0] || { legacy_id: 0 }).concat(keepCust[0] && !('review_note' in keepCust[0]) ? ['review_note'] : []), keepCust);
 
   // Match to app customers by phone (profiles.phone if that column exists)
   const hasPhone = (await client.query(`select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='phone'`)).rowCount > 0;
@@ -72,6 +86,11 @@ try {
       unit: txt(p.unit) || 'service', is_service: p.is_service !== false, stock_quantity: p.stock_quantity === undefined || p.stock_quantity === null ? null : num(p.stock_quantity),
       hsn_code: txt(p.hsn_code), gst_rate: num(p.gst_rate), application_fees: JSON.stringify(fees), status: txt(p.status) || 'active', created_date: ts(p.created_date) };
   });
+  // Same service entered twice (e.g. "CASTE CERTIFICATE" at two prices, "Aadhaar/ADHAAR card print"): keep both, mark for review.
+  const pkey = (n) => n.toLowerCase().replace(/a+dh+a+r/g, 'aadhar').replace(/[^a-z0-9]/g, '');
+  const groups = new Map(); for (const p of products) groups.set(pkey(p.name), [...(groups.get(pkey(p.name)) || []), p]);
+  out.services_flagged = 0;
+  for (const p of products) { const g = groups.get(pkey(p.name)); p.review_note = g.length > 1 ? `Entered ${g.length} times: ${g.map((x) => `${x.name} ₹${x.price}`).join(', ')}` : null; if (g.length > 1) out.services_flagged++; }
   out.services = await upsert('biz_products', Object.keys(products[0] || { legacy_id: 0 }), products);
 
   // Map ids for invoices
@@ -80,7 +99,7 @@ try {
 
   const invoices = arr('Invoice').map((i) => ({
     legacy_id: i.id, document_type: i.document_type === 'quotation' ? 'quotation' : 'invoice', invoice_number: txt(i.invoice_number) || `DF-LEGACY-${i.id}`,
-    customer_id: custMap.get(i.customer_id) || null, customer_name: txt(i.customer_name), customer_phone: phone10(i.customer_phone) || txt(i.customer_phone),
+    customer_id: custMap.get(custAlias.get(i.customer_id) || i.customer_id) || null, customer_name: txt(i.customer_name), customer_phone: phone10(i.customer_phone) || txt(i.customer_phone),
     customer_email: txt(i.customer_email), customer_gst: txt(i.customer_gst), customer_address: txt(i.customer_address),
     date: day(i.date) || day(i.created_date), due_date: day(i.due_date),
     items: JSON.stringify((i.items || []).map((it) => ({ product_id: prodMap.get(it.product_id) || null, product_name: txt(it.product_name), size_type: txt(it.size_type),
@@ -90,6 +109,17 @@ try {
     quotation_validity: i.quotation_validity ? num(i.quotation_validity) : null,
     status: ['draft','sent','paid','overdue','cancelled'].includes(i.status) ? i.status : 'paid', payment_method: txt(i.payment_method), notes: txt(i.notes), created_date: ts(i.created_date),
   }));
+  // Bills whose customer was deleted in the old CRM: find them by phone, or add them back from the bill's details.
+  out.customers_restored = 0;
+  for (const i of invoices) {
+    if (i.customer_id || !i.customer_name) continue;
+    const found = i.customer_phone ? (await client.query('select id from public.biz_customers where phone = $1 order by created_date limit 1', [i.customer_phone])).rows[0] : null;
+    if (found) { i.customer_id = found.id; continue; }
+    const r = await client.query(`insert into public.biz_customers (legacy_id, name, phone, email, address, notes, created_date) values ($1,$2,$3,$4,$5,$6,$7)
+      on conflict (legacy_id) do update set name = excluded.name returning id`,
+      ['restored-' + i.legacy_id, i.customer_name, i.customer_phone, i.customer_email, i.customer_address, 'Added back from bill ' + i.invoice_number + ' (deleted in the old CRM).', i.created_date]);
+    i.customer_id = r.rows[0].id; out.customers_restored++;
+  }
   // The old system let two bills share a number (e.g. DF-0104 twice). Keep both: the later one gets "-B".
   const seen = new Map(); out.renumbered = [];
   for (const i of [...invoices].sort((a, b) => a.created_date.localeCompare(b.created_date))) {
@@ -103,6 +133,8 @@ try {
   const nextInv = maxOf('DF', 'invoice'), nextQt = maxOf('QT', 'quotation');
   await client.query(`insert into public.biz_counters (key, value) values ('invoice', $1) on conflict (key) do update set value = greatest(public.biz_counters.value, excluded.value)`, [nextInv]);
   await client.query(`insert into public.biz_counters (key, value) values ('quotation', $1) on conflict (key) do update set value = greatest(public.biz_counters.value, excluded.value)`, [nextQt]);
+  const used = new Set(invoices.filter((i) => i.document_type === 'invoice').map((i) => Number((i.invoice_number.match(/^DF-(\d+)/) || [])[1] || 0)));
+  out.missing_numbers = [...Array(nextInv).keys()].map((n) => n + 1).filter((n) => !used.has(n)).map((n) => 'DF-' + String(n).padStart(4, '0'));
   out.next_bill_number = 'DF-' + String(nextInv + 1).padStart(4, '0');
 
   const shipments = arr('Shipment').map((s) => ({ legacy_id: s.id, dfi_barcode: txt(s.dfi_barcode), tracking_number: txt(s.tracking_number), courier: txt(s.courier),
@@ -144,7 +176,8 @@ try {
   // ---- checks against the backup ----
   const count = async (t) => Number((await client.query(`select count(*) from public.${t} where legacy_id is not null`)).rows[0].count);
   const total = Number((await client.query(`select coalesce(sum(total_amount),0) s from public.biz_invoices where legacy_id is not null`)).rows[0].s);
-  const want = { biz_customers: customers.length, biz_products: products.length, biz_invoices: invoices.length, biz_shipments: shipments.length, biz_expenses: expenses.length, biz_employees: employees.length, biz_payslips: payslips.length };
+  const restoredNow = Number((await client.query(`select count(*) from public.biz_customers where legacy_id like 'restored-%'`)).rows[0].count);
+  const want = { biz_customers: keepCust.length + restoredNow, biz_products: products.length, biz_invoices: invoices.length, biz_shipments: shipments.length, biz_expenses: expenses.length, biz_employees: employees.length, biz_payslips: payslips.length };
   const checks = [];
   for (const [t, n] of Object.entries(want)) { const got = await count(t); checks.push([t, got, n, got === n]); }
   const wantTotal = Math.round(invoices.reduce((s, i) => s + i.total_amount, 0) * 100) / 100;
