@@ -7,6 +7,8 @@ const securityHeaders = [
 ];
 // Only the customer pages (order, track, receipt, privacy) may be shown inside the DocuFast India app,
 // so printing feels in-app. Every other page (shop dashboard, owner, rider, admin) stays unframeable.
+// Direct address of the Oracle server (Caddy has a certificate for it), used by the Vercel forwarding rule.
+const ORACLE_ORIGIN = 'https://152-70-67-35.sslip.io'
 const APP_ORIGINS = ['https://app.docufastindia.com', 'https://docufast-app.vercel.app']
   .concat((process.env.EMBED_EXTRA_ORIGINS || '').split(/[\s,]+/).filter(Boolean));
 const embeddable = [{ key: 'Content-Security-Policy', value: `frame-ancestors 'self' ${APP_ORIGINS.join(' ')}` }];
@@ -42,6 +44,10 @@ module.exports = {
     return {
       // On the software subdomain the home page is the software landing page.
       beforeFiles: [
+        // On Vercel only: the print system now runs on Oracle. Anything that still reaches this old
+        // Vercel copy (shop PCs on 2.4.0, or a provider like Jio still handing out the old address)
+        // is passed on to the Oracle server, which reads the new R2 file store. Crons stay here.
+        ...(process.env.VERCEL === '1' ? [{ source: '/:path((?!api/cron/).*)', destination: `${ORACLE_ORIGIN}/:path` }] : []),
         { source: '/', has: [{ type: 'host', value: 'software.docufastindia.com' }], destination: '/software.html' },
       ],
       afterFiles: [
