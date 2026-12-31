@@ -1,0 +1,10 @@
+[Unit]
+Description=DocuFast watchdog: restart the print server if it stops answering, and e-mail the owner
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/docufast/print.env
+WorkingDirectory=/opt/docufast-print
+StateDirectory=docufast-watchdog
+ExecStart=/usr/bin/node scripts/watchdog.mjs

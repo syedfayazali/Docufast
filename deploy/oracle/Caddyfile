@@ -13,5 +13,8 @@ __TEST_HOST__ {
 	request_body {
 		max_size 100MB
 	}
-	reverse_proxy 127.0.0.1:3000
+	# Overwrite any X-Real-IP the visitor sends, so rate limits use the real IP and can't be dodged
+	reverse_proxy 127.0.0.1:3000 {
+		header_up X-Real-IP {client_ip}
+	}
 }

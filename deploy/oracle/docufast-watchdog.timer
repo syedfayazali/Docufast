@@ -1,0 +1,8 @@
+[Unit]
+Description=DocuFast watchdog every 2 minutes
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+Unit=docufast-watchdog.service
+[Install]
+WantedBy=timers.target
