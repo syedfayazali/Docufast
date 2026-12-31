@@ -37,6 +37,7 @@ select.is-busy{opacity:.55}
     </div>
     <div class="top-right" id="ownerBtns" style="display:none;">
       <button class="link-btn" onclick="openPwModal()"><i class="ic" data-ic="key"></i> Change password</button>
+      <button class="link-btn" onclick="openTotp()"><i class="ic" data-ic="shield"></i> Two-step sign-in</button>
       <button class="link-btn" onclick="signOut()"><i class="ic" data-ic="logout"></i> Sign out</button>
     </div>
   </div>
@@ -52,6 +53,7 @@ select.is-busy{opacity:.55}
     <h2>Owner sign-in</h2>
     <p>Enter your owner password to open the dashboard.</p>
     <input class="key-field" type="password" id="ownerPw" placeholder="Password" autocomplete="current-password">
+    <input class="key-field" type="text" id="ownerCode" placeholder="6-digit code from your authenticator app" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="display:none;margin-top:10px;" aria-label="Authenticator code">
     <div id="loginErr" class="login-err" style="display:none;"></div>
     <button class="load-btn" id="loginBtn" type="submit">Sign in</button>
   </form>
@@ -446,17 +448,23 @@ async function signIn(event) {
   const input = document.getElementById('ownerPw');
   const btn = document.getElementById('loginBtn');
   const password = input.value;
+  const codeIn = document.getElementById('ownerCode');
+  const code = codeIn.style.display === 'none' ? '' : codeIn.value.trim();
   if (!password) return;
   btn.disabled = true; btn.textContent = 'Signing in…';
   try {
     const res = await fetch('/api/owner/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ password, code }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { showLogin(data.error || 'Could not sign in.'); input.value = ''; return; }
-    input.value = '';
+    if (!res.ok && data.needCode) {
+      // Password was right (or a code was wrong): keep the password, ask for the code.
+      showLogin(data.error); codeIn.style.display = 'block'; codeIn.value = ''; codeIn.focus(); return;
+    }
+    if (!res.ok) { showLogin(data.error || 'Could not sign in.'); input.value = ''; codeIn.value = ''; codeIn.style.display = 'none'; return; }
+    input.value = ''; codeIn.value = ''; codeIn.style.display = 'none';
     startSession();
   } finally {
     btn.disabled = false; btn.textContent = 'Sign in';
@@ -496,6 +504,40 @@ async function checkSession() {
     if (login.ok) { startSession(); return; }
   }
   showLogin('');
+}
+
+
+// ---- Two-step sign-in (authenticator code) ----
+// The QR is drawn here in the browser (qrcode-generator), so the secret key never goes to another site.
+function loadQrLib() {
+  if (window.qrcode) return Promise.resolve();
+  return new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
+}
+async function openTotp() {
+  const st = await fetch('/api/owner/totp', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({}));
+  if (st.on) {
+    askForm('Two-step sign-in is on', [{ key: 'code', label: 'To turn it off, type the 6-digit code from your app', inputmode: 'numeric' }], 'Turn off', async v => {
+      const r = await jsonPost('/api/owner/totp', 'POST', { action: 'off', code: v.code });
+      return r.ok ? null : (r.data.error || 'Could not turn it off.');
+    }, 'Each sign-in needs your password and the code from your authenticator app. Turning it off makes the panel less safe.');
+    return;
+  }
+  const start = await jsonPost('/api/owner/totp', 'POST', { action: 'start' });
+  if (!start.ok) { alert(start.data.error || 'Could not start.'); return; }
+  askForm('Turn on two-step sign-in', [{ key: 'code', label: 'Then type the 6-digit code the app shows', inputmode: 'numeric' }], 'Turn on', async v => {
+    const r = await jsonPost('/api/owner/totp', 'POST', { action: 'confirm', code: v.code });
+    if (!r.ok) return r.data.error || 'That code does not match.';
+    alert('Two-step sign-in is on. From now on, sign-in asks for the code from your app.');
+    return null;
+  }, '1. Open Google Authenticator or Microsoft Authenticator on your phone. 2. Add an account and scan this QR code (or type the key below).');
+  const box = document.getElementById('fmFields');
+  const wrap = document.createElement('div'); wrap.style.cssText = 'text-align:center;margin:4px 0 14px;';
+  const qrBox = document.createElement('div'); qrBox.style.cssText = 'display:inline-block;padding:10px;background:#fff;border:1px solid #DDE3EE;border-radius:12px;';
+  const key = document.createElement('div'); key.style.cssText = 'font:600 13px ui-monospace,monospace;letter-spacing:.08em;margin-top:8px;color:#0B1F4B;word-break:break-all;';
+  key.textContent = start.data.secret.replace(/(.{4})/g, '$1 ').trim();
+  wrap.append(qrBox, key); box.insertBefore(wrap, box.lastChild);
+  try { await loadQrLib(); const q = window.qrcode(0, 'M'); q.addData(start.data.uri); q.make(); qrBox.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2 }); }
+  catch { qrBox.textContent = 'QR could not load: type the key into your app instead.'; }
 }
 
 // ---- Change password ----

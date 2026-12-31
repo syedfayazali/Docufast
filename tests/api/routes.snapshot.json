@@ -263,6 +263,12 @@
   "PATCH": 401,
   "DELETE": 401
  },
+ "/api/csp-report": {
+  "GET": 405,
+  "POST": 204,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/customer-notify": {
   "GET": 405,
   "POST": 401,
@@ -372,6 +378,12 @@
   "DELETE": 405
  },
  "/api/nearby/nope-slug": {
+  "GET": 404,
+  "POST": 405,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/oidc/[file]": {
   "GET": 404,
   "POST": 405,
   "PATCH": 405,
@@ -515,6 +527,12 @@
   "PATCH": 401,
   "DELETE": 401
  },
+ "/api/owner/totp": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 405,
+  "DELETE": 405
+ },
  "/api/portal-config": {
   "GET": 200,
   "POST": 200,
@@ -656,6 +674,12 @@
  "/api/software/signup": {
   "GET": 405,
   "POST": 400,
+  "PATCH": 405,
+  "DELETE": 405
+ },
+ "/api/upload-url": {
+  "GET": 405,
+  "POST": 503,
   "PATCH": 405,
   "DELETE": 405
  },
