@@ -1266,12 +1266,12 @@ async function newStaffPin(id) {
 }
 
 function deleteShopUi(id, name) {
-  askForm('Delete ' + name + '?', [{ key: 'confirm', label: 'Type the shop name (' + name + ') to confirm' }], 'Delete forever', async v => {
+  askForm('Delete ' + name + '?', [{ key: 'confirm', label: 'Type the shop name (' + name + ') to confirm' }], 'Delete shop', async v => {
     const r = await jsonPost('/api/shops/' + encodeURIComponent(id), 'DELETE', { confirm: v.confirm });
     if (!r.ok) return r.data.error || 'Could not delete.';
     if (typeof loadDashboard === 'function') loadDashboard(); else location.reload();
     return null;
-  }, 'This permanently removes the shop, its orders, printers, payments and app sign-ins. It cannot be undone. To just stop a shop, use Pause instead.');
+  }, 'The shop disappears from every list, takes no more orders, and its PCs, phones and sign-ins stop working. Its orders, payments and payouts are kept as records (the law asks for at least 1 year, payments up to 8 years). This cannot be undone. To just stop a shop for a while, use Pause instead.');
 }
 async function rotateKey(id) {
   const name = (shopNames[id]) || 'this shop';

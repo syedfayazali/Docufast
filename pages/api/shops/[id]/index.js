@@ -13,7 +13,7 @@ async function handler(req, res) {
   const { id } = req.query;
 
   if (req.method === 'DELETE') {
-    // Permanent. The owner must type the shop's name to confirm.
+    // Closes the shop for good (its records are kept, see deleteShop). The owner must type the shop's name to confirm.
     const shop = await getShopById(id);
     if (!shop) return res.status(404).json({ error: 'Shop not found' });
     const typed = String((req.body && req.body.confirm) || '').trim().toLowerCase();

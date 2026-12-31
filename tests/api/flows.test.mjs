@@ -650,7 +650,7 @@ test('owner can remove a shop from Print near you and the location is kept', asy
   const [after] = await sql('SELECT lat, lng, listed FROM shops WHERE id=$1', [S.shopId]);
   assert.equal(after.lat, s.lat); assert.equal(after.listed, false);
 });
-test('a shop with orders, a finished home delivery, payouts and reviews can be deleted', async () => {
+test('a shop with orders, a finished home delivery, payouts and reviews can be deleted: it closes and its records are kept', async () => {
   const dueBefore = (await rider.get('/api/rider')).body.earnings;
   assert.ok((await sql('SELECT count(*)::int AS n FROM deliveries WHERE shop_id=$1', [S.shopId]))[0].n > 0, 'test shop has a delivery (this used to block the delete)');
   // a rider carrying a parcel right now blocks it, with a reason
@@ -663,10 +663,16 @@ test('a shop with orders, a finished home delivery, payouts and reviews can be d
   assert.equal((await owner.del(`/api/shops/${S.shopId}`, { confirm: 'wrong name' })).status, 400);
   const ok = await owner.del(`/api/shops/${S.shopId}`, { confirm: '  ' + name.toUpperCase() + ' ' });
   assert.equal(ok.status, 200, ok.text);
-  assert.equal((await sql('SELECT count(*)::int AS n FROM shops WHERE id=$1', [S.shopId]))[0].n, 0, 'shop gone');
-  assert.equal((await sql('SELECT count(*)::int AS n FROM jobs WHERE shop_id=$1', [S.shopId]))[0].n, 0, 'orders gone');
-  assert.equal((await sql(`SELECT count(*)::int AS n FROM deliveries WHERE job_code='MOVING1'`))[0].n, 0, 'unfinished delivery removed');
-  assert.equal((await sql(`SELECT count(*)::int AS n FROM deliveries WHERE job_code=$1 AND shop_id IS NULL AND status='delivered'`, [S.dl.code]))[0].n, 1, 'delivered parcel kept for the rider');
+  const [shop] = await sql('SELECT active, listed, closed_at, slug FROM shops WHERE id=$1', [S.shopId]);
+  assert.ok(shop && shop.closed_at, 'shop closed, row kept');
+  assert.equal(shop.active, false); assert.equal(shop.listed, false);
+  assert.notEqual(shop.slug, 'test-shop', 'link name freed for a new shop');
+  assert.ok((await sql('SELECT count(*)::int AS n FROM jobs WHERE shop_id=$1', [S.shopId]))[0].n > 0, 'orders kept as records');
+  assert.equal((await sql('SELECT count(*)::int AS n FROM app_users WHERE shop_id=$1', [S.shopId]))[0].n, 0, 'no sign-in is tied to the closed shop');
+  assert.equal((await sql('SELECT count(*)::int AS n FROM shop_machines WHERE shop_id=$1', [S.shopId]))[0].n, 0, 'PCs unbound');
+  assert.equal((await sql(`SELECT count(*)::int AS n FROM deliveries WHERE job_code=$1 AND status='delivered'`, [S.dl.code]))[0].n, 1, 'delivered parcel kept for the rider');
+  const list = (await owner.get('/api/owner/shops')).body;
+  assert.ok(!JSON.stringify(list || {}).includes('"test-shop"'), 'closed shop not in the owner list');
   assert.deepEqual((await rider.get('/api/rider')).body.earnings, dueBefore, 'rider earnings unchanged');
   assert.equal((await owner.get('/api/owner/delivery')).status, 200, 'delivery list still loads');
 });
