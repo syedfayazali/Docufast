@@ -2,7 +2,7 @@
 // docufast-backup.timer. For each database URL set, it runs pg_dump, gzips and encrypts the dump
 // (AES-256-GCM, key from BACKUP_PASSPHRASE), and uploads it to the private R2 bucket
 // docufast-backups, which deletes files after 90 days by itself.
-// Settings (in /etc/docufast/print.env): DATABASE_URL (print system), APP_DATABASE_URL (customer app,
+// Settings (in /etc/docufast/print.env): the print database address the server already uses, APP_DATABASE_URL (customer app,
 // optional), BACKUP_PASSPHRASE, BACKUP_R2_ACCESS_KEY_ID, BACKUP_R2_SECRET_ACCESS_KEY, R2_ACCOUNT_ID.
 // Restore: node scripts/restore-db.mjs <downloaded file> > dump.sql.gz  (see that file).
 import { spawn } from 'child_process';
@@ -40,7 +40,12 @@ function encrypt(plain) {
 
 const aws = new AwsClient({ accessKeyId: env('BACKUP_R2_ACCESS_KEY_ID'), secretAccessKey: env('BACKUP_R2_SECRET_ACCESS_KEY'), service: 's3', region: 'auto' });
 const stamp = new Date().toISOString().slice(0, 10);
-const dbs = [['print', env('DATABASE_URL')], ['app', env('APP_DATABASE_URL')]].filter(([, u]) => u);
+// The print database: the same address the server itself uses (lib/settings.js databaseUrl), unless
+// BACKUP_PRINT_DATABASE_URL gives another one (pg_dump needs a session connection, port 5432).
+const printUrl = env('BACKUP_PRINT_DATABASE_URL') || ((env('USE_SUPABASE') === '1' && env('SUPABASE_DB_URL')) ? env('SUPABASE_DB_URL') : (env('DATABASE_URL') || env('POSTGRES_URL')));
+const looksLikeUrl = u => /^postgres(ql)?:\/\//.test(u);
+const dbs = [['print', printUrl], ['app', env('APP_DATABASE_URL')]].filter(([, u]) => u);
+for (const [name, u] of dbs) if (!looksLikeUrl(u)) { console.error(`backup: ${name} database address must start with postgresql:// (check the settings file)`); process.exit(2); }
 let failed = 0;
 for (const [name, url] of dbs) {
   try {
