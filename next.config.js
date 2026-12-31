@@ -1,9 +1,26 @@
 /** @type {import('next').NextConfig} */
+// Script rules, in REPORT-ONLY mode first: nothing is blocked; browsers report what a strict policy
+// would block to /api/csp-report. After a week of clean reports it can be switched to enforce.
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://cdnjs.cloudflare.com https://esm.sh https://accounts.google.com https://challenges.cloudflare.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://accounts.google.com",
+  "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' https://esm.sh https://*.r2.cloudflarestorage.com https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://lumberjack.razorpay.com https://accounts.google.com https://vercel.com https://*.vercel-storage.com",
+  "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://accounts.google.com https://challenges.cloudflare.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self' https://api.razorpay.com",
+  'report-uri /api/csp-report',
+].join('; ');
 const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(self)' },
+  { key: 'Content-Security-Policy-Report-Only', value: CSP_REPORT_ONLY },
 ];
 // Only the customer pages (order, track, receipt, privacy) may be shown inside the DocuFast India app,
 // so printing feels in-app. Every other page (shop dashboard, owner, rider, admin) stays unframeable.
