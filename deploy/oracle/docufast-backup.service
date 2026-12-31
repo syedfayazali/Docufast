@@ -1,0 +1,9 @@
+[Unit]
+Description=DocuFast weekly encrypted database backup to R2
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/docufast/print.env
+WorkingDirectory=/opt/docufast-print
+ExecStart=/usr/bin/node scripts/backup-db.mjs
