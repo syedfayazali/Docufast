@@ -263,6 +263,12 @@
   "PATCH": 401,
   "DELETE": 401
  },
+ "/api/cron/push-test": {
+  "GET": 401,
+  "POST": 401,
+  "PATCH": 401,
+  "DELETE": 401
+ },
  "/api/csp-report": {
   "GET": 405,
   "POST": 204,
