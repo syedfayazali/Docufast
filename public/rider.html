@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+<script>(function(){try{var t=localStorage.getItem('df_rider_theme')||'auto';var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -189,6 +190,29 @@
 .tour-dots i{width:8px;height:8px;border-radius:99px;background:#D6DBE4;transition:width .2s}
 .tour-dots i.on{width:22px;background:#0B2559}
 .tour-next{width:100%;height:50px;font-size:16px}
+/* Dark mode (Profile > Appearance): the phone's setting, or Light / Dark by hand */
+html[data-theme=dark]{color-scheme:dark;--bg:#0D1422;--navy-deep:#E7ECF5;--line:#273349;--muted:#9AA6BD;--slate:#9AA6BD;--rule:#273349;--rule-2:#1E293D}
+html[data-theme=dark] body{background:#0D1422;color:#E7ECF5}
+html[data-theme=dark] .job,html[data-theme=dark] .stat,html[data-theme=dark] .donerow,html[data-theme=dark] .me-grp,html[data-theme=dark] .me-row,html[data-theme=dark] .dutycard,html[data-theme=dark] .rl-card,html[data-theme=dark] .tour-in,html[data-theme=dark] .offer,html[data-theme=dark] .paylist,html[data-theme=dark] .me-pn{background:#162033!important;border-color:#273349;color:#E7ECF5}
+html[data-theme=dark] .codebox{background:#1E1A16;border-color:#7A4A26}
+html[data-theme=dark] .sub,html[data-theme=dark] .hint,html[data-theme=dark] .lbl,html[data-theme=dark] .me-tx span,html[data-theme=dark] .me-gh{color:#9AA6BD}
+html[data-theme=dark] .big,html[data-theme=dark] .me-tx b,html[data-theme=dark] h1,html[data-theme=dark] h2,html[data-theme=dark] h3,html[data-theme=dark] .tour-in h2,html[data-theme=dark] b{color:#E7ECF5}
+html[data-theme=dark] .job [style*="font-weight:800"],html[data-theme=dark] .offer .pay{color:#fff}
+html[data-theme=dark] [style*="background:#F7F8FB"]{background:#1E293D!important}
+html[data-theme=dark] [style*="color:var(--navy)"]{color:#BFD0F5!important}
+html[data-theme=dark] input,html[data-theme=dark] textarea,html[data-theme=dark] select{background:#0D1422!important;color:#E7ECF5!important;border-color:#33415C!important}
+html[data-theme=dark] .btn:not(.primary){background:#1E293D;border-color:#33415C;color:#E7ECF5}
+html[data-theme=dark] .me-seg{background:#0D1422}html[data-theme=dark] .me-seg button{color:#C9D3E6}html[data-theme=dark] .me-seg button.on{background:#273349;color:#fff}
+html[data-theme=dark] .duty{background:#1E293D;color:#9AA6BD}html[data-theme=dark] .duty.on{background:#123524;color:#7EE2A8}
+html[data-theme=dark] .tag{background:#3A2E12;color:#F5C451}
+html[data-theme=dark] .warnbar{background:#2A1A10;border-color:#7A4A26;color:#F3C3A1}html[data-theme=dark] .warnbar b{color:#F8D3B8}
+html[data-theme=dark] .netbar{background:#3A1614;color:#F7B4AE}
+html[data-theme=dark] .steps span:not(.b):not(.o){background:#273349}
+html[data-theme=dark] .appbar{background:rgba(13,20,34,.94);border-bottom-color:#273349}
+html[data-theme=dark] .appbar .shop-title{color:#E7ECF5}
+html[data-theme=dark] .tabs{background:#121B2C;border-top-color:#273349}html[data-theme=dark] .tabs button{color:#8592AB}html[data-theme=dark] .tabs button.on{color:#F5C451;background:transparent}
+html[data-theme=dark] .me-info{background:#1E293D!important;color:#C9D3E6;border-color:#273349}
+html[data-theme=dark] .tour{background:rgba(0,0,0,.7)}
 </style>
 </head>
 <body class="sp">
@@ -401,6 +425,8 @@
 
       <div class="me-gh">APP SETTINGS</div>
       <div class="me-grp">
+        <div class="me-row me-static"><span class="me-ic ic-n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span><span class="me-tx"><b>Appearance</b><span>Dark mode is easier on the eyes at night</span></span>
+          <div class="me-seg" role="group" aria-label="Appearance"><button type="button" data-theme-set="auto">Phone</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div></div>
         <button type="button" class="me-row" data-open="sound"><span class="me-ic ic-n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span class="me-tx"><b>New order sound</b><span id="rSound"></span></span><svg class="me-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <div class="me-pn" id="p-sound" hidden>
           <p class="hint" style="margin:0 0 10px;">Keep the volume up. Your phone also vibrates.</p>
@@ -420,6 +446,7 @@
           <button class="btn primary block" type="button" id="saveEm">Save contact</button><div class="msg me-msg" id="mEm"></div>
         </div>
         <button type="button" class="me-row" data-open="feedback"><span class="me-ic ic-b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span><span class="me-tx"><b>Send feedback</b><span>Tell us what to fix or add</span></span><svg class="me-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="me-row" id="rateApp"><span class="me-ic ic-g2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><span class="me-tx"><b>Rate DF Rider</b><span>A quick rating on Google Play helps us a lot</span></span><svg class="me-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <div class="me-pn" id="p-feedback" hidden>
           <div class="fb-stars" id="fbStars" role="radiogroup" aria-label="Rating"><button type="button" data-r="1" aria-label="1 star">★</button><button type="button" data-r="2" aria-label="2 stars">★</button><button type="button" data-r="3" aria-label="3 stars">★</button><button type="button" data-r="4" aria-label="4 stars">★</button><button type="button" data-r="5" aria-label="5 stars">★</button></div>
           <label class="fld">Your feedback<textarea id="fbText" rows="4" maxlength="2000" placeholder="Problems, ideas, anything…"></textarea></label>
@@ -479,10 +506,40 @@ let state = null, seenOffers = null, seenManual = null, codes = {}, earnPeriod =
 // refreshes that started before the change was saved are dropped, so the switch never jumps back.
 let dutyBusy = false, dutyWant = null, dutyEpoch = 0, loadSeq = 0, shownSeq = 0;
 
+// ---- Appearance (dark mode) and rating the app
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=in.docufast.rider';
+let reviewByTap = false;
+function applyTheme(t) {
+  try { localStorage.setItem('df_rider_theme', t); } catch {}
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.toggleAttribute('data-theme', false);
+  if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+  document.querySelectorAll('[data-theme-set]').forEach(b => { const on = b.dataset.themeSet === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+}
+document.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => applyTheme(b.dataset.themeSet));
+applyTheme((() => { try { return localStorage.getItem('df_rider_theme') || 'auto'; } catch { return 'auto'; } })());
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(localStorage.getItem('df_rider_theme') || 'auto')); } catch {}
+function openPlayListing() { try { if (window.DFNative && window.DFNative.openStore) { window.DFNative.openStore(); return; } } catch {} window.open(PLAY_URL, '_blank', 'noopener'); }
+function askRating(tapped) {
+  reviewByTap = !!tapped;
+  try { if (window.DFNative && window.DFNative.requestReview) { window.DFNative.requestReview(!!tapped); return; } } catch {}
+  if (tapped) openPlayListing();
+}
+$('rateApp').onclick = () => askRating(true);
+// Once, after the rider's 5th delivery: Google's own rating card (Google decides whether to show it).
+function maybeAskRating() {
+  try {
+    if (!state || state.me.demo || localStorage.getItem('df_rider_rate_asked')) return;
+    if ((state.earnings?.total?.count || 0) < 5) return;
+    localStorage.setItem('df_rider_rate_asked', '1');
+    setTimeout(() => askRating(false), 2500);
+  } catch {}
+}
 // DF Rider app: result of tapping Accept on a ringing offer
 window.dfNativeEvent = ev => {
   if (typeof ev === 'string') { try { ev = JSON.parse(ev); } catch { return; } }
   if (ev && ev.type === 'alerts') { paintAlerts(); return; }
+  if (ev && ev.type === 'review') { if (!ev.shown && reviewByTap) openPlayListing(); reviewByTap = false; return; }
   if (ev && ev.type === 'offer') { toast(ev.message || (ev.ok ? 'Accepted' : 'Could not accept'), ev.ok ? 'new' : 'fail'); load(); }
   if (ev && ev.type === 'google') {
     $('gNative').disabled = false;
@@ -705,7 +762,7 @@ async function deliver(id, btn) {
   $('doneOverlay').classList.add('show');
   load();
 }
-$('doneBtn').onclick = () => $('doneOverlay').classList.remove('show');
+$('doneBtn').onclick = () => { $('doneOverlay').classList.remove('show'); maybeAskRating(); };
 // ---- Duty
 function paintDuty() {
   if (!state) return;
@@ -974,9 +1031,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     { art: SV('<rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="3"/>'), t: 'Go on duty', b: 'Tap Off duty at the top when you are ready to work. While on duty you get delivery requests near you.' },
     { art: SV('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'), t: 'Accept a delivery', b: 'A request rings with the shop, the drop place and your pay. Accept it before the timer runs out.' },
     { art: SV('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'), t: 'Pick up and deliver', b: 'Collect the prints at the shop, then take them to the customer. Ask for their 4-digit code to finish the delivery.' },
+    { art: SV('<path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12"/>'), t: 'Office jobs', b: 'The DocuFast office can give you a parcel or documents directly. It rings as "Office job". Scan the label when you pick it up and again when you hand it over.' },
     { art: SV('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>'), t: 'Get paid every Sunday', b: 'Earnings shows what you made. Add your UPI ID in Profile and your pay is sent every Sunday.' },
   ];
-  const KEY = 'df_rider_tour_done';
+  const KEY = 'df_rider_tour_done_v2';   // v2: the office jobs step (shown once more to everyone)
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: k => { try { localStorage.setItem(k, '1'); } catch {} } };
   const box = $('tour'); let i = 0;
   function draw() {

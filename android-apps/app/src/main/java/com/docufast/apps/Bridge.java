@@ -39,7 +39,7 @@ final class Bridge {
 
     /** 2.6: Google Play's rating card -> {type:'review', shown}. tapped = true when the customer pressed
      *  "Rate DocuFast"; false for the quiet ask after an order. */
-    @JavascriptInterface public void requestReview(boolean tapped) { if (customer()) a.runOnUiThread(() -> Review.rate(a, tapped)); }
+    @JavascriptInterface public void requestReview(boolean tapped) { if (customer() || "rider".equals(BuildConfig.FLAVOR)) a.runOnUiThread(() -> Review.rate(a, tapped)); }   // DF Rider 1.5: Rate DF Rider
     /** 2.6: the app's Google Play page (the page calls it only once the app is public on Play). */
     @JavascriptInterface public void openStore() { a.runOnUiThread(() -> Review.openListing(a)); }
     /** 2.6: Android's share sheet with this text (the WebView has no navigator.share). */

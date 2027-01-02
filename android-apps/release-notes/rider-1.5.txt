@@ -1,6 +1,7 @@
 <en-GB>
 What's new in DF Rider 1.5
-• Office jobs: parcels and documents from the DocuFast office come straight to you
-• Scan the label's barcode when you pick up and when you hand over (or type the number)
-• Cash to collect is shown on the job
+• Office jobs: parcels and documents from the DocuFast office ring and come straight to you
+• Scan the label's barcode with the camera at pick-up and hand-over
+• Dark mode (Profile > Appearance)
+• Rate DF Rider on Google Play from Profile
 </en-GB>
