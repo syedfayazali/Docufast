@@ -474,7 +474,7 @@ const nav = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${
 const PH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>';
 const GO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg>';
 
-let state = null, seenOffers = null, codes = {}, earnPeriod = 'week';
+let state = null, seenOffers = null, seenManual = null, codes = {}, earnPeriod = 'week';
 // Duty: while a change is being saved the switch shows it at once and ignores more taps;
 // refreshes that started before the change was saved are dropped, so the switch never jumps back.
 let dutyBusy = false, dutyWant = null, dutyEpoch = 0, loadSeq = 0, shownSeq = 0;
@@ -656,6 +656,10 @@ async function load() {
     if (fresh.length) { ringOffer(); navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); toast('New delivery near you', 'new'); }
   }
   seenOffers = new Set(ids);
+  // a new office job given by the DocuFast office: ring and say so (it needs no accepting)
+  const manualIds = (r.data.jobs || []).filter(j => j.source === 'manual' && j.status === 'assigned').map(j => j.id);
+  if (seenManual && manualIds.some(id => !seenManual.has(id))) { window.DFSound && DFSound.play('accepted'); navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); toast('New office job from DocuFast', 'new'); }
+  seenManual = new Set(manualIds);
   if (!ids.length) stopRing();   // taken by someone else
   const first = !state; state = r.data; paint();
   // DF Rider Android app: alerts for new offers on this phone, even with the app closed
