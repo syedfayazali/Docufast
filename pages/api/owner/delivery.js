@@ -3,6 +3,7 @@ import { customerDeliveryAlert } from '@/lib/notify/customer';
 import { run } from '@/lib/core/db';
 import { listExecutives, addExecutive, setExecutiveActive, setRiderShare, recordRiderPayout, setRiderChecked } from '@/lib/delivery/riders';
 import { api } from '@/lib/api';
+import { createManualJob, cancelManualJob } from '@/lib/delivery/manual';
 
 // DocuFast team: delivery executives and the delivery board.
 async function handler(req, res) {
@@ -17,6 +18,9 @@ async function handler(req, res) {
       await addExecutive(b);
       return res.status(200).json({ ok: true });
     }
+    // Manual jobs from the DocuFast customer app's admin (bills by doorstep delivery, application orders)
+    if (b.action === 'manualJob') return res.status(200).json({ ok: true, ...(await createManualJob(b)) });
+    if (b.action === 'manualCancel') return res.status(200).json({ ok: true, cancelled: await cancelManualJob(b.ref) });
     if (b.action === 'setExecutive') return res.status((await setExecutiveActive(b.id, b.active)) ? 200 : 404).json({ ok: true });
     if (b.action === 'assign') {
       if (!(await assignDelivery(b.id, b.executiveId))) return res.status(409).json({ error: 'Could not assign. It may already be picked up or delivered.' });

@@ -1573,6 +1573,7 @@ async function loadDelivery() {
   if (!r.ok) return;
   const { deliveries: all, executives } = await r.json();
   execs = executives; dlvCache = all;
+  var MANUAL_KIND = { bill_delivery: 'Counter bill · deliver', app_delivery: 'Application · deliver documents', app_collect: 'Application · collect documents' };
   const waiting = all.filter(d => d.status === 'requested').length;
   const badge = document.getElementById('dlvBadge'); badge.textContent = waiting; badge.style.display = waiting ? 'inline-flex' : 'none';
   attn.dlvWaiting = waiting; renderAttention();
@@ -1580,15 +1581,16 @@ async function loadDelivery() {
   const body = document.getElementById('dlvBody');
   if (!deliveries.length) { body.innerHTML = `<tr><td colspan="6" class="empty">${dlvFilter === 'open' && all.length ? 'No active deliveries. Tap All to see finished ones.' : 'No home deliveries yet.'}</td></tr>`; }
   else body.innerHTML = deliveries.map(d => {
-    const open = ['requested', 'assigned'].includes(d.status);
+    const manual = d.source === 'manual';   // sent from the DocuFast app's admin: assigned and tracked there
+    const open = !manual && ['requested', 'assigned'].includes(d.status);
     const sel = open ? `<select class="sel" onchange="assignExec('${d.id}',this.value)"><option value="">${d.exec_name ? escHtml(d.exec_name) : 'Choose…'}</option>${execs.filter(e => e.active).map(e => `<option value="${e.id}">${escHtml(e.name)} (${e.open} open)</option>`).join('')}</select>` : escHtml(d.exec_name || '—');
     const cancel = d.status !== 'delivered' && d.status !== 'cancelled' ? ` <button class="text-btn danger" onclick="cancelDlv('${d.id}')">Cancel</button>` : '';
-    const sendCode = ['assigned', 'picked_up'].includes(d.status) ? ` <button class="text-btn" onclick="sendDlvCode('${d.id}')">Send code to customer</button>` : '';
-    const map = `https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}`;
+    const sendCode = !manual && ['assigned', 'picked_up'].includes(d.status) ? ` <button class="text-btn" onclick="sendDlvCode('${d.id}')">Send code to customer</button>` : '';
+    const map = d.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.address || '')}`;
     return `<tr><td><b style="font-family:monospace;">${escHtml(d.job_code)}</b><div class="shop-city">${new Date(d.paid_at || d.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</div></td>
       <td>${escHtml(d.name)} · <a href="tel:${escHtml(d.phone)}">${escHtml(d.phone)}</a><div class="shop-city">${escHtml(d.address)} · <a href="${map}" target="_blank" rel="noopener">map</a></div></td>
-      <td>${escHtml(d.shop_name || '')}<div class="shop-city">Print: ${escHtml(d.print_status || '')}</div></td>
-      <td>${rs(d.fee)}<div class="shop-city">${d.km} km</div></td>
+      <td>${manual ? `<b>${escHtml(MANUAL_KIND[d.kind] || 'Manual job')}</b><div class="shop-city">From the DocuFast app · scan to pick up and hand over</div>` : `${escHtml(d.shop_name || '')}<div class="shop-city">Print: ${escHtml(d.print_status || '')}</div>`}</td>
+      <td>${manual ? (d.collect_amount ? 'Collect ₹' + d.collect_amount : 'Paid') : `${rs(d.fee)}<div class="shop-city">${d.km} km</div>`}</td>
       <td><span class="pill ${d.status === 'delivered' ? 'active' : d.status === 'cancelled' ? 'offline' : 'warn'}">${DLV_LABEL[d.status] || d.status}</span></td>
       <td>${sel}${sendCode}${cancel}</td></tr>`;
   }).join('');

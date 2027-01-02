@@ -81,8 +81,9 @@ async function handler(req, res) {
         if (!(await rateLimit('rloc:' + me.id, 30, 60))) return res.status(429).json({ ok: false });
         return res.status(200).json(await updateRiderLocation(me.id, b.lat, b.lng));
       }
-      case 'pickup': { const r = await markPickedUp(me.id, b.id); return res.status(r.ok ? 200 : 409).json(r); }
-      case 'deliver': { const r = await completeDelivery(me.id, b.id, b.otp); return res.status(r.ok ? 200 : 400).json(r); }
+      case 'pickup': { const r = await markPickedUp(me.id, b.id, b.scan); return res.status(r.ok ? 200 : 409).json(r); }
+      // manual jobs send the scanned label as scan; print deliveries send the customer's code as otp
+      case 'deliver': { const r = await completeDelivery(me.id, b.id, b.scan ?? b.otp); return res.status(r.ok ? 200 : 400).json(r); }
       case 'push': {   // DF Rider app: alerts for new offers on this phone (on) or not (off)
         if (b.on === false) await dropPushToken(b.token); else await savePushToken('rider', me.id, b.token, b.app);
         return res.status(200).json({ ok: true });

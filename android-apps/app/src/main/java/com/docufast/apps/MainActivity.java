@@ -17,6 +17,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.PermissionRequest;
 import android.webkit.ServiceWorkerClient;
 import android.webkit.ServiceWorkerController;
 import android.webkit.ValueCallback;
@@ -38,7 +39,8 @@ public class MainActivity extends Activity {
     static volatile boolean pageSounds;   // the open page rings for new orders itself (Bridge.setPageSounds)
     static final String EXTRA_RELOAD = "reload";   // signed out by the app lock: start from the sign-in page
     static final int NAVY = Color.rgb(0x0B, 0x25, 0x59);
-    private static final int REQ_FILE = 1, REQ_LOCATION = 2, REQ_NOTIFY = 3;
+    private static final int REQ_FILE = 1, REQ_LOCATION = 2, REQ_NOTIFY = 3, REQ_CAMERA = 4;
+    private PermissionRequest camRequest;   // DF Rider: the page asked for the camera (scan a label)
 
     WebView web;   // GoogleAuth posts its result once the page is loaded
     private FrameLayout root;
@@ -126,6 +128,16 @@ public class MainActivity extends Activity {
                 if (hasLocation()) { cb.invoke(origin, true, false); return; }
                 geoOrigin = origin; geoCallback = cb;
                 requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, REQ_LOCATION);
+            }
+            // DF Rider: the page's barcode scanner asks for the camera. Only our own site, only the camera.
+            @Override public void onPermissionRequest(PermissionRequest r) {
+                boolean video = false;
+                for (String res : r.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) video = true;
+                String host = r.getOrigin() == null ? "" : String.valueOf(r.getOrigin().getHost());
+                if (!video || !"rider".equals(BuildConfig.FLAVOR) || !Uri.parse(BuildConfig.SITE).getHost().equals(host)) { r.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) { r.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE }); return; }
+                camRequest = r;
+                requestPermissions(new String[] { Manifest.permission.CAMERA }, REQ_CAMERA);
             }
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -437,6 +449,14 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
         super.onRequestPermissionsResult(req, perms, results);
+        if (req == REQ_CAMERA) {
+            if (camRequest != null) {
+                if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) camRequest.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                else camRequest.deny();
+                camRequest = null;
+            }
+            return;
+        }
         if (req == REQ_NOTIFY) {
             // the rider tapped "Turn on" but Android no longer shows its question: open the settings page instead
             if (notifyFromButton && !alertsAllowed()) openNotificationSettings();

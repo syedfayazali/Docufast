@@ -513,7 +513,69 @@ function offerCard(o) {
       <button class="btn primary" type="button" onclick="accept('${o.id}', this)" style="height:52px;font-size:16px;">Accept order</button></div>
   </section>`;
 }
+// Manual jobs from the DocuFast office (counter bills, application orders): no shop, no customer code.
+// The rider confirms pick-up and hand-over by scanning the barcode on the label (or typing the number under it).
+const OFFICE = { name: 'DocuFast office', address: 'SRYN086, B.K. Reddy Colony, Mahabubnagar', q: 'DocuFast India B.K. Reddy Colony Mahabubnagar' };
+const MANUAL_TITLE = { bill_delivery: 'Deliver parcel', app_delivery: 'Deliver documents', app_collect: 'Collect documents' };
+const navAddr = (a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a || '');
+function manualCard(j) {
+  const collect = j.kind === 'app_collect', first = j.status === 'assigned';
+  // collect: customer first, then the office. deliver: the office first, then the customer.
+  const atOffice = collect ? !first : first;
+  const where = atOffice ? { t: OFFICE.name, a: OFFICE.address, map: navAddr(OFFICE.q), phone: state?.me?.officePhone ? '+' + state.me.officePhone : '' }
+    : { t: j.name, a: j.address, map: navAddr(j.address), phone: j.phone };
+  const step = first ? (collect ? 'STEP 1 OF 2 · COLLECT FROM CUSTOMER' : 'STEP 1 OF 2 · PICK UP AT OFFICE') : (collect ? 'STEP 2 OF 2 · BRING TO OFFICE' : 'STEP 2 OF 2 · DELIVER');
+  const todo = first ? (collect ? 'Stick the label on the documents, then scan it' : 'Scan the label on the parcel as you take it') : (collect ? 'Scan the label as you hand it to the office' : 'Scan the label as you hand it over');
+  const money = !collect && j.collect_amount > 0 && !first ? `<div style="background:#FDECEC;color:#B42318;border-radius:12px;padding:10px 12px;margin-top:10px;font-weight:800;">Collect ₹${Number(j.collect_amount).toLocaleString('en-IN')} cash before handing over</div>`
+    : !collect && j.collect_amount > 0 ? `<div class="sub" style="margin-top:6px;">Cash to collect at the door: <b>₹${Number(j.collect_amount).toLocaleString('en-IN')}</b></div>` : '';
+  return `<section class="job"><div class="steps"><span class="b"></span><span class="${first ? '' : 'o'}"></span></div>
+    <div style="display:flex;justify-content:space-between;gap:10px;"><div style="min-width:0;"><div class="lbl" style="color:${first ? '#1D4ED8' : '#C2540F'};">${step}</div>
+      <div style="font-size:20px;font-weight:800;">${esc(where.t)}</div><div class="sub">${esc(where.a)}</div></div>
+      <div style="text-align:right;flex:0 0 auto;"><span class="tag">${esc(MANUAL_TITLE[j.kind] || 'Office job')}</span><div class="sub" style="margin-top:4px;">${inr(j.pay)}</div></div></div>
+    <div class="sub" style="margin-top:6px;">${esc(j.ext_ref)}${!atOffice || collect ? '' : ' · for ' + esc(j.name)}</div>
+    ${money}
+    <div class="two"><a class="btn" href="${where.map}" target="_blank" rel="noopener">${GO} Navigate</a>${where.phone ? `<a class="btn" href="tel:${esc(where.phone)}">${PH} Call</a>` : '<span></span>'}</div>
+    <div class="codebox"><b style="font-size:14px;">${todo}</b>
+      <div style="display:flex;gap:8px;margin-top:8px;"><input id="sc-${j.id}" value="${esc(scanTyped[j.id] || '')}" oninput="scanTyped['${j.id}']=this.value" placeholder="or type the number" autocomplete="off" style="flex:1;min-width:0;height:48px;border:1.5px solid #CBD2E0;border-radius:12px;padding:0 12px;font-family:var(--mono);font-size:15px;text-transform:uppercase;" onkeydown="if(event.key==='Enter')manualGo('${j.id}',this.value)">
+        <button class="btn" type="button" style="height:48px;" onclick="manualGo('${j.id}',$('sc-${j.id}').value)">OK</button></div>
+      <div class="msg" id="m-${j.id}" style="color:#B42318;"></div></div>
+    <button class="btn primary block" type="button" style="height:56px;margin-top:12px;font-size:16px;" onclick="scanLabel('${j.id}')">📷 Scan label</button>
+  </section>`;
+}
+async function manualGo(id, code) {
+  const c = String(code || '').trim(); if (!c) return;
+  const job = state.jobs.find(j => j.id === id); if (!job) return;
+  const first = job.status === 'assigned';
+  const r = await api('POST', { action: first ? 'pickup' : 'deliver', id, scan: c });
+  if (!r.ok) { const m = $('m-' + id); if (m) m.textContent = r.status === 0 ? NO_NET : (r.data.error || 'Could not save'); window.DFSound && DFSound.play('wrongcode'); navigator.vibrate && navigator.vibrate([80, 60, 80]); return; }
+  delete scanTyped[id];
+  navigator.vibrate && navigator.vibrate(first ? 80 : [100, 50, 100]);
+  if (first) toast(job.kind === 'app_collect' ? 'Collected. Bring it to the office.' : 'Picked up. Go to the customer.', 'new');
+  else { window.DFSound && DFSound.play('delivered'); $('doneMsg').textContent = (job.kind === 'app_collect' ? 'Documents handed to the office for ' : 'Handed to ') + job.name + '.'; $('donePay').textContent = '+' + inr(job.pay); $('doneOverlay').classList.add('show'); }
+  load();
+}
+// Camera scan with the phone's barcode reader (Chrome, and the DF Rider app from 1.5).
+let scanStream = null, scanTimer = null;
+const scanTyped = {};
+async function scanLabel(id) {
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices) { toast('This phone can\'t scan here yet. Type the number under the barcode.', 'fail'); $('sc-' + id)?.focus(); return; }
+  const ov = document.createElement('div');
+  ov.id = 'scanOv';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;';
+  ov.innerHTML = '<video id="scanVid" playsinline muted style="flex:1;width:100%;object-fit:cover;"></video><div style="position:absolute;left:12%;right:12%;top:50%;height:2px;background:#F33;"></div><div style="position:absolute;bottom:0;left:0;right:0;padding:16px;background:rgba(0,0,0,.6);color:#fff;text-align:center;font-weight:700;">Point at the barcode on the label<br><button type="button" class="btn" style="margin-top:10px;" onclick="stopScan()">Cancel</button></div>';
+  document.body.appendChild(ov);
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const v = $('scanVid'); v.srcObject = scanStream; await v.play();
+    const det = new BarcodeDetector({ formats: ['code_128', 'qr_code'] });
+    scanTimer = setInterval(async () => {
+      try { const f = await det.detect(v); if (f[0] && f[0].rawValue) { const code = f[0].rawValue; stopScan(); const inp = $('sc-' + id); if (inp) inp.value = code; manualGo(id, code); } } catch {}
+    }, 300);
+  } catch { stopScan(); toast('Allow the camera for DF Rider, or type the number under the barcode.', 'fail'); }
+}
+function stopScan() { clearInterval(scanTimer); scanTimer = null; if (scanStream) scanStream.getTracks().forEach(t => t.stop()); scanStream = null; const o = $('scanOv'); if (o) o.remove(); }
 function jobCard(j) {
+  if (j.source === 'manual') return manualCard(j);
   const printed = j.print_status === 'printed';
   if (j.status === 'assigned') return `<section class="job"><div class="steps"><span class="b"></span><span></span><span></span></div>
     <div class="lbl" style="color:#1D4ED8;">STEP 1 OF 3 · COLLECT</div>
@@ -556,7 +618,7 @@ function paint() {
   $('radar').style.display = me.onDuty && !offers.length && !active.length ? '' : 'none';
   $('active').innerHTML = active.map(jobCard).join('');
   $('doneTitle').textContent = done.length ? 'Delivered today' : '';
-  $('done').innerHTML = done.map(j => `<div class="donerow"><i class="ok">✓</i><div style="flex:1;min-width:0;"><div class="big" style="font-size:14px;">${esc(j.name)}</div><div class="sub">From ${esc(j.shop_name)} · ${new Date(j.delivered_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</div></div><b style="color:#11703A;">+${inr(j.rider_pay ?? j.pay)}</b></div>`).join('');
+  $('done').innerHTML = done.map(j => `<div class="donerow"><i class="ok">✓</i><div style="flex:1;min-width:0;"><div class="big" style="font-size:14px;">${esc(j.name)}</div><div class="sub">${j.source === 'manual' ? esc(MANUAL_TITLE[j.kind] || 'Office job') : 'From ' + esc(j.shop_name)} · ${new Date(j.delivered_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</div></div><b style="color:#11703A;">+${inr(j.rider_pay ?? j.pay)}</b></div>`).join('');
   $('offerDot').classList.toggle('show', offers.length > 0);
   // earnings
   const P = { today: ['Today', e.today], week: ['This week', e.week], month: ['This month', e.month] }[earnPeriod];
