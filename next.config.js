@@ -46,8 +46,9 @@ module.exports = {
       beforeFiles: [
         // On Vercel only: the print system now runs on Oracle. Anything that still reaches this old
         // Vercel copy (shop PCs on 2.4.0, or a provider like Jio still handing out the old address)
-        // is passed on to the Oracle server, which reads the new R2 file store. Crons stay here.
-        ...(process.env.VERCEL === '1' ? [{ source: '/:path((?!api/cron/).*)', destination: `${ORACLE_ORIGIN}/:path` }] : []),
+        // is passed on to the Oracle server, which reads the new R2 file store. Crons stay here, and so does
+        // /api/relay: the Oracle server sends calls that need the Vercel sign-in through it.
+        ...(process.env.VERCEL === '1' ? [{ source: '/:path((?!api/cron/|api/relay$).*)', destination: `${ORACLE_ORIGIN}/:path` }] : []),
         { source: '/', has: [{ type: 'host', value: 'software.docufastindia.com' }], destination: '/software.html' },
       ],
       afterFiles: [
